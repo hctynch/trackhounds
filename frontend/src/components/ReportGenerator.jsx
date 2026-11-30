@@ -11,9 +11,10 @@ const isNumeric = (value) => value === '' || value === null || value === undefin
 /**
  * One table of a printed sheet. The header repeats on every printed page and rows never split.
  * `columnGroups` ({ title, start, span }) put a group heading over a run of columns; grouped runs
- * get a rule on their left and right so the eye can find them.
+ * get a rule on their left and right so the eye can find them. `compact` is for wide sheets with
+ * many narrow number columns: smaller type and tighter cells.
  */
-function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
+function SheetTable({ columns, columnGroups = [], boldColumns = [], data, compact = false }) {
   const numericColumn = (index) => data.length > 0 && data.every((row) => isNumeric(row[index]));
   const groupAt = (index) => columnGroups.find((group) => index >= group.start && index < group.start + group.span);
   const startsGroup = (index) => columnGroups.some((group) => group.start === index);
@@ -21,9 +22,11 @@ function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
   const ruled = (index) => index > 0 && (startsGroup(index) || endsGroup(index));
   const bold = (index) => boldColumns.includes(index);
   const grouped = columnGroups.length > 0;
+  const headPad = compact ? 'px-1 py-1' : 'px-2 py-1.5';
+  const cellPad = compact ? 'px-1 py-0.5' : 'px-2 py-1';
 
   return (
-    <table className="report-table w-full border-collapse text-[13px]">
+    <table className={`report-table w-full border-collapse ${compact ? 'text-[11px]' : 'text-[13px]'}`}>
       <thead>
         <tr>
           {columns.map((column, index) => {
@@ -31,7 +34,7 @@ function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
             if (group && group.start !== index) return null;
             if (group) {
               return (
-                <th key={index} colSpan={group.span} className="border-b border-l border-line-strong px-2 py-1.5 text-center font-medium text-ink last:border-r">
+                <th key={index} colSpan={group.span} className={`border-b border-l border-line-strong ${headPad} text-center font-medium text-ink last:border-r`}>
                   {group.title}
                 </th>
               );
@@ -40,7 +43,7 @@ function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
               <th
                 key={index}
                 rowSpan={grouped ? 2 : 1}
-                className={`border-b border-line-strong px-2 py-1.5 font-medium text-ink-muted ${numericColumn(index) ? 'text-right' : 'text-left'} ${ruled(index) ? 'border-l' : ''} ${grouped ? 'align-bottom' : ''}`}
+                className={`border-b border-line-strong ${headPad} font-medium text-ink-muted ${numericColumn(index) ? 'text-right' : 'text-left'} ${ruled(index) ? 'border-l' : ''} ${grouped ? 'align-bottom' : ''}`}
               >
                 {column}
               </th>
@@ -51,7 +54,7 @@ function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
           <tr>
             {columns.map((column, index) =>
               groupAt(index) ? (
-                <th key={index} className={`border-b border-line-strong px-2 py-1.5 font-medium text-ink-muted ${numericColumn(index) ? 'text-right' : 'text-left'} ${ruled(index) ? 'border-l' : ''}`}>
+                <th key={index} className={`border-b border-line-strong ${headPad} font-medium text-ink-muted ${numericColumn(index) ? 'text-right' : 'text-left'} ${ruled(index) ? 'border-l' : ''}`}>
                   {column}
                 </th>
               ) : null,
@@ -65,7 +68,7 @@ function SheetTable({ columns, columnGroups = [], boldColumns = [], data }) {
             {row.map((cell, cellIndex) => (
               <td
                 key={cellIndex}
-                className={`border-b border-line px-2 py-1 ${numericColumn(cellIndex) ? 'text-right tabular' : 'text-left'} ${ruled(cellIndex) ? 'border-l border-line-strong' : ''} ${
+                className={`border-b border-line ${cellPad} ${numericColumn(cellIndex) ? 'text-right tabular' : 'text-left'} ${ruled(cellIndex) ? 'border-l border-line-strong' : ''} ${
                   bold(cellIndex) ? 'font-semibold' : ''
                 }`}
               >
@@ -86,6 +89,7 @@ SheetTable.propTypes = {
   columnGroups: PropTypes.arrayOf(groupShape),
   boldColumns: PropTypes.arrayOf(PropTypes.number),
   data: PropTypes.arrayOf(PropTypes.array).isRequired,
+  compact: PropTypes.bool,
 };
 
 /** Label and value pairs printed above the tables (the hunt summary's front-page facts). */
@@ -107,10 +111,15 @@ FactGrid.propTypes = {
 };
 
 /**
- * The printable sheet. A report is either one table (columns + data) or several titled sections,
- * optionally preceded by a grid of facts. See the print rules in index.css.
+ * The printable sheet. A report is one table (columns + data), several titled sections, or a table
+ * followed by sections (the placings, then the special awards and the judges), optionally preceded
+ * by a grid of facts. A section is a table or, with `items`, a plain list in columns.
+ *
+ * `officials` adds the hunt's President and Master of Hounds to the header. `landscape` is for
+ * wide sheets: the page is turned and the tables are set in smaller type. See the print rules in
+ * index.css.
  */
-function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldColumns, data = [], facts, sections, options, actions, description }) {
+function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldColumns, data = [], facts, sections, options, actions, description, officials = false, landscape = false }) {
   const contentRef = useRef(null);
   const [startTime, setStartTime] = useState('');
 
@@ -119,11 +128,11 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
     DogService.getStartTime(day).then((result) => setStartTime(result instanceof Error ? 'not set' : result || 'not set'));
   }, [day]);
 
-  const printInBrowser = useReactToPrint({ contentRef, documentTitle: title });
+  const printInBrowser = useReactToPrint({ contentRef, documentTitle: title, pageStyle: landscape ? '@page { size: landscape; }' : undefined });
 
   // Inside the JavaFX window there is no window.print(); the window prints the sheet itself from
-  // its HTML and the page's stylesheets (see Desktop/JavaFxWindow.Bridge). Browsers print the iframe
-  // that react-to-print builds.
+  // its HTML and the page's stylesheets (see Desktop/JavaFxWindow.Bridge), and turns the page when
+  // the sheet says data-orientation="landscape". Browsers print the iframe that react-to-print builds.
   const print = () => {
     const bridge = window.trackhoundsWindow;
     if (bridge && typeof bridge.print === 'function' && contentRef.current) {
@@ -142,13 +151,15 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
 
   const hasSections = Array.isArray(sections) && sections.length > 0;
   const hasFacts = Array.isArray(facts) && facts.length > 0;
-  const empty = !hasFacts && !hasSections && data.length === 0;
+  const hasTable = data.length > 0;
+  const empty = !hasFacts && !hasSections && !hasTable;
+  const location = huntLocation(hunt);
 
   return (
     <Panel>
       <PanelHeader
         title={title}
-        description={description || (options ? undefined : 'Preview of the printed sheet')}
+        description={description || (options ? undefined : landscape ? 'Preview of the printed sheet. It is wide, so it prints on a page turned sideways (landscape).' : 'Preview of the printed sheet')}
         actions={
           <>
             {actions}
@@ -161,7 +172,11 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
       {options && <div className="border-b border-line bg-sunken px-5 py-3">{options}</div>}
 
       <div className="overflow-x-auto p-5 print:p-0">
-        <div ref={contentRef} className="report-sheet mx-auto max-w-[1000px] bg-white text-ink print:max-w-none">
+        <div
+          ref={contentRef}
+          data-orientation={landscape ? 'landscape' : undefined}
+          className={`report-sheet mx-auto bg-white text-ink print:max-w-none ${landscape ? 'max-w-[1320px]' : 'max-w-[1000px]'}`}
+        >
           <div className="report-sheet__header">
             <div className="mb-4 border-b-2 border-pine-700 pb-3">
               <h2 className="font-serif text-[24px] font-semibold leading-tight text-pine-800">{title}</h2>
@@ -174,9 +189,19 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
                     Dates <span className="text-ink">{hunt.dates}</span>
                   </span>
                 )}
-                {huntLocation(hunt) && (
+                {location && (
                   <span>
-                    Location <span className="text-ink">{huntLocation(hunt)}</span>
+                    Location <span className="text-ink">{location}</span>
+                  </span>
+                )}
+                {officials && hunt?.president && (
+                  <span>
+                    President <span className="text-ink">{hunt.president}</span>
+                  </span>
+                )}
+                {officials && hunt?.masterOfHounds && (
+                  <span>
+                    Master of Hounds <span className="text-ink">{hunt.masterOfHounds}</span>
                   </span>
                 )}
                 {day && (
@@ -198,18 +223,38 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
             ) : (
               <>
                 {hasFacts && <FactGrid facts={facts} />}
-                {hasSections
-                  ? sections.map((section) => (
+                {hasTable && (
+                  <div className={hasSections ? 'mb-5' : ''}>
+                    <SheetTable columns={columns} columnGroups={columnGroups} boldColumns={boldColumns} data={data} compact={landscape} />
+                  </div>
+                )}
+                {hasSections &&
+                  sections.map((section) => {
+                    const items = Array.isArray(section.items) ? section.items : null;
+                    const rows = Array.isArray(section.data) ? section.data : [];
+                    return (
                       <section key={section.title} className="report-section mb-5 last:mb-0">
                         <h3 className="mb-1.5 font-serif text-[17px] font-semibold text-pine-800">{section.title}</h3>
-                        {section.data.length === 0 ? (
+                        {items ? (
+                          items.length === 0 ? (
+                            <p className="text-small text-ink-muted">{section.emptyText || 'None.'}</p>
+                          ) : (
+                            <ul className="grid grid-cols-2 gap-x-8 gap-y-1 text-[13px] sm:grid-cols-3">
+                              {items.map((item, index) => (
+                                <li key={index} className="border-b border-line pb-1 tabular">
+                                  {item}
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        ) : rows.length === 0 ? (
                           <p className="text-small text-ink-muted">{section.emptyText || 'None.'}</p>
                         ) : (
-                          <SheetTable columns={section.columns} columnGroups={section.columnGroups} boldColumns={section.boldColumns} data={section.data} />
+                          <SheetTable columns={section.columns} columnGroups={section.columnGroups} boldColumns={section.boldColumns} data={rows} compact={landscape} />
                         )}
                       </section>
-                    ))
-                  : data.length > 0 && <SheetTable columns={columns} columnGroups={columnGroups} boldColumns={boldColumns} data={data} />}
+                    );
+                  })}
               </>
             )}
           </div>
@@ -221,15 +266,23 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
 
 const sectionShape = PropTypes.shape({
   title: PropTypes.string.isRequired,
-  columns: PropTypes.arrayOf(PropTypes.node).isRequired,
+  columns: PropTypes.arrayOf(PropTypes.node),
   columnGroups: PropTypes.arrayOf(groupShape),
   boldColumns: PropTypes.arrayOf(PropTypes.number),
-  data: PropTypes.arrayOf(PropTypes.array).isRequired,
+  data: PropTypes.arrayOf(PropTypes.array),
+  items: PropTypes.arrayOf(PropTypes.node),
   emptyText: PropTypes.string,
 });
 
 ReportGenerator.propTypes = {
-  hunt: PropTypes.shape({ title: PropTypes.string, dates: PropTypes.string, city: PropTypes.string, state: PropTypes.string }),
+  hunt: PropTypes.shape({
+    title: PropTypes.string,
+    dates: PropTypes.string,
+    city: PropTypes.string,
+    state: PropTypes.string,
+    president: PropTypes.string,
+    masterOfHounds: PropTypes.string,
+  }),
   day: PropTypes.number,
   title: PropTypes.string.isRequired,
   description: PropTypes.node,
@@ -241,6 +294,8 @@ ReportGenerator.propTypes = {
   sections: PropTypes.arrayOf(sectionShape),
   options: PropTypes.node,
   actions: PropTypes.node,
+  officials: PropTypes.bool,
+  landscape: PropTypes.bool,
 };
 
 export default ReportGenerator;

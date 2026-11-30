@@ -104,7 +104,7 @@ function Docs() {
                   <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference.
                 </li>
                 <li>
-                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner</Code>. Leading zeros count: 0 and 00 are different dogs.
+                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner, owner town, owner state</Code> (the last two are optional). Leading zeros count: 0 and 00 are different dogs.
                 </li>
               </QuickStartPhase>
               <QuickStartPhase title="Each day">
@@ -126,7 +126,7 @@ function Docs() {
                   <span className="font-medium">Enter the special awards</span> on the <Link to="/awards" className="font-medium text-pine-700 hover:underline">Awards</Link> page: the name of the award (Best Mouth, Classiest Hound, or your own) and the number of the dog that won it.
                 </li>
                 <li>
-                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Overall speed and drive, All dogs all days, Special awards, Scratches and Judge summary. Once awards are entered they also show beside the dog on Overall speed and drive and Top dogs overall, and the report builder has an Awards column for your own sheets.
+                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column for your own sheets.
                 </li>
                 <li>
                   <span className="font-medium">Save a backup</span> on the <Link to="/data" className="font-medium text-pine-700 hover:underline">Backups</Link> page, or download a copy to another drive. The same page keeps finished hunts as past hunts, so a hunt can be opened again later.
@@ -151,7 +151,7 @@ function Docs() {
                 <dt className="font-medium">A wrong dog number</dt>
                 <dd className="text-ink-muted">Open the dog from All dogs and change its number. Its scores and scratches move with it.</dd>
                 <dt className="font-medium">Scratched by mistake</dt>
-                <dd className="text-ink-muted">Remove the scratch on the scratch sheet. The dog is no longer marked as scratched unless another scratch remains.</dd>
+                <dd className="text-ink-muted">Remove the scratch on the scratch sheet. The dog gets its totals and its place back, unless another scratch remains.</dd>
                 <dt className="font-medium">Wrong hunt settings</dt>
                 <dd className="text-ink-muted">Edit hunt on Home. Changing the number ranges does not change the stake of dogs already registered.</dd>
               </dl>
@@ -162,10 +162,10 @@ function Docs() {
             <PanelHeader title="How scoring works" />
             <PanelBody className="space-y-3 text-body">
               <p>
-                Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps its points, stays in the standings and is marked as scratched on every report.
+                Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps what it scored each day and stays in that day&apos;s ranking, but its totals for the hunt are 0 and it is not placed in the final standings.
               </p>
               <p>
-                Daily standings show speed and drive (the counted points for the day) and endurance, which adds ten percent per day: day 1 adds 10%, day 2 adds 20%, and so on. Overall standings add every day together.
+                Daily standings show speed and drive (the counted points for the day) and endurance, which adds exactly ten percent per day number: day 1 adds 10%, day 2 adds 20%, and so on, half points kept (455 on day 1 earns 45.5). The grand total adds every day together. Hunting and trailing are on the Daily score sheet as columns that read 0: they are not scored yet. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.
               </p>
               <p>In a dual stake, all-age and derby dogs are scored as two separate crosses even when they cross together.</p>
             </PanelBody>

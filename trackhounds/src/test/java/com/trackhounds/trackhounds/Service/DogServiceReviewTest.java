@@ -133,7 +133,7 @@ class DogServiceReviewTest {
         () -> assertEquals(2, dog.getScores().get(0).getTimeBucketScores().size()),
         () -> assertEquals(1, dog.getScores().get(0).getHighestScores().size()),
         () -> assertEquals(35, dog.getScores().get(0).getDailyScore()),
-        () -> assertEquals(38, dog.getPoints()));
+        () -> assertEquals(38.5, dog.getPoints()));
 
     // And a cross before the stored start is rejected even if the request claims an earlier start.
     ScoreDto early = cross(1, "06:00:00", "06:50:00", new int[] { 1 }, new int[] { 35 });
@@ -143,19 +143,31 @@ class DogServiceReviewTest {
 
   @Test
   @Transactional
-  void enduranceIsWholePointsPerDayOnServerAndInDailyResults() {
+  void enduranceKeepsItsHalfPointsOnServerAndInDailyResults() {
     registerDogs(1);
     dogService.createScore(cross(1, "07:00:00", "07:10:00", new int[] { 1 }, new int[] { 25 }));
     dogService.createScore(cross(3, "07:00:00", "07:10:00", new int[] { 1 }, new int[] { 25 }));
 
-    // Day 1: 25 + 2, day 3: 25 + 7. Fractional maths would have given 27.5 + 32.5 = 60.
-    assertEquals(59, dogService.getDogByNumber(1).getPoints());
+    // Day 1: 25 + 2.5, day 3: 25 + 7.5 (rule confirmed 2026-11-30: the half points are kept).
+    // The overall total is the sum of what the daily sheets show: 27.5 + 32.5 = 60.
+    assertEquals(60, dogService.getDogByNumber(1).getPoints());
 
     Map<String, Object> day3 = dogService.getDogScoresByDay(3).get(0);
     assertAll(
         () -> assertEquals(25, day3.get("totalPoints")),
-        () -> assertEquals(7, day3.get("endurance")),
-        () -> assertEquals(32, day3.get("dayTotal")));
+        () -> assertEquals(7.5, day3.get("endurance")),
+        () -> assertEquals(32.5, day3.get("dayTotal")));
+
+    // A whole number stays a whole number: 30 on day 1 earns 3, not 3.0.
+    registerDogs(2);
+    dogService.createScore(cross(1, "07:00:00", "07:20:00", new int[] { 2 }, new int[] { 30 }));
+    Map<String, Object> whole = dogService.getDogScoresByDay(1).stream().filter(row -> row.get("dogNumber").equals("2")).findFirst().orElseThrow();
+    assertAll(
+        () -> assertEquals(3, whole.get("endurance")),
+        () -> assertEquals(33, whole.get("dayTotal")),
+        () -> assertEquals(3.3, DogService.endurance(33, 1)),
+        () -> assertEquals(45.5, DogService.endurance(455, 1)),
+        () -> assertEquals(291.0, DogService.endurance(970, 3)));
   }
 
   @Test
@@ -231,7 +243,7 @@ class DogServiceReviewTest {
         () -> assertEquals(LocalTime.of(7, 2), dogService.getStartTime(1)),
         () -> assertEquals(1, dog.getScores().get(0).getHighestScores().size()),
         () -> assertEquals(35, dog.getScores().get(0).getDailyScore()),
-        () -> assertEquals(38, dog.getPoints()),
+        () -> assertEquals(38.5, dog.getPoints()),
         () -> assertEquals(2, scoreRepository.findByDayOrderByTimeAsc(1).size()),
         () -> assertEquals(1, scoreRepository.findByDayOrderByTimeAsc(1).stream().filter(Score::isCounted).count()));
 
@@ -275,7 +287,7 @@ class DogServiceReviewTest {
         () -> assertTrue(dog.dailyScoreFor(2).isEmpty()),
         () -> assertEquals(35, dog.dailyScoreFor(3).orElseThrow().getDailyScore()),
         () -> assertEquals(25, dog.dailyScoreFor(1).orElseThrow().getDailyScore()),
-        () -> assertEquals(35 + 10 + 25 + 2, dog.getPoints()),
+        () -> assertEquals(35 + 10.5 + 25 + 2.5, dog.getPoints()),
         () -> assertEquals(1, dogService.getDogScoresByDay(3).size()),
         () -> assertEquals(0, dogService.getDogScoresByDay(2).size()));
   }
@@ -313,7 +325,7 @@ class DogServiceReviewTest {
     // Scores keep the exact number too.
     dogService.createScore(new ScoreDto(1, "07:00:00", 1, "07:10:00", new String[] { "00", "0" }, new int[] { 35, 30 }, 5));
     assertAll(
-        () -> assertEquals(38, dogService.getDogByNumber("00").getPoints()),
+        () -> assertEquals(38.5, dogService.getDogByNumber("00").getPoints()),
         () -> assertEquals(33, dogService.getDogByNumber("0").getPoints()),
         () -> assertEquals(1, dogService.getScoresByDogNumber("00").size()));
 
@@ -335,7 +347,7 @@ class DogServiceReviewTest {
     scratch.setJudgeNumber(1);
     scratch.setReason("Other");
     dogService.scratchDog(scratch);
-    int pointsBefore = dogService.getDogByNumber("5").getPoints();
+    double pointsBefore = dogService.getDogByNumber("5").getPoints();
     Long scoreId = dogService.getScoresByDogNumber("5").get(0).getId();
 
     DogEntity moved = dogService.renumberDog("5", "005");
@@ -353,7 +365,10 @@ class DogServiceReviewTest {
         () -> assertEquals(0, scoreRepository.findByDogNumberOrderByDayAscTimeAsc("5").size()));
 
     // Standings and cross info see the new number, and the old one is free again.
-    assertTrue(dogService.getTopScoringDogsOverall(2).stream().anyMatch(row -> "005".equals(row.get("dogNumber")) && Integer.valueOf(pointsBefore).equals(row.get("totalPoints"))));
+    assertEquals(74.5, pointsBefore, "35 on day 1 (38.5) and 30 on day 2 (36)");
+    assertTrue(dogService.getTopScoringDogsOverall(2).stream().anyMatch(row -> "005".equals(row.get("dogNumber"))
+        && Double.valueOf(pointsBefore).equals(row.get("earnedPoints")) && Integer.valueOf(0).equals(row.get("totalPoints"))),
+        "the scratched dog is listed under its new number with what it earned, standing on 0");
     assertEquals(List.of("005", "6"), dogService.getDogs().stream().map(DogEntity::getNumber).toList());
     dogService.createDogs(List.of(new DogEntity("5", "New five", StakeType.ALL_AGE, "Owner", "Sire", "Dam")));
     assertEquals(0, dogService.getDogByNumber("5").getPoints());

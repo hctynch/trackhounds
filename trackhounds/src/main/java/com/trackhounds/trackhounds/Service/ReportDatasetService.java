@@ -123,15 +123,29 @@ public class ReportDatasetService {
     columns.add(column("name", "Name", false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
+    columns.add(column("ownerLocation", "Owner town, state", false, null));
+    columns.add(column("ownerTown", "Owner town", false, null));
+    columns.add(column("ownerState", "Owner state", false, null));
     columns.add(column("sire", "Sire", false, null));
     columns.add(column("dam", "Dam", false, null));
     columns.add(column("scratched", "Scratched", false, null));
+    columns.add(column("scratch", "Scratch", false, null));
     columns.add(column("awards", "Awards", false, null));
     if (day != null) {
       columns.add(column("daySpeedAndDrive", "S&D", true, "Day " + day));
       columns.add(column("dayEndurance", "Endurance", true, "Day " + day));
       columns.add(column("dayTotal", "Total", true, "Day " + day));
     }
+    // Hunting and trailing are not scored yet (the rules are still to come): the columns are
+    // placeholders that read 0, so the Daily Score Sheet already has its familiar shape.
+    for (int d = 1; d <= dayCount; d++) {
+      columns.add(column("huntingDay" + d, "Day " + d, true, "Hunting"));
+    }
+    columns.add(column("huntingTotal", "Total", true, "Hunting"));
+    for (int d = 1; d <= dayCount; d++) {
+      columns.add(column("trailingDay" + d, "Day " + d, true, "Trailing"));
+    }
+    columns.add(column("trailingTotal", "Total", true, "Trailing"));
     for (int d = 1; d <= dayCount; d++) {
       columns.add(column("sdDay" + d, "Day " + d, true, "Speed and drive"));
     }
@@ -157,9 +171,15 @@ public class ReportDatasetService {
     } else {
       ranked = stake == null ? dogService.getTopScoringDogsByDay(day, Integer.MAX_VALUE) : dogService.getTopScoringDogsByDayAndStakeType(day, stake, Integer.MAX_VALUE);
     }
+    // On a day every dog scored that day has a place. Over the whole hunt a place goes to dogs
+    // with points: a scratched dog stands on 0 and a dog that never scored has nothing to place.
     Map<String, Integer> placeOf = new HashMap<>();
-    for (int i = 0; i < ranked.size(); i++) {
-      placeOf.put(String.valueOf(ranked.get(i).get("dogNumber")), i + 1);
+    for (Map<String, Object> standing : ranked) {
+      Object points = standing.get("totalPoints");
+      if (day == null && !(points instanceof Number && ((Number) points).doubleValue() > 0)) {
+        continue;
+      }
+      placeOf.put(String.valueOf(standing.get("dogNumber")), placeOf.size() + 1);
     }
     List<DogEntity> dogs = new ArrayList<>(dogRepository.findAll());
     dogs.removeIf(d -> stake != null && d.getStake() != stake);
@@ -171,6 +191,19 @@ public class ReportDatasetService {
       awardsOf.computeIfAbsent(String.valueOf(award.get("dogNumber")), number -> new ArrayList<>()).add(String.valueOf(award.get("title")));
     }
 
+    // What the Scratch column prints for a scratched dog: the reason, the day and the time,
+    // "Injured (3) 06:25". With more than one scratch on record, the latest.
+    Map<String, Scratch> scratchOf = new HashMap<>();
+    for (Scratch scratch : scratchRepository.findAll()) {
+      Scratch known = scratchOf.get(scratch.getDogNumber());
+      boolean later = known == null || scratch.getDay() > known.getDay()
+          || (scratch.getDay() == known.getDay() && scratch.getTime() != null
+              && (known.getTime() == null || scratch.getTime().isAfter(known.getTime())));
+      if (scratch.getDogNumber() != null && later) {
+        scratchOf.put(scratch.getDogNumber(), scratch);
+      }
+    }
+
     List<Map<String, Object>> rows = new ArrayList<>();
     for (DogEntity dog : dogs) {
       Map<String, Object> row = new LinkedHashMap<>();
@@ -180,14 +213,18 @@ public class ReportDatasetService {
       row.put("name", dog.getName());
       row.put("stake", dog.getStake());
       row.put("owner", dog.getOwner());
+      row.put("ownerLocation", dog.ownerLocation());
+      row.put("ownerTown", dog.getOwnerTown());
+      row.put("ownerState", dog.getOwnerState());
       row.put("sire", dog.getSire());
       row.put("dam", dog.getDam());
       row.put("scratched", dog.isScratched());
+      row.put("scratch", dog.isScratched() ? scratchText(scratchOf.get(dog.getNumber())) : null);
       // "Best Mouth, Classiest Hound"; nothing for a dog without an award, so a sheet can leave the column out.
       List<String> awards = awardsOf.get(dog.getNumber());
       row.put("awards", awards == null ? null : String.join(", ", awards));
       int sdTotal = 0;
-      int enduranceTotal = 0;
+      int enduranceTotalTenths = 0;
       int lastDay = 0;
       LocalTime lastTime = null;
       Map<Integer, DailyScore> byDay = new HashMap<>();
@@ -197,30 +234,52 @@ public class ReportDatasetService {
       for (int d = 1; d <= dayCount; d++) {
         DailyScore daily = byDay.get(d);
         int sd = daily == null ? 0 : daily.getDailyScore();
-        int endurance = DogService.endurance(sd, d);
+        // Endurance keeps its half points; everything is added in tenths and divided once.
+        int enduranceTenths = DogService.enduranceTenths(sd, d);
+        row.put("huntingDay" + d, 0);
+        row.put("trailingDay" + d, 0);
         row.put("sdDay" + d, sd);
-        row.put("enduranceDay" + d, endurance);
-        row.put("totalDay" + d, sd + endurance);
+        row.put("enduranceDay" + d, DogService.pointsFromTenths(enduranceTenths));
+        row.put("totalDay" + d, DogService.pointsFromTenths(sd * 10 + enduranceTenths));
         sdTotal += sd;
-        enduranceTotal += endurance;
-        if (daily != null && sd > 0 && daily.getLastCross() != null) {
+        enduranceTotalTenths += enduranceTenths;
+        // The last crossing of the hunt, counted or not: what places dogs with the same points.
+        if (daily != null && !daily.getScores().isEmpty() && daily.getLastCross() != null) {
           lastDay = d;
           lastTime = daily.getLastCross();
         }
         if (day != null && day == d) {
           row.put("daySpeedAndDrive", sd);
-          row.put("dayEndurance", endurance);
-          row.put("dayTotal", sd + endurance);
+          row.put("dayEndurance", DogService.pointsFromTenths(enduranceTenths));
+          row.put("dayTotal", DogService.pointsFromTenths(sd * 10 + enduranceTenths));
         }
       }
-      row.put("speedAndDrive", sdTotal);
-      row.put("endurance", enduranceTotal);
-      row.put("total", sdTotal + enduranceTotal);
+      row.put("huntingTotal", 0);
+      row.put("trailingTotal", 0);
+      // A scratched dog keeps what it scored each day, but its totals for the hunt are 0:
+      // it is out of the final standings.
+      boolean out = dog.isScratched();
+      row.put("speedAndDrive", out ? 0 : sdTotal);
+      row.put("endurance", out ? 0 : DogService.pointsFromTenths(enduranceTotalTenths));
+      row.put("total", out ? 0 : DogService.pointsFromTenths(sdTotal * 10 + enduranceTotalTenths));
       row.put("lastCrossDay", lastDay == 0 ? null : lastDay);
       row.put("lastCrossTime", lastTime);
       rows.add(row);
     }
     return rows;
+  }
+
+  /** "Injured (3) 06:25": the reason of a scratch, its day and its time. */
+  static String scratchText(Scratch scratch) {
+    if (scratch == null) {
+      return "Scratched";
+    }
+    StringBuilder text = new StringBuilder(scratch.getReason() == null || scratch.getReason().isBlank() ? "Scratched" : scratch.getReason().trim());
+    text.append(" (").append(scratch.getDay()).append(')');
+    if (scratch.getTime() != null) {
+      text.append(' ').append(String.format("%02d:%02d", scratch.getTime().getHour(), scratch.getTime().getMinute()));
+    }
+    return text.toString();
   }
 
   // ---------------------------------------------------------------- scores
@@ -372,6 +431,7 @@ public class ReportDatasetService {
     columns.add(column("dogName", "Name", false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
+    columns.add(column("ownerLocation", "Owner town, state", false, null));
     columns.add(column("sire", "Sire", false, null));
     columns.add(column("dam", "Dam", false, null));
     columns.add(column("scratched", "Scratched", false, null));

@@ -142,7 +142,7 @@ class DataServiceTest {
     assertEquals("First hunt", ((Map<String, Object>) result.get("hunt")).get("title"));
     assertEquals("First hunt", huntService.getHunt().getTitle());
     assertEquals(List.of("1"), dogService.getDogs().stream().map(DogEntity::getNumber).toList());
-    assertEquals(38, dogService.getDogByNumber("1").getPoints(), "scores came back with the hunt");
+    assertEquals(38.5, dogService.getDogByNumber("1").getPoints(), "scores came back with the hunt");
 
     // The hunt that was replaced is still available.
     Path safety = Path.of((String) result.get("safetyBackup"));

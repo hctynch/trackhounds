@@ -150,9 +150,9 @@ class ReportServiceTest {
     assertEquals("1", allAge.get(0).get("dogNumber"), "dog 1 leads all-age: 35 + 30 + 35 on day 1");
     assertEquals(1, allAge.get(0).get("place"));
     assertEquals(2, allAge.get(1).get("place"));
-    assertEquals(2, derby.size());
+    assertEquals(1, derby.size(), "dog 102 was scratched: it stands on 0 and is not placed");
     assertEquals("101", derby.get(0).get("dogNumber"));
-    assertEquals(true, derby.get(1).get("scratched"), "scratched dogs keep their place and are flagged");
+    assertEquals(false, derby.get(0).get("scratched"));
 
     List<Map<String, Object>> scratches = (List<Map<String, Object>>) summary.get("scratches");
     assertEquals(1, scratches.size());
@@ -169,7 +169,7 @@ class ReportServiceTest {
     List<Map<String, Object>> placings = (List<Map<String, Object>>) reportService.getHuntSummary().get("placings");
     assertEquals(1, placings.size());
     assertEquals(StakeType.ALL_AGE, placings.get(0).get("stake"));
-    assertEquals(38, placings.get(0).get("totalPoints"), "35 speed and drive plus 3 endurance on day 1");
+    assertEquals(38.5, placings.get(0).get("totalPoints"), "35 speed and drive plus 3.5 endurance on day 1");
   }
 
   @Test

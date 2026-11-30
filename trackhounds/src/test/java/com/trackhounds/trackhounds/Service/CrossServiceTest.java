@@ -146,7 +146,7 @@ class CrossServiceTest {
     registerDogs(5, 6, 7);
     dogService.createScore(cross(1, 1, "07:10", new int[] { 5, 6 }, new int[] { 35, 30 }));
     Long id = onlyCrossId();
-    assertEquals(38, dogService.getDogByNumber("5").getPoints());
+    assertEquals(38.5, dogService.getDogByNumber("5").getPoints());
 
     // Dog 6 was written down by mistake: it was dog 7, the time was 07:20 and judge 2 saw it.
     Map<String, Object> corrected = dogService.updateCross(id, cross(1, 2, "0720", new int[] { 5, 7 }, new int[] { 35, 30 }));
@@ -159,7 +159,7 @@ class CrossServiceTest {
         () -> assertEquals(1, crossRepository.count()),
         () -> assertEquals(2, scoreRepository.count()));
     assertAll("standings follow",
-        () -> assertEquals(38, dogService.getDogByNumber("5").getPoints()),
+        () -> assertEquals(38.5, dogService.getDogByNumber("5").getPoints()),
         () -> assertEquals(0, dogService.getDogByNumber("6").getPoints()),
         () -> assertEquals(33, dogService.getDogByNumber("7").getPoints()),
         () -> assertEquals(0, dogService.getScoresByDogNumber("6").size()),
@@ -185,7 +185,7 @@ class CrossServiceTest {
     assertAll(
         () -> assertEquals(3, dogService.getCross(id).get("day")),
         () -> assertEquals(LocalTime.of(6, 30), dogService.getStartTime(3), "the first cross of day 3 sets its start time"),
-        () -> assertEquals(35 + 10, dog.getPoints(), "day 3 adds 30 percent endurance"),
+        () -> assertEquals(35 + 10.5, dog.getPoints(), "day 3 adds 30 percent endurance"),
         () -> assertEquals(0, dogService.getDogScoresByDay(1).size()),
         () -> assertEquals(1, dogService.getDogScoresByDay(3).size()));
   }
@@ -208,7 +208,7 @@ class CrossServiceTest {
         () -> assertTrue(tooEarly.getFields().get("crossTime").contains("07:00")),
         () -> assertEquals(HttpStatus.NOT_FOUND, missing.getStatus()),
         () -> assertEquals(List.of("5", "6"), dogsOf(dogService.getCross(id))),
-        () -> assertEquals(38, dogService.getDogByNumber("5").getPoints()),
+        () -> assertEquals(38.5, dogService.getDogByNumber("5").getPoints()),
         () -> assertEquals(33, dogService.getDogByNumber("6").getPoints()));
   }
 
@@ -225,7 +225,7 @@ class CrossServiceTest {
         () -> assertEquals(1, dogService.getCrosses(null).size()),
         () -> assertEquals(1, scoreRepository.count()),
         () -> assertEquals(0, dogService.getDogByNumber("5").getPoints()),
-        () -> assertEquals(38, dogService.getDogByNumber("6").getPoints()),
+        () -> assertEquals(38.5, dogService.getDogByNumber("6").getPoints()),
         () -> assertEquals(HttpStatus.NOT_FOUND,
             assertThrows(TrackHoundsAPIException.class, () -> dogService.deleteCross(first)).getStatus()));
   }

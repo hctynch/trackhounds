@@ -237,7 +237,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores.get(0).getHighestScores().size());
                         assertEquals(35, dailyScores.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(38, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(1).getPoints());
                         assertEquals("05:30", daysRepository.findById(1).get().getStartTime().toString());
                         List<DailyScore> dailyScores2 = dogService.getDogByNumber(2).getScores();
                         assertEquals(1, dailyScores2.size());
@@ -251,7 +251,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores3.get(0).getTimeBucketScores().size());
                         assertEquals(25, dailyScores3.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(27, dogService.getDogByNumber(3).getPoints());
+                        assertEquals(27.5, dogService.getDogByNumber(3).getPoints());
                 });
 
                 ScoreDto score2 = new ScoreDto(1, "05:30:00", 1, "05:42:00", new int[] { 3, 2, 1 },
@@ -267,7 +267,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores.get(0).getHighestScores().size());
                         assertEquals(35, dailyScores.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(38, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(1).getPoints());
                         List<DailyScore> dailyScores2 = dogService.getDogByNumber(2).getScores();
                         assertEquals(1, dailyScores2.size());
                         assertEquals(2, dailyScores2.get(0).getTimeBucketScores().size());
@@ -281,7 +281,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores3.get(0).getHighestScores().size());
                         assertEquals(35, dailyScores3.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(38, dogService.getDogByNumber(3).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(3).getPoints());
 
                         ScoreDto score3 = new ScoreDto(1, "05:30:00", 1, "05:35:00", new int[] { 1, 2, 3 },
                                         new int[] { 35, 30, 25 }, 10);
@@ -353,7 +353,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores.get(0).getHighestScores().size());
                         assertEquals(35, dailyScores.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(38, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(1).getPoints());
                 });
 
                 Long scoreId = dogService.getDogByNumber(1).getScores().get(0).getTimeBucketScores().get(0).getScore()
@@ -377,7 +377,7 @@ public class DogServiceTest {
                         assertEquals(1, dailyScores.get(0).getHighestScores().size());
                         assertEquals(35, dailyScores.get(0).getHighestScores().iterator().next().getScore()
                                         .getPoints());
-                        assertEquals(38, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(1).getPoints());
                 });
 
                 Long scoreId2 = dogService.getDogByNumber(1).getScores().get(0).getTimeBucketScores().get(0).getScore()
@@ -401,7 +401,7 @@ public class DogServiceTest {
                         assertDoesNotThrow(() -> dogService.removeScore(1, secondScoreId2));
                         assertEquals(1, dogService.getDogByNumber(1).getScores().get(0).getTimeBucketScores().size());
                         assertEquals(1, dogService.getDogByNumber(1).getScores().get(0).getHighestScores().size());
-                        assertEquals(38, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(38.5, dogService.getDogByNumber(1).getPoints());
                 });
 
                 ScoreDto score4 = new ScoreDto(1, "05:30:00", 1, "05:35:00", new int[] { 3, 2, 1 },
@@ -414,7 +414,7 @@ public class DogServiceTest {
                         assertDoesNotThrow(() -> dogService.removeScore(1, scoreId3));
                         assertEquals(1, dogService.getDogByNumber(1).getScores().get(0).getTimeBucketScores().size());
                         assertEquals(1, dogService.getDogByNumber(1).getScores().get(0).getHighestScores().size());
-                        assertEquals(27, dogService.getDogByNumber(1).getPoints());
+                        assertEquals(27.5, dogService.getDogByNumber(1).getPoints());
                 });
         }
 
@@ -1120,7 +1120,7 @@ public class DogServiceTest {
                 dogService.createDogs(List.of(dog1, dog2, dog3, dog4, dog5, dog6, dog7, dog8));
 
                 // SCENARIO 1: Same points, different days
-                // Dog1 and Dog2 both have 50 points total, but Dog2's last score is on Day 2
+                // Dog1 and Dog2 both have 55 points total, but Dog2's last score is on Day 2
                 // (should win tie)
 
                 // Day 1 scores for Dog1 (50 points on day 1)
@@ -1130,17 +1130,18 @@ public class DogServiceTest {
                                 new int[] { 50 },
                                 10);
 
-                // Day 1 and 2 scores for Dog2 (25 points on each day = 50 total)
+                // Day 1 and 2 scores for Dog2: 26 on day 1 (28.6 with endurance) and 22 on day 2
+                // (26.4), which is 55 in all, exactly what Dog1's 50 on day 1 comes to
                 ScoreDto score2Day1 = new ScoreDto(
                                 1, "05:30:00", 1, "05:45:00",
                                 new int[] { 2 },
-                                new int[] { 25 },
+                                new int[] { 26 },
                                 10);
 
                 ScoreDto score2Day2 = new ScoreDto(
                                 2, "05:30:00", 1, "05:45:00",
                                 new int[] { 2 },
-                                new int[] { 24 },
+                                new int[] { 22 },
                                 10);
 
                 // SCENARIO 2: Same points, same day, different time buckets
@@ -1255,7 +1256,7 @@ public class DogServiceTest {
                                 // score
 
                                 // Dog2 has lowest points on day 1
-                                () -> assertEquals("2", day1Dogs.get(5).get("dogNumber")) // Dog2 has 25 points on day 1
+                                () -> assertEquals("2", day1Dogs.get(5).get("dogNumber")) // Dog2 has 26 points on day 1
                 );
 
                 // TEST 3: getTopScoringDogsByStakeType (ALL_AGE)
@@ -1306,7 +1307,7 @@ public class DogServiceTest {
                                 // later bucket
                                 () -> assertEquals("4", day1AllAgeDogs.get(2).get("dogNumber")), // Dog4 has 40 points,
                                 // earlier bucket
-                                () -> assertEquals("2", day1AllAgeDogs.get(3).get("dogNumber")) // Dog2 has 25 points
+                                () -> assertEquals("2", day1AllAgeDogs.get(3).get("dogNumber")) // Dog2 has 26 points
                 );
 
                 // Add an additional test with multiple scores on the same day

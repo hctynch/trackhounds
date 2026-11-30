@@ -49,6 +49,12 @@ public class DogEntity {
 
   private String owner;
 
+  /** Town the owner is from. Printed with the state on the Grand total points sheet. */
+  private String ownerTown;
+
+  /** State the owner is from. */
+  private String ownerState;
+
   private String sire;
 
   private String dam;
@@ -60,7 +66,16 @@ public class DogEntity {
   @JsonManagedReference
   private List<DailyScore> scores = new ArrayList<>();
 
-  private int points = 0;
+  /**
+   * The points the dog has earned over the whole hunt: every day's speed and
+   * drive plus its endurance. Endurance is exactly ten percent per day number,
+   * so the total can end in a half or a tenth (455 on day 1 earns 45.5). Kept up
+   * to date whenever the dog's scores change. A scratch does not change this
+   * number; the standings show a scratched dog with 0 (see
+   * {@link #standingPoints()}).
+   */
+  @org.hibernate.annotations.ColumnDefault("0")
+  private double points = 0;
 
   public DogEntity(String number, String name, StakeType stake, String owner, String sire, String dam) {
     this.number = number;
@@ -90,6 +105,25 @@ public class DogEntity {
     } catch (NumberFormatException e) {
       return -1;
     }
+  }
+
+  /**
+   * The points the dog stands on in the final placings: its earned points, or
+   * 0 once it has been scratched. A scratched dog keeps its daily scores but is
+   * out of the whole-hunt standings.
+   */
+  public double standingPoints() {
+    return scratched ? 0 : points;
+  }
+
+  /** Where the owner is from, as "Town, State" (either part may be missing); null when neither is set. */
+  public String ownerLocation() {
+    String town = ownerTown == null ? "" : ownerTown.trim();
+    String state = ownerState == null ? "" : ownerState.trim();
+    if (town.isEmpty() && state.isEmpty()) {
+      return null;
+    }
+    return town.isEmpty() ? state : state.isEmpty() ? town : town + ", " + state;
   }
 
   /** The dog's number as a value, for comparing with the hunt's number ranges. */

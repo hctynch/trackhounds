@@ -28,7 +28,7 @@ class DatabaseMigrationTest {
   static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "2";
+  static final String CURRENT = "4";
 
   @TempDir
   Path temp;
@@ -156,6 +156,78 @@ class DatabaseMigrationTest {
           () -> assertEquals("0|15", query(connection, "select pack_scoring || '|' || pack_minimum_points from hunt_entity")),
           () -> assertEquals(null, query(connection, "select city from hunt_entity")),
           () -> assertEquals("0", query(connection, "select count(*) from award")));
+    }
+  }
+
+  @Test
+  void version3StoresTheLastCrossingOfEachDayCountedOrNot() throws Exception {
+    // A hunt scored before the rule was confirmed: the day of dog 5 holds the time and points of its
+    // last COUNTED crossing (07:10, 35), although the dog crossed again at 07:15 for 30 in the same
+    // interval. Dog 6 has two crossings in different intervals; dog 7's day lost its only cross.
+    Path database = temp.resolve("before-tie-rule.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (1, 'Tied', 10)");
+      String day = "insert into daily_score (id, associated_points, daily_score, last_cross, zero_interval, day_day, dog_number, score_order) values ";
+      statement.executeUpdate(day + "(1, 35, 35, 25800000, 0, 1, '5', 0)");
+      statement.executeUpdate(day + "(2, 20, 55, 27000000, 0, 1, '6', 0)");
+      statement.executeUpdate(day + "(3, 0, 0, 0, 0, 1, '7', 0)");
+      String score = "insert into score (id, counted, day, dog_number, judge_number, points, time, time_bucket, daily_score_id) values ";
+      statement.executeUpdate(score + "(10, 1, 1, '5', 1, 35, 25800000, 1, 1)");
+      statement.executeUpdate(score + "(11, 0, 1, '5', 2, 30, 26100000, 1, 1)");
+      statement.executeUpdate(score + "(12, 1, 1, '6', 1, 35, 25800000, 1, 2)");
+      statement.executeUpdate(score + "(13, 1, 1, '6', 1, 20, 27000000, 3, 2)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database))) {
+      assertAll("the last crossing is the latest one, whether it counted or not",
+          () -> assertEquals("26100000|30", query(connection, "select last_cross || '|' || associated_points from daily_score where id = 1"),
+              "dog 5: the uncounted 07:15 crossing is its last"),
+          () -> assertEquals("27000000|20", query(connection, "select last_cross || '|' || associated_points from daily_score where id = 2"),
+              "dog 6: already right, left as it was"),
+          () -> assertEquals("0|0", query(connection, "select last_cross || '|' || associated_points from daily_score where id = 3"),
+              "a day without crossings is not touched"));
+      assertAll("nothing else about the scoring moved",
+          () -> assertEquals("35|55|0", query(connection, "select group_concat(daily_score, '|') from (select daily_score from daily_score order by id)")),
+          () -> assertEquals("1|0|1|1", query(connection, "select group_concat(counted, '|') from (select counted from score order by id)")));
+    }
+  }
+
+  @Test
+  void version4WorksOutEveryDogsPointsAgainWithTheHalfPointsKept() throws Exception {
+    // A hunt scored while endurance was cut to whole points. Dog 5: 455 on day 1 and 730 on day 2,
+    // stored as 455 + 45 + 730 + 146 = 1376. Dog 6: 33 on day 3, stored as 33 + 9 = 42. Dog 7 never scored.
+    Path database = temp.resolve("whole-points.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (1, 'Whole points', 0)");
+      String dog = "insert into dogs (number, name, owner, points, scratched, stake) values ";
+      statement.executeUpdate(dog + "('5', 'Five', 'Owner Five', 1376, 0, 0)");
+      statement.executeUpdate(dog + "('6', 'Six', 'Owner Six', 42, 1, 0)");
+      statement.executeUpdate(dog + "('7', 'Seven', 'Owner Seven', 0, 0, 0)");
+      String day = "insert into daily_score (id, associated_points, daily_score, last_cross, zero_interval, day_day, dog_number, score_order) values ";
+      statement.executeUpdate(day + "(1, 455, 455, 28800000, 1, 1, '5', 0)");
+      statement.executeUpdate(day + "(2, 730, 730, 28800000, 1, 2, '5', 1)");
+      statement.executeUpdate(day + "(3, 33, 33, 28800000, 1, 3, '6', 0)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database))) {
+      assertAll("points are speed and drive plus exact endurance",
+          () -> assertEquals("1376.5", query(connection, "select points from dogs where number = '5'"), "455 + 45.5 + 730 + 146"),
+          () -> assertEquals("42.9", query(connection, "select points from dogs where number = '6'"), "33 + 9.9; a scratch does not change what was earned"),
+          () -> assertEquals("0.0", query(connection, "select points from dogs where number = '7'")),
+          () -> assertEquals("float", LegacySchemaMigration.columnType(connection, "dogs", "points")));
+      assertAll("everything else about the dogs is as it was, and the owner has a town and a state to fill in",
+          () -> assertEquals("Five|Owner Five|0", query(connection, "select name || '|' || owner || '|' || scratched from dogs where number = '5'")),
+          () -> assertEquals("1", query(connection, "select scratched from dogs where number = '6'")),
+          () -> assertEquals("3", query(connection, "select count(*) from dogs")),
+          () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "owner_town")),
+          () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "owner_state")),
+          () -> assertEquals(null, query(connection, "select owner_town from dogs where number = '5'")));
     }
   }
 

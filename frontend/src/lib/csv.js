@@ -49,6 +49,8 @@ const HEADER_NAMES = {
   sire: ['sire', 'father'],
   dam: ['dam', 'mother'],
   owner: ['owner', 'ownerkennel', 'kennel', 'handler'],
+  ownerTown: ['ownertown', 'town', 'city', 'ownercity'],
+  ownerState: ['ownerstate', 'state', 'st'],
 };
 
 const normalizeHeader = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -77,7 +79,8 @@ export function normalizeStake(value) {
  * Turn CSV text into dog rows for the Add dogs page.
  *
  * A header row naming at least "number" and "name" decides the columns; without one the columns are
- * number, name, stake, sire, dam, owner in that order. Rows without a number or name, with a number
+ * number, name, stake, sire, dam, owner, owner town, owner state in that order (the last two may be
+ * missing). Rows without a number or name, with a number
  * that is not digits, or with an unrecognised stake are skipped and reported.
  */
 export function dogsFromCsv(text, hunt) {
@@ -86,7 +89,7 @@ export function dogsFromCsv(text, hunt) {
   let positions = detectHeader(rows[0]);
   let start = 1;
   if (!positions) {
-    positions = { number: 0, name: 1, stake: 2, sire: 3, dam: 4, owner: 5 };
+    positions = { number: 0, name: 1, stake: 2, sire: 3, dam: 4, owner: 5, ownerTown: 6, ownerState: 7 };
     start = 0;
   }
   const at = (cells, field) => (positions[field] === undefined ? '' : String(cells[positions[field]] ?? '').trim());
@@ -122,7 +125,7 @@ export function dogsFromCsv(text, hunt) {
     const owner = at(cells, 'owner');
     if (owner) hasOwner = true;
     seen.add(number);
-    dogs.push({ number, name, stake, sire: at(cells, 'sire'), dam: at(cells, 'dam'), owner });
+    dogs.push({ number, name, stake, sire: at(cells, 'sire'), dam: at(cells, 'dam'), owner, ownerTown: at(cells, 'ownerTown'), ownerState: at(cells, 'ownerState') });
   }
   return { dogs, skipped, hasOwner };
 }

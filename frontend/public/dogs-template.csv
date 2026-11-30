@@ -1,5 +1,5 @@
-number,name,stake,sire,dam,owner
-12,Ridge Runner,All age,Blue Hank,Sassy,J. Whitfield
-14,Belle,All age,Blue Hank,Sassy,J. Whitfield
-101,Scout,Derby,Trooper,Belle,P. Nguyen
-007,Bond,,Rebel,Dixie,Carter Kennels
+number,name,stake,sire,dam,owner,owner town,owner state
+12,Ridge Runner,All age,Blue Hank,Sassy,J. Whitfield,Ocala,FL
+14,Belle,All age,Blue Hank,Sassy,J. Whitfield,Ocala,FL
+101,Scout,Derby,Trooper,Belle,P. Nguyen,Aynor,SC
+007,Bond,,Rebel,Dixie,Carter Kennels,,

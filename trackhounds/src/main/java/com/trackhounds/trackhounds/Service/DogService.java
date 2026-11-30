@@ -204,6 +204,8 @@ public class DogService {
       throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid fields", errs);
     d.setName(dog.getName());
     d.setOwner(dog.getOwner());
+    d.setOwnerTown(dog.getOwnerTown());
+    d.setOwnerState(dog.getOwnerState());
     d.setDam(dog.getDam());
     d.setSire(dog.getSire());
     d.setStake(dog.getStake());
@@ -374,27 +376,54 @@ public class DogService {
    * @param dog Dog to calculate points for
    * @return total points
    */
-  private int calculateTotalPoints(DogEntity dog) {
-    int totalPoints = 0;
+  private double calculateTotalPoints(DogEntity dog) {
+    // Added up in tenths of a point, so two dogs with the same total always compare as equal.
+    int tenths = 0;
     for (DailyScore dailyScore : dog.getScores()) {
       int speedAndDrive = dailyScore.getDailyScore();
       dailyScoreRepository.save(dailyScore);
-      totalPoints += speedAndDrive + endurance(speedAndDrive, dailyScore.getDay().getDay());
+      tenths += speedAndDrive * 10 + enduranceTenths(speedAndDrive, dailyScore.getDay().getDay());
     }
-    return totalPoints;
+    return tenths / 10.0;
   }
 
   /**
    * Endurance points for one day: ten percent of the day's speed and drive per
-   * day number (day 1 adds 10%, day 2 adds 20%, ...), in whole points. Integer
-   * arithmetic so the daily sheets and the overall total always agree.
+   * day number (day 1 adds 10%, day 2 adds 20%, ...), exactly. Half points and
+   * tenths are kept: 455 on day 1 earns 45.5.
    *
    * @param speedAndDrive counted points of the day
    * @param day           day number (1-4)
    * @return endurance points
    */
-  public static int endurance(int speedAndDrive, int day) {
-    return speedAndDrive * day / 10;
+  public static double endurance(int speedAndDrive, int day) {
+    return enduranceTenths(speedAndDrive, day) / 10.0;
+  }
+
+  /**
+   * {@link #endurance} in tenths of a point, a whole number. Totals are added up
+   * in tenths and divided once, so the daily sheets and the overall total always
+   * agree and equal totals are exactly equal.
+   */
+  public static int enduranceTenths(int speedAndDrive, int day) {
+    return speedAndDrive * day;
+  }
+
+  /**
+   * Tenths of a point as the number that is sent and printed: a whole number
+   * when there is no fraction (146), otherwise a decimal (45.5).
+   */
+  public static Number pointsFromTenths(int tenths) {
+    // Not a conditional expression: that would turn the whole number into a decimal as well.
+    if (tenths % 10 == 0) {
+      return Integer.valueOf(tenths / 10);
+    }
+    return Double.valueOf(tenths / 10.0);
+  }
+
+  /** A stored total as the number that is sent and printed (38 rather than 38.0). */
+  public static Number pointsNumber(double total) {
+    return pointsFromTenths((int) Math.round(total * 10));
   }
 
   /**
@@ -876,7 +905,7 @@ public class DogService {
 
   /**
    * Get total scores for all dogs on a specific day
-   * 
+   *
    * @param day The day number (1-4)
    * @return List of dogs with their total scores for the specified day
    */
@@ -901,8 +930,10 @@ public class DogService {
       dogScore.put("dam", dog.getDam()); // Add dam
       dogScore.put("stake", dog.getStake());
       dogScore.put("totalPoints", dailyScore.getDailyScore());
-      dogScore.put("endurance", endurance(dailyScore.getDailyScore(), day));
-      dogScore.put("dayTotal", dailyScore.getDailyScore() + endurance(dailyScore.getDailyScore(), day));
+      int enduranceTenths = enduranceTenths(dailyScore.getDailyScore(), day);
+      dogScore.put("endurance", pointsFromTenths(enduranceTenths));
+      dogScore.put("dayTotal", pointsFromTenths(dailyScore.getDailyScore() * 10 + enduranceTenths));
+      // The dog's last crossing of the day, counted or not: what breaks a tie.
       dogScore.put("lastScore", dailyScore.getLastCross());
       dogScore.put("lastScorePoints", dailyScore.getAssociatedPoints());
       dogScores.add(dogScore);
@@ -912,60 +943,148 @@ public class DogService {
   }
 
   /**
-   * Get the top highest scoring dogs for a specific day
-   * 
-   * @param day   The day number (1-4)
-   * @param limit The maximum number of dogs to return
-   * @return List of top dogs with their scores
+   * The order of every standings list. More points first. Dogs with the same
+   * points are placed by their last crossing, counted or not: the dog that was
+   * still crossing later wins the tie (the later day, then the later time of
+   * day). If the tied dogs were in that same last crossing, the dog that
+   * crossed ahead in it (more points from it) is placed higher; if even that is
+   * equal, the lower dog number is listed first so the order never changes
+   * from one print to the next. A dog that never crossed comes after every dog
+   * that did.
+   * <p>
+   * Rows carry {@code totalPoints}, {@code lastScore} (time of the last
+   * crossing), {@code lastScorePoints} and {@code dogNumber}; rows of a
+   * whole-hunt ranking also carry {@code lastScoreDay}, rows of one day do not
+   * need it.
    */
-  public List<Map<String, Object>> getTopScoringDogsByDay(int day, int limit) {
-    List<Map<String, Object>> dogScores = getDogScoresByDay(day);
-    LocalTime startTime;
-    final int interval;
-    try {
-      startTime = getStartTime(day);
-      if (startTime == null) {
-        return List.of();
+  public static final Comparator<Map<String, Object>> RANKING = (d1, d2) -> {
+    int byPoints = Double.compare(numberOf(d2.get("totalPoints")), numberOf(d1.get("totalPoints")));
+    if (byPoints != 0) {
+      return byPoints;
+    }
+    int byDay = Integer.compare(intOf(d2.get("lastScoreDay")), intOf(d1.get("lastScoreDay")));
+    if (byDay != 0) {
+      return byDay;
+    }
+    LocalTime time1 = (LocalTime) d1.get("lastScore");
+    LocalTime time2 = (LocalTime) d2.get("lastScore");
+    if (time1 == null || time2 == null) {
+      if (time1 != null) {
+        return -1;
       }
-      interval = huntRepository.findAll().get(0).getHuntInterval();
-    } catch (Exception e) {
+      if (time2 != null) {
+        return 1;
+      }
+    } else {
+      int byTime = time2.compareTo(time1);
+      if (byTime != 0) {
+        return byTime;
+      }
+    }
+    int byPlaceInThatCrossing = Integer.compare(intOf(d2.get("lastScorePoints")), intOf(d1.get("lastScorePoints")));
+    if (byPlaceInThatCrossing != 0) {
+      return byPlaceInThatCrossing;
+    }
+    return DogEntity.NUMBER_ORDER.compare(String.valueOf(d1.get("dogNumber")), String.valueOf(d2.get("dogNumber")));
+  };
+
+  private static int intOf(Object value) {
+    return value instanceof Integer ? (Integer) value : 0;
+  }
+
+  /** Points as sent in a row: whole or with a fraction. Both come from tenths, so equal totals compare as equal. */
+  private static double numberOf(Object value) {
+    return value instanceof Number ? ((Number) value).doubleValue() : 0;
+  }
+
+  /**
+   * The dogs scored on one day, ranked by the day's speed and drive
+   * ({@link #RANKING}).
+   *
+   * @param day   hunt day
+   * @param stake only dogs of this stake, or null for every dog
+   * @param limit at most this many dogs
+   * @return the ranking; empty without a hunt or before the day has started
+   */
+  private List<Map<String, Object>> rankDay(int day, StakeType stake, int limit) {
+    if (huntRepository.count() == 0 || daysRepository.findById(day).map(Days::getStartTime).isEmpty()) {
       return List.of();
     }
-    return dogScores.stream()
-        .sorted((d1, d2) -> {
-          // First, compare by total points (descending)
-          int pointsComparison = Integer.compare(
-              (Integer) d2.get("totalPoints"),
-              (Integer) d1.get("totalPoints"));
-
-          // If points are equal, sort by dog name (ascending)
-          if (pointsComparison == 0) {
-            LocalTime tifd1 = (LocalTime) d1.get("lastScore");
-            LocalTime tifd2 = (LocalTime) d2.get("lastScore");
-            int bucket1 = interval == 0 ? 0 : (int) java.time.Duration.between(startTime, tifd1).toMinutes() / interval;
-            int bucket2 = interval == 0 ? 0 : (int) java.time.Duration.between(startTime, tifd2).toMinutes() / interval;
-            if (bucket1 != bucket2) {
-              return bucket1 > bucket2 ? -1 : 1;
-            } else {
-              if (tifd1.isAfter(tifd2)) {
-                return -1;
-              } else if (tifd1.isBefore(tifd2)) {
-                return 1;
-              } else {
-                return -1
-                    * Integer.compare((((Integer) d1.get("lastScorePoints"))), (((Integer) d2.get("lastScorePoints"))));
-              }
-            }
-          }
-          return pointsComparison;
-        })
+    return getDogScoresByDay(day).stream()
+        .filter(dogScore -> stake == null || stake.equals(dogScore.get("stake")))
+        .sorted(RANKING)
         .limit(limit)
         .collect(Collectors.toList());
   }
 
   /**
+   * Every dog ranked by its points over the whole hunt ({@link #RANKING}). A
+   * scratched dog is out of the final standings: it is listed with 0 points
+   * (after every dog that has points) and carries {@code earnedPoints}, what it
+   * had scored before the scratch.
+   *
+   * @param stake only dogs of this stake, or null for every dog
+   * @param limit at most this many dogs
+   * @return the ranking; empty without a hunt
+   */
+  private List<Map<String, Object>> rankOverall(StakeType stake, int limit) {
+    if (huntRepository.count() == 0) {
+      return List.of();
+    }
+    List<Map<String, Object>> dogScores = new ArrayList<>();
+    for (DogEntity dog : dogRepository.findAll()) {
+      if (stake != null && dog.getStake() != stake) {
+        continue;
+      }
+      Map<String, Object> dogScore = new HashMap<>();
+      dogScore.put("dogNumber", dog.getNumber());
+      dogScore.put("dogName", dog.getName());
+      dogScore.put("scratched", dog.isScratched());
+      dogScore.put("sire", dog.getSire());
+      dogScore.put("dam", dog.getDam());
+      dogScore.put("owner", dog.getOwner());
+      dogScore.put("stake", dog.getStake());
+      // The earned points are maintained whenever the dog's scores change; a scratch zeroes the standing.
+      dogScore.put("totalPoints", pointsNumber(dog.standingPoints()));
+      dogScore.put("earnedPoints", pointsNumber(dog.getPoints()));
+
+      // The dog's last crossing of the hunt: the last crossing of the latest day it crossed on.
+      // A day left without crossings (its crosses were deleted or moved) is not a day it crossed on.
+      DailyScore lastDay = null;
+      if (dog.getScores() != null) {
+        for (DailyScore dailyScore : dog.getScores()) {
+          dogScore.put("sdScore" + dailyScore.getDay().getDay(), dailyScore.getDailyScore());
+          if (dailyScore.getScores().isEmpty() || dailyScore.getLastCross() == null) {
+            continue;
+          }
+          if (lastDay == null || dailyScore.getDay().getDay() > lastDay.getDay().getDay()) {
+            lastDay = dailyScore;
+          }
+        }
+      }
+      dogScore.put("lastScore", lastDay == null ? null : lastDay.getLastCross());
+      dogScore.put("lastScoreDay", lastDay == null ? 0 : lastDay.getDay().getDay());
+      dogScore.put("lastScorePoints", lastDay == null ? 0 : lastDay.getAssociatedPoints());
+      dogScore.put("startTime", lastDay == null ? null : lastDay.getDay().getStartTime());
+      dogScores.add(dogScore);
+    }
+    return dogScores.stream().sorted(RANKING).limit(limit).collect(Collectors.toList());
+  }
+
+  /**
+   * Get the top highest scoring dogs for a specific day
+   *
+   * @param day   The day number (1-4)
+   * @param limit The maximum number of dogs to return
+   * @return List of top dogs with their scores
+   */
+  public List<Map<String, Object>> getTopScoringDogsByDay(int day, int limit) {
+    return rankDay(day, null, limit);
+  }
+
+  /**
    * Get the top 10 highest scoring dogs for a specific day
-   * 
+   *
    * @param day The day number (1-4)
    * @return List of top 10 dogs with their scores
    */
@@ -975,7 +1094,7 @@ public class DogService {
 
   /**
    * Get the top 10 highest scoring dogs overall (across all days)
-   * 
+   *
    * @return List of top 10 dogs with their total scores
    */
   public List<Map<String, Object>> getTop10ScoringDogsOverall() {
@@ -984,265 +1103,28 @@ public class DogService {
 
   /**
    * Get the top scoring dogs overall (across all days) with a customizable limit
-   * 
+   *
    * @param limit The maximum number of dogs to return
    * @return List of top scoring dogs limited to the specified count
    */
   public List<Map<String, Object>> getTopScoringDogsOverall(int limit) {
-    List<DogEntity> allDogs = dogRepository.findAll();
-    List<Map<String, Object>> dogScores = new ArrayList<>();
-    final int interval;
-
-    try {
-      interval = huntRepository.findAll().get(0).getHuntInterval();
-    } catch (Exception e) {
-      return List.of();
-    }
-
-    for (DogEntity dog : allDogs) {
-      int totalPoints = dog.getPoints(); // Using the existing points field
-
-      Map<String, Object> dogScore = new HashMap<>();
-      dogScore.put("dogNumber", dog.getNumber());
-      dogScore.put("dogName", dog.getName());
-      dogScore.put("scratched", dog.isScratched());
-      dogScore.put("sire", dog.getSire());
-      dogScore.put("dam", dog.getDam());
-      dogScore.put("owner", dog.getOwner());
-      dogScore.put("stake", dog.getStake());
-      dogScore.put("totalPoints", totalPoints);
-
-      for (DailyScore dailyScore : dog.getScores()) {
-        dogScore.put("sdScore" + dailyScore.getDay().getDay(), dailyScore.getDailyScore());
-      }
-
-      // Add last score time for tie-breaking
-      LocalTime lastScoreTime = null;
-      int lastDay = 0;
-      int lastScorePoints = 0;
-      LocalTime startTime = null;
-
-      if (dog.getScores() != null && !dog.getScores().isEmpty()) {
-        for (DailyScore dailyScore : dog.getScores()) {
-          if (dailyScore.getLastCross() != null &&
-              (dailyScore.getDay().getDay() > lastDay ||
-                  (dailyScore.getDay().getDay() == lastDay &&
-                      dailyScore.getLastCross().isAfter(lastScoreTime)))) {
-            lastScoreTime = dailyScore.getLastCross();
-            lastDay = dailyScore.getDay().getDay();
-            lastScorePoints = dailyScore.getAssociatedPoints();
-            startTime = dailyScore.getDay().getStartTime();
-          }
-        }
-      }
-
-      dogScore.put("lastScore", lastScoreTime);
-      dogScore.put("lastScoreDay", lastDay);
-      dogScore.put("lastScorePoints", lastScorePoints);
-      dogScore.put("startTime", startTime);
-
-      dogScores.add(dogScore);
-    }
-
-    // Sort using the improved tie-breaking logic
-    return dogScores.stream()
-        .sorted((d1, d2) -> {
-          // First, compare by total points (descending)
-          int pointsComparison = Integer.compare(
-              (Integer) d2.get("totalPoints"),
-              (Integer) d1.get("totalPoints"));
-
-          // If points are equal, sort by last score day (latest first)
-          if (pointsComparison == 0) {
-            Integer day1 = (Integer) d1.get("lastScoreDay");
-            Integer day2 = (Integer) d2.get("lastScoreDay");
-
-            if (!day1.equals(day2)) {
-              return day2.compareTo(day1); // Later day wins
-            }
-
-            // If days are equal, use the same time-bucket logic as daily methods
-            LocalTime tifd1 = (LocalTime) d1.get("lastScore");
-            LocalTime tifd2 = (LocalTime) d2.get("lastScore");
-
-            // Handle null cases
-            if (tifd1 == null && tifd2 == null) {
-              return DogEntity.NUMBER_ORDER.compare(String.valueOf(d1.get("dogNumber")), String.valueOf(d2.get("dogNumber")));
-            } else if (tifd1 == null) {
-              return 1; // Null times come after non-null times
-            } else if (tifd2 == null) {
-              return -1; // Null times come after non-null times
-            }
-
-            // Use time buckets for comparison
-            LocalTime startTime1 = (LocalTime) d1.get("startTime");
-            LocalTime startTime2 = (LocalTime) d2.get("startTime");
-
-            if (startTime1 != null && startTime2 != null) {
-              int bucket1 = interval == 0 ? 0
-                  : (int) java.time.Duration.between(startTime1, tifd1).toMinutes() / interval;
-              int bucket2 = interval == 0 ? 0
-                  : (int) java.time.Duration.between(startTime2, tifd2).toMinutes() / interval;
-
-              if (bucket1 != bucket2) {
-                return bucket1 > bucket2 ? -1 : 1;
-              } else {
-                if (tifd1.isAfter(tifd2)) {
-                  return -1;
-                } else if (tifd1.isBefore(tifd2)) {
-                  return 1;
-                } else {
-                  return -1 * Integer.compare(
-                      (Integer) d1.get("lastScorePoints"),
-                      (Integer) d2.get("lastScorePoints"));
-                }
-              }
-            }
-
-            // Fall back to time comparison if startTime is null
-            return tifd2.compareTo(tifd1);
-          }
-
-          return pointsComparison;
-        })
-        .limit(limit)
-        .collect(Collectors.toList());
+    return rankOverall(null, limit);
   }
 
   /**
    * Get the top scoring dogs of a specific stake type with a limit
-   * 
+   *
    * @param stakeType The stake type to filter by (ALL_AGE or DERBY)
    * @param limit     The maximum number of dogs to return
    * @return List of top scoring dogs of the specified stake type
    */
   public List<Map<String, Object>> getTopScoringDogsByStakeType(StakeType stakeType, int limit) {
-    List<DogEntity> allDogs = dogRepository.findAll();
-    List<Map<String, Object>> dogScores = new ArrayList<>();
-    final int interval;
-
-    try {
-      interval = huntRepository.findAll().get(0).getHuntInterval();
-    } catch (Exception e) {
-      return List.of();
-    }
-
-    // Filter dogs by stake type and calculate total points
-    for (DogEntity dog : allDogs) {
-      if (dog.getStake() == stakeType) {
-        int totalPoints = dog.getPoints(); // Using the existing points field
-
-        Map<String, Object> dogScore = new HashMap<>();
-        dogScore.put("dogNumber", dog.getNumber());
-        dogScore.put("dogName", dog.getName());
-      dogScore.put("scratched", dog.isScratched());
-        dogScore.put("owner", dog.getOwner());
-        dogScore.put("sire", dog.getSire());
-        dogScore.put("dam", dog.getDam());
-        dogScore.put("stake", dog.getStake());
-        dogScore.put("totalPoints", totalPoints);
-
-        for (DailyScore dailyScore : dog.getScores()) {
-          dogScore.put("sdScore" + dailyScore.getDay().getDay(), dailyScore.getDailyScore());
-        }
-
-        // Add last score time for tie-breaking
-        LocalTime lastScoreTime = null;
-        int lastDay = 0;
-        int lastScorePoints = 0;
-        LocalTime startTime = null;
-
-        if (dog.getScores() != null && !dog.getScores().isEmpty()) {
-          for (DailyScore dailyScore : dog.getScores()) {
-            if (dailyScore.getLastCross() != null &&
-                (dailyScore.getDay().getDay() > lastDay ||
-                    (dailyScore.getDay().getDay() == lastDay &&
-                        dailyScore.getLastCross().isAfter(lastScoreTime)))) {
-              lastScoreTime = dailyScore.getLastCross();
-              lastDay = dailyScore.getDay().getDay();
-              lastScorePoints = dailyScore.getAssociatedPoints();
-              startTime = dailyScore.getDay().getStartTime();
-            }
-          }
-        }
-
-        dogScore.put("lastScore", lastScoreTime);
-        dogScore.put("lastScoreDay", lastDay);
-        dogScore.put("lastScorePoints", lastScorePoints);
-        dogScore.put("startTime", startTime);
-
-        dogScores.add(dogScore);
-      }
-    }
-
-    // Sort using the same tie-breaking logic as getTopScoringDogsOverall
-    return dogScores.stream()
-        .sorted((d1, d2) -> {
-          // First, compare by total points (descending)
-          int pointsComparison = Integer.compare(
-              (Integer) d2.get("totalPoints"),
-              (Integer) d1.get("totalPoints"));
-
-          // If points are equal, sort by last score day (latest first)
-          if (pointsComparison == 0) {
-            Integer day1 = (Integer) d1.get("lastScoreDay");
-            Integer day2 = (Integer) d2.get("lastScoreDay");
-
-            if (!day1.equals(day2)) {
-              return day2.compareTo(day1); // Later day wins
-            }
-
-            // If days are equal, use the same time-bucket logic as daily methods
-            LocalTime tifd1 = (LocalTime) d1.get("lastScore");
-            LocalTime tifd2 = (LocalTime) d2.get("lastScore");
-
-            // Handle null cases
-            if (tifd1 == null && tifd2 == null) {
-              return DogEntity.NUMBER_ORDER.compare(String.valueOf(d1.get("dogNumber")), String.valueOf(d2.get("dogNumber")));
-            } else if (tifd1 == null) {
-              return 1; // Null times come after non-null times
-            } else if (tifd2 == null) {
-              return -1; // Null times come after non-null times
-            }
-
-            // Use time buckets for comparison
-            LocalTime startTime1 = (LocalTime) d1.get("startTime");
-            LocalTime startTime2 = (LocalTime) d2.get("startTime");
-
-            if (startTime1 != null && startTime2 != null) {
-              int bucket1 = interval == 0 ? 0
-                  : (int) java.time.Duration.between(startTime1, tifd1).toMinutes() / interval;
-              int bucket2 = interval == 0 ? 0
-                  : (int) java.time.Duration.between(startTime2, tifd2).toMinutes() / interval;
-
-              if (bucket1 != bucket2) {
-                return bucket1 > bucket2 ? -1 : 1;
-              } else {
-                if (tifd1.isAfter(tifd2)) {
-                  return -1;
-                } else if (tifd1.isBefore(tifd2)) {
-                  return 1;
-                } else {
-                  return -1 * Integer.compare(
-                      (Integer) d1.get("lastScorePoints"),
-                      (Integer) d2.get("lastScorePoints"));
-                }
-              }
-            }
-
-            // Fall back to time comparison if startTime is null
-            return tifd2.compareTo(tifd1);
-          }
-
-          return pointsComparison;
-        })
-        .limit(limit)
-        .collect(Collectors.toList());
+    return rankOverall(stakeType, limit);
   }
 
   /**
    * Get the top 10 highest scoring dogs of a specific stake type
-   * 
+   *
    * @param stakeType The stake type to filter by (ALL_AGE or DERBY)
    * @return List of top 10 dogs with their scores of the specified stake type
    */
@@ -1253,70 +1135,20 @@ public class DogService {
   /**
    * Get the top scoring dogs of a specific stake type for a specific day with a
    * limit
-   * 
+   *
    * @param day       The day number (1-4)
    * @param stakeType The stake type to filter by (ALL_AGE or DERBY)
    * @param limit     The maximum number of dogs to return
    * @return List of top scoring dogs for the specified day and stake type
    */
   public List<Map<String, Object>> getTopScoringDogsByDayAndStakeType(int day, StakeType stakeType, int limit) {
-    List<Map<String, Object>> allDogScores = getDogScoresByDay(day);
-    LocalTime startTime;
-    int interval;
-
-    try {
-      startTime = getStartTime(day);
-      if (startTime == null) {
-        return List.of();
-      }
-      interval = huntRepository.findAll().get(0).getHuntInterval();
-    } catch (Exception e) {
-      return List.of();
-    }
-
-    // Filter by stake type
-    List<Map<String, Object>> filteredDogScores = allDogScores.stream()
-        .filter(dogScore -> stakeType.equals(dogScore.get("stake")))
-        .collect(Collectors.toList());
-
-    // Sort by total points and limit the results
-    return filteredDogScores.stream()
-        .sorted((d1, d2) -> {
-          // First, compare by total points (descending)
-          int pointsComparison = Integer.compare(
-              (Integer) d2.get("totalPoints"),
-              (Integer) d1.get("totalPoints"));
-
-          // If points are equal, apply the same tie-breaking logic as
-          // getTopScoringDogsByDay
-          if (pointsComparison == 0) {
-            LocalTime tifd1 = (LocalTime) d1.get("lastScore");
-            LocalTime tifd2 = (LocalTime) d2.get("lastScore");
-            int bucket1 = interval == 0 ? 0 : (int) java.time.Duration.between(startTime, tifd1).toMinutes() / interval;
-            int bucket2 = interval == 0 ? 0 : (int) java.time.Duration.between(startTime, tifd2).toMinutes() / interval;
-            if (bucket1 != bucket2) {
-              return bucket1 > bucket2 ? -1 : 1;
-            }
-            if (tifd1.isAfter(tifd2)) {
-              return -1;
-            } else if (tifd1.isBefore(tifd2)) {
-              return 1;
-            } else {
-              return -1
-                  * Integer.compare((((Integer) d1.get("lastScorePoints"))),
-                      (((Integer) d2.get("lastScorePoints"))));
-            }
-          }
-          return pointsComparison;
-        })
-        .limit(limit)
-        .collect(Collectors.toList());
+    return rankDay(day, stakeType, limit);
   }
 
   /**
    * Get the top 10 highest scoring dogs of a specific stake type for a specific
    * day
-   * 
+   *
    * @param day       The day number (1-4)
    * @param stakeType The stake type to filter by (ALL_AGE or DERBY)
    * @return List of top 10 dogs with their scores for the specified day and stake

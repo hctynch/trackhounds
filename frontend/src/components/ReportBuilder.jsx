@@ -3,7 +3,7 @@ import { LuArrowDown, LuArrowUp, LuEyeOff, LuSave, LuX } from 'react-icons/lu';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { huntDays, isDualHunt } from '../lib/hunt';
-import { ASK, DATASETS, DEFAULT_ANSWERS, emptyDefinition, expandColumns, filtersFor, runDefinition, slugify } from '../lib/reports';
+import { ASK, DATASETS, DEFAULT_ANSWERS, emptyDefinition, expandColumns, filtersFor, initialAnswers, runDefinition, slugify } from '../lib/reports';
 import ReportService from '../services/ReportService';
 import ReportGenerator from './ReportGenerator';
 import DefinitionOptions from './Reports/DefinitionOptions';
@@ -68,7 +68,9 @@ function ReportBuilder() {
           setLoadError(layout?.message || 'That report could not be loaded.');
           return;
         }
-        setDefinition({ ...emptyDefinition(), ...layout, filters: { ...emptyDefinition().filters, ...(layout.filters || {}) } });
+        const saved = { ...emptyDefinition(), ...layout, filters: { ...emptyDefinition().filters, ...(layout.filters || {}) } };
+        setDefinition(saved);
+        setAnswers(initialAnswers(saved));
         return;
       }
       const base = from ? builtinReports.find((report) => report.id === from) : null;
@@ -80,6 +82,7 @@ function ReportBuilder() {
         copy.name = `${base.name} (custom)`;
         copy.filters = { ...emptyDefinition().filters, ...copy.filters };
         setDefinition(copy);
+        setAnswers(initialAnswers(copy));
       } else {
         setDefinition(emptyDefinition());
       }
@@ -387,6 +390,30 @@ function ReportBuilder() {
                 )}
               </div>
 
+              <div className="grid gap-2 border-t border-line pt-4 text-body">
+                <p className="text-small font-medium text-ink-muted">On the sheet</p>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={Boolean(definition.showOfficials)} onChange={(event) => update({ showOfficials: event.target.checked || undefined })} />
+                  President and Master of Hounds in the header
+                </label>
+                {definition.dataset !== 'awards' && (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={Boolean(definition.appendAwards)} onChange={(event) => update({ appendAwards: event.target.checked || undefined })} />
+                    Special awards listed under the table
+                  </label>
+                )}
+                {definition.dataset !== 'judges' && (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={Boolean(definition.appendJudges)} onChange={(event) => update({ appendJudges: event.target.checked || undefined })} />
+                    Judges listed at the end
+                  </label>
+                )}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={Boolean(definition.landscape)} onChange={(event) => update({ landscape: event.target.checked || undefined })} />
+                  Wide sheet: print landscape, in smaller type
+                </label>
+              </div>
+
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
                 <Field label="Sort by">
                   {({ id: fieldId }) => (
@@ -514,6 +541,8 @@ function ReportBuilder() {
             data={preview?.data || []}
             sections={preview?.sections}
             options={<DefinitionOptions definition={definition} answers={answers} onChange={setAnswers} />}
+            officials={Boolean(definition.showOfficials)}
+            landscape={Boolean(definition.landscape)}
           />
         ) : (
           <Panel>

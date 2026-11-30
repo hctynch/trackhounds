@@ -106,24 +106,45 @@ class ReportDatasetServiceTest {
     List<Map<String, Object>> rows = rows(dataset);
     assertEquals(4, rows.size());
     Map<String, Object> first = rows.get(0);
-    // Dog 2: 35 day 1 (+3) and 35 day 2 (+7) = 80; dog 101: 35 (+3) and 30 (+6) = 74; dog 1: 65 on day 1 (+6) = 71.
+    // Dog 2: 35 day 1 (+3.5) and 35 day 2 (+7) = 80.5; dog 101: 35 (+3.5) and 30 (+6) = 74.5; dog 1: 65 on day 1
+    // (+6.5) = 71.5. Dog 102 was scratched: it keeps its day scores, stands on 0 and has no place.
     assertEquals("2", first.get("number"));
     assertEquals(1, first.get("place"));
     assertEquals(35, first.get("sdDay1"));
     assertEquals(35, first.get("sdDay2"));
-    assertEquals(3, first.get("enduranceDay1"));
+    assertEquals(3.5, first.get("enduranceDay1"));
     assertEquals(7, first.get("enduranceDay2"));
     assertEquals(42, first.get("totalDay2"));
     assertEquals(70, first.get("speedAndDrive"));
-    assertEquals(10, first.get("endurance"));
-    assertEquals(80, first.get("total"));
+    assertEquals(10.5, first.get("endurance"));
+    assertEquals(80.5, first.get("total"));
     assertEquals(2, first.get("lastCrossDay"));
     assertEquals(LocalTime.of(8, 20), first.get("lastCrossTime"));
     assertEquals("101", rows.get(1).get("number"));
-    assertEquals(74, rows.get(1).get("total"));
+    assertEquals(74.5, rows.get(1).get("total"));
     assertEquals("1", rows.get(2).get("number"));
-    assertEquals(71, rows.get(2).get("total"));
-    assertEquals(true, rows.get(3).get("scratched"));
+    assertEquals(71.5, rows.get(2).get("total"));
+    assertEquals(3, rows.get(2).get("place"));
+
+    Map<String, Object> scratched = rows.get(3);
+    assertEquals("102", scratched.get("number"));
+    assertEquals(true, scratched.get("scratched"));
+    assertNull(scratched.get("place"), "a scratched dog is not placed in the final standings");
+    assertEquals(35, scratched.get("sdDay1"), "it keeps what it scored each day");
+    assertEquals(3.5, scratched.get("enduranceDay1"));
+    assertEquals(0, scratched.get("speedAndDrive"), "but its totals for the hunt are 0");
+    assertEquals(0, scratched.get("endurance"));
+    assertEquals(0, scratched.get("total"));
+    assertEquals("Injured (2) 09:30", scratched.get("scratch"), "the Scratch column: reason, day and time");
+    assertNull(first.get("scratch"));
+
+    // Hunting and trailing are placeholders until their rules are known: 0 for every dog and day.
+    assertTrue(keys.containsAll(List.of("huntingDay1", "huntingDay2", "huntingTotal", "trailingDay1", "trailingDay2", "trailingTotal")));
+    assertFalse(keys.contains("huntingDay3"));
+    assertEquals(0, first.get("huntingDay1"));
+    assertEquals(0, first.get("huntingTotal"));
+    assertEquals(0, first.get("trailingDay2"));
+    assertEquals(0, first.get("trailingTotal"));
   }
 
   @Test
@@ -134,8 +155,8 @@ class ReportDatasetServiceTest {
     assertEquals(2, rows.size(), "only all age dogs");
     assertEquals("1", rows.get(0).get("number"), "dog 1 leads day 1 with 65");
     assertEquals(65, rows.get(0).get("daySpeedAndDrive"));
-    assertEquals(6, rows.get(0).get("dayEndurance"));
-    assertEquals(71, rows.get(0).get("dayTotal"));
+    assertEquals(6.5, rows.get(0).get("dayEndurance"));
+    assertEquals(71.5, rows.get(0).get("dayTotal"));
     assertEquals(2, rows.get(1).get("place"));
     assertTrue(columnKeys(dataset).contains("dayTotal"));
 
@@ -222,7 +243,7 @@ class ReportDatasetServiceTest {
     awardService.createAward(new com.trackhounds.trackhounds.Entity.Award("Best Mouth", "102", null));
 
     Map<String, Object> dataset = datasets.dataset("awards", null, null, null, null, null);
-    assertEquals(List.of("title", "dogNumber", "dogName", "stake", "owner", "sire", "dam", "scratched", "notes"), columnKeys(dataset));
+    assertEquals(List.of("title", "dogNumber", "dogName", "stake", "owner", "ownerLocation", "sire", "dam", "scratched", "notes"), columnKeys(dataset));
     List<Map<String, Object>> rows = rows(dataset);
     assertEquals(List.of("Best Mouth 2", "Best Mouth 102", "Classiest Hound 101"), rows.stream().map(r -> r.get("title") + " " + r.get("dogNumber")).toList());
     assertEquals("Bravo", rows.get(0).get("dogName"));

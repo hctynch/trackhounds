@@ -57,7 +57,7 @@ StakeSelect.propTypes = {
 export function LimitInput({ value, onChange }) {
   return (
     <Field label="Number of dogs" className="w-32">
-      {({ id }) => <Input id={id} type="number" numeric min={1} max={500} value={value} onChange={(event) => onChange(event.target.value)} />}
+      {({ id }) => <Input id={id} type="number" numeric min={1} max={999} value={value} placeholder="All" title="Leave empty to list every dog" onChange={(event) => onChange(event.target.value)} />}
     </Field>
   );
 }

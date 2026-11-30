@@ -19,6 +19,14 @@ export const ASK = 'ask';
 
 export const DEFAULT_ANSWERS = { day: 1, stake: 'ALL', limit: 10, dogNumber: '', judgeNumber: '' };
 
+/**
+ * What the asked controls of a sheet show when it is opened: the usual answers, "all days" where
+ * the sheet offers it, and the sheet's own `defaults` (Grand total points starts at 40 dogs).
+ */
+export function initialAnswers(definition) {
+  return { ...DEFAULT_ANSWERS, ...(definition?.filters?.dayAllowAll ? { day: 'all' } : {}), ...(definition?.defaults || {}) };
+}
+
 /** The filters a dataset understands. */
 export function filtersFor(dataset) {
   return {
@@ -73,11 +81,13 @@ export function formatTitle(template, values) {
     dayNumber: values.day ? String(values.day) : '',
     stake: stakeWords(values.stake),
     limit: values.limit ? String(values.limit) : '',
+    // "top 40", or nothing when every dog is listed, so a title reads well either way.
+    top: values.limit ? `top ${values.limit}` : '',
     dogNumber: values.dogNumber || '',
     judgeNumber: values.judgeNumber || '',
   };
   const text = String(template || '{name}').replace(/\{(\w+)\}/g, (match, key) => (key in map ? map[key] : match));
-  const cleaned = text.replace(/,\s*(,|$)/g, '$1').replace(/\s+,/g, ',').trim().replace(/,$/, '');
+  const cleaned = text.replace(/,\s*(,|$)/g, '$1').replace(/,\s*(,|$)/g, '$1').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim().replace(/,$/, '');
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
@@ -96,8 +106,11 @@ export function resolveFilters(definition, answers = {}) {
   };
   const rawDay = pick('day', filters.dayAllowAll ? 'all' : DEFAULT_ANSWERS.day);
   const day = rawDay === 'all' || rawDay === null || rawDay === '' ? null : Number(rawDay);
-  const rawLimit = pick('limit', DEFAULT_ANSWERS.limit);
-  const limit = rawLimit === null || rawLimit === '' ? null : Math.max(1, Number(rawLimit) || 1);
+  // The number of rows: fixed by the sheet, or asked. An asked number left empty means every row;
+  // before anything is typed it is the sheet's own default (40 for Grand total points) or 10.
+  let rawLimit = allowed.limit ? filters.limit : null;
+  if (rawLimit === ASK) rawLimit = answers.limit === undefined ? (definition.defaults?.limit ?? DEFAULT_ANSWERS.limit) : answers.limit;
+  const limit = rawLimit === null || rawLimit === undefined || rawLimit === '' ? null : Math.max(1, Number(rawLimit) || 1);
   return {
     day: Number.isFinite(day) && day > 0 ? day : null,
     stake: pick('stake', DEFAULT_ANSWERS.stake) || 'ALL',
@@ -123,7 +136,8 @@ export function expandColumns(definitionColumns, catalogue, { dual, stake }) {
     }
     const entry = known.get(column.key);
     if (!entry) return;
-    result.push({ ...entry, label: column.label || entry.label, bold: Boolean(column.bold), whenFilled: Boolean(column.whenFilled) });
+    // A sheet can move a column under a heading of its own ("Total" under "Speed and drive").
+    result.push({ ...entry, label: column.label || entry.label, group: column.group ?? entry.group, bold: Boolean(column.bold), whenFilled: Boolean(column.whenFilled) });
   });
   return result;
 }
@@ -146,11 +160,14 @@ const formatValue = (column, value) => {
   return String(value);
 };
 
-/** Rows to printable cells. The scratched mark goes on the name, or on the number without a name. */
+/**
+ * Rows to printable cells. The scratched mark goes on the name, or on the number without a name;
+ * a sheet with a Scratch column says it there instead.
+ */
 function toCells(rows, columns) {
   const nameIndex = columns.findIndex((column) => column.key === 'name' || column.key === 'dogName');
   const numberIndex = columns.findIndex((column) => column.key === 'number' || column.key === 'dogNumber');
-  const markIndex = nameIndex >= 0 ? nameIndex : numberIndex;
+  const markIndex = columns.some((column) => column.key === 'scratch') ? -1 : nameIndex >= 0 ? nameIndex : numberIndex;
   return rows.map((row) => {
     const cells = columns.map((column) => formatValue(column, row[column.key]));
     if (row.scratched && markIndex >= 0) cells[markIndex] = `${cells[markIndex]} (scratched)`.trim();
@@ -220,8 +237,48 @@ async function runOnce(definition, filters, stake) {
 }
 
 /**
+ * What a sheet prints under its table when it asks for it: the special awards with their dogs
+ * (`appendAwards`) and the judges of the hunt (`appendJudges`), as on the hunt's Grand total
+ * points sheet.
+ */
+async function appendixSections(definition, filters, dual) {
+  const sections = [];
+  if (definition.appendAwards) {
+    const awards = await ReportService.getDataset('awards', { stake: filters.stake === 'ALL' ? null : filters.stake });
+    const rows = Array.isArray(awards?.rows) ? awards.rows : [];
+    const withStake = dual && filters.stake === 'ALL';
+    const withTown = rows.some((row) => row.ownerLocation);
+    sections.push({
+      title: 'Special awards',
+      columns: ['Award', 'Dog #', 'Name', ...(withStake ? ['Stake'] : []), 'Sire', 'Dam', 'Owner', ...(withTown ? ['Owner town, state'] : [])],
+      data: rows.map((row) => [
+        row.title || '',
+        String(row.dogNumber ?? ''),
+        `${row.dogName || ''}${row.scratched ? ' (scratched)' : ''}`.trim(),
+        ...(withStake ? [STAKE_LABELS[row.stake] || ''] : []),
+        row.sire || '',
+        row.dam || '',
+        row.owner || '',
+        ...(withTown ? [row.ownerLocation || ''] : []),
+      ]),
+      emptyText: 'No special award has been entered.',
+    });
+  }
+  if (definition.appendJudges) {
+    const judges = await ReportService.getDataset('judges', {});
+    const rows = Array.isArray(judges?.rows) ? judges.rows : [];
+    sections.push({
+      title: 'Judges',
+      items: rows.map((row) => `${row.number}  ${row.name || ''}`.trim()),
+      emptyText: 'No judges are registered.',
+    });
+  }
+  return sections;
+}
+
+/**
  * Run a definition with the answers to its questions. Returns what ReportGenerator renders:
- * a title with either one table or one section per stake.
+ * a title with one table or one section per stake, and the sections the sheet appends.
  */
 export async function runDefinition(definition, answers = {}, hunt = null) {
   const filters = resolveFilters(definition, answers);
@@ -234,16 +291,20 @@ export async function runDefinition(definition, answers = {}, hunt = null) {
   const dual = hunt?.stake === 'DUAL';
   if (filters.splitByStake && dual && filters.stake === 'ALL') {
     const [allAge, derby] = await Promise.all([runOnce(definition, filters, 'ALL_AGE'), runOnce(definition, filters, 'DERBY')]);
+    const appendix = allAge.data.length + derby.data.length > 0 ? await appendixSections(definition, filters, dual) : [];
     return {
       title: formatTitle(definition.title, { ...titleValues, stake: 'ALL' }),
       day: filters.day,
       sections: [
         { title: 'All age', columns: allAge.columns, columnGroups: allAge.columnGroups, boldColumns: allAge.boldColumns, data: allAge.data, emptyText: 'No all age rows.' },
         { title: 'Derby', columns: derby.columns, columnGroups: derby.columnGroups, boldColumns: derby.boldColumns, data: derby.data, emptyText: 'No derby rows.' },
+        ...appendix,
       ],
       data: [],
     };
   }
   const result = await runOnce(definition, filters, filters.stake);
-  return { title: formatTitle(definition.title, titleValues), day: filters.day, ...result };
+  // Nothing is appended to an empty sheet: it shows "nothing to print yet" as a whole.
+  const appendix = result.data.length > 0 ? await appendixSections(definition, filters, dual) : [];
+  return { title: formatTitle(definition.title, titleValues), day: filters.day, ...result, ...(appendix.length > 0 ? { sections: appendix } : {}) };
 }

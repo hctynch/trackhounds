@@ -37,7 +37,7 @@ public class AwardService {
    * Every award with the dog it went to, by title, then dog number.
    *
    * @return one row per award: id, title, notes, and the dog's number, name,
-   *         stake, owner, sire, dam and scratched flag
+   *         stake, owner, owner town and state, sire, dam and scratched flag
    */
   public List<Map<String, Object>> getAwards() {
     Map<String, DogEntity> dogs = new HashMap<>();
@@ -141,6 +141,7 @@ public class AwardService {
     row.put("dogName", dog == null ? null : dog.getName());
     row.put("stake", dog == null ? null : dog.getStake());
     row.put("owner", dog == null ? null : dog.getOwner());
+    row.put("ownerLocation", dog == null ? null : dog.ownerLocation());
     row.put("sire", dog == null ? null : dog.getSire());
     row.put("dam", dog == null ? null : dog.getDam());
     row.put("scratched", dog != null && dog.isScratched());

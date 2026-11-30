@@ -199,11 +199,11 @@ public class DogControllerTest {
                                 .content(gson.toJson(score)))
                                 .andExpect(status().isOk());
                 DogEntity dog = dogRepository.findById("1").get();
-                assertEquals(38, dog.getPoints());
+                assertEquals(38.5, dog.getPoints());
                 DogEntity dog2 = dogRepository.findById("2").get();
                 assertEquals(33, dog2.getPoints());
                 DogEntity dog3 = dogRepository.findById("3").get();
-                assertEquals(27, dog3.getPoints());
+                assertEquals(27.5, dog3.getPoints());
         }
 
         /**

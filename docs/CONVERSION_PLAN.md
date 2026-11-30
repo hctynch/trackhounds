@@ -6,9 +6,11 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-11-24 (iterations 1-3, 5-9, 11 and 12 done; 12 is released as `v3.1.0`. 4 is
-  waiting on a second PC and 10 is partly done by decision. Open from 12: the upgrade has not been seen
-  on the first hunt's real data yet)
+- Last updated: 2026-11-30 (iterations 1-3, 5-9, 11 and 12 done; 12 is released as `v3.1.0`. 4 is
+  waiting on a second PC and 10 is partly done by decision. 13, rule confirmations and the hunt's
+  printed sheets, is built and checked in the working tree; nothing of 13 is committed or released yet.
+  Open: printing the landscape sheet from the application window has not been tried on a printer, and
+  the upgrade has not been seen on the first hunt's real data)
 
 ---
 
@@ -857,6 +859,106 @@ Still open after the release:
   sheets. If something is wrong, that file is the hunt as 3.0.1 left it.
 - The install test on a machine without Java (iteration 4) is as open as before.
 
+### 🔄 Iteration 13: rule confirmations after the release
+
+Context from the author (2026-11-30): two updates are needed. The first is the tie-break; the second is
+a PDF of the three sheets printed at every hunt, to be implemented where they do not exist yet.
+
+Done 2026-11-30, **the tie-break** (decisions Q31 and Q32 in [LOGIC_REVIEW.md](LOGIC_REVIEW.md)):
+
+- The rule, as confirmed: dogs with the same score are placed by the last crossing of the day. The
+  application already placed tied dogs by the later last cross (later day, then later time), so the order
+  only changes in the cases below.
+- **The very last crossing decides, counted or not** (Q31). The stored last crossing of a dog's day used
+  to be its last *counted* crossing; a later crossing that did not count, because the dog had a higher
+  one in the same scoring interval, was ignored, and the dog lost ties it should have won.
+  `DailyScore.recount` now takes the last crossing of the day from every crossing.
+- **Same last crossing: the dog that crossed ahead** (Q32), then the lower dog number so the order is
+  the same on every print. Places are not shared.
+- A day left without crossings (its cross deleted, or moved to another day) no longer counts as a day
+  the dog crossed on when the whole hunt is ranked.
+- The rule now lives in one place, `DogService.RANKING`, used by all four rankings; it was written out
+  four times before.
+- **Schema version 3**, `V3__tie_break_by_last_crossing.sql`: data only, no table or column changes. It
+  recomputes the stored last crossing of every dog's day from its scores, so hunts scored before the
+  change are placed by the new rule too. As with every pending script, the database is copied to
+  `backups/trackhounds-before-upgrade-*.db` first.
+- The report builder's "Last cross day" and "Last cross time" columns show the same crossing the
+  tie-break uses, so a club can print it beside the standings if it wants the reason on paper.
+- Verification: 149 backend tests pass (`TieBreakTest`, eight cases: the confirmed example on all four
+  rankings and within a stake, the tie going back when the late cross is deleted, later day before later
+  time, same crossing, everything equal, an emptied day, and more points always first; plus a migration
+  test that upgrades a hunt scored under the old rule). The earlier tie-break tests pass unchanged.
+
+Done 2026-11-30, **the hunt's printed sheets** (decisions Q33 to Q38 in the logic review):
+
+The three sheets and what they are here:
+
+| Printed sheet | In TrackHounds |
+| ------------- | -------------- |
+| Top 40 Grand Total Points | **Grand total points**: the built-in that was "Top dogs overall" (same id, so links and saved copies still work), brought in line with the printed one |
+| Daily Score Sheet | **Daily score sheet**: new |
+| Rank by Speed and Drive only | **Daily speed and drive**: existed; its number of dogs can now be emptied to list every dog |
+
+- **Two scoring rules read off the sheets and confirmed.** Endurance keeps its half points (Q33): 455 on
+  day 1 earns 45.5, where the application cut it to 45. And a scratched dog keeps its daily scores but
+  has 0 for every total of the hunt and is not placed (Q34), where the application kept it in the final
+  standings by an earlier decision. Totals are added in tenths of a point and divided once, so no
+  rounding can creep in and equal totals stay exactly equal for the tie-break; a scratch leaves what
+  the dog earned on record, so taking the scratch back restores it.
+- **Daily score sheet.** Every dog in number order with four headed groups, Hunting, Trailing, Speed and
+  drive and Endurance, each with its days and a total, then the grand total and the scratch ("Injured
+  (3) 06:25"). Hunting and trailing are placeholders (Q35): the author does not have their formula yet,
+  so the columns print 0 for every hunt and nothing can be entered. The sheet is wide: it is set in
+  smaller type and prints landscape, from a browser (`@page`) and from the JavaFX window (the bridge
+  turns the page when the sheet says `data-orientation="landscape"`).
+- **Grand total points.** Place, Dog #, GTP, name, sire, dam, owner and the owner's town and state; 40
+  dogs unless changed; only placed dogs; the special awards as rows under the placings; the judges at
+  the end; President and Master of Hounds in the header. The printed sheet's ID number and grade were
+  not wanted.
+- **Report builder.** What the two sheets needed is available to custom sheets: a column can sit under a
+  shared heading (`group`), a sheet can start with its own answers (`defaults`), and four options are
+  ticked on the builder: officials in the header, awards under the table, judges at the end, landscape.
+  The `dogs` dataset gained the hunting and trailing columns, `scratch`, and the owner's town and state.
+- **Owner town and state** on a dog (Q37): Add dogs (the owner typed at the top brings its town and
+  state to every row without an owner of its own), Edit dog, the dog list, the CSV import (two optional
+  columns) and its template.
+- **Schema version 4**, `V4__half_points_and_owner_town.sql`: `dogs.points` becomes a decimal column and
+  every dog's points are worked out again from its days with the half points kept; `owner_town` and
+  `owner_state` are added. Backup first, as always.
+
+Verification of the sheets:
+
+- 155 backend tests pass. `PrintedSheetTest` reproduces figures of the printed sheets (dog 1: 455, 730,
+  970 gives endurance 45.5, 146, 291 and a grand total of 2637.5; dog 13's 190.5 on day 3; the scratched
+  dogs' zero totals). The older tests were brought in line with the two rules one by one; a migration
+  test upgrades a hunt stored with whole points.
+- From the built jar, fifteen dogs of the printed sheets were entered through the API: the twelve grand
+  totals and their order match the printed Top 40 exactly, and the three scratched dogs stand on 0. A
+  browser run of 24 checks covered the three sheets, the dog list, Home and registering dogs with a town
+  and state. The pages were also captured from the JavaFX window, where they render the same.
+- The tests exposed two faults in the first attempt before anything else saw them: a conditional
+  expression that turned every whole number into a decimal, and the hunt summary dropping every placing
+  once totals stopped being whole numbers. Both are fixed.
+- Upgrade from the release: a hunt was scored and a dog scratched with the published `v3.1.0` jar, then
+  the same data folder was opened with this build. Both scripts applied ("now at version v4"), the
+  backup `trackhounds-before-upgrade-*.db` was written, the stored totals gained their half points (38
+  became 38.5, 60 became 60.5) and the scratched dog went from second place on 60 to unplaced on 0.
+- `docs/screenshots/`: `report-grand-total-points.png` and `report-daily-score-sheet.png` are new, and
+  `add-dogs.png`, `dogs.png` and `reports.png` were retaken for the owner's town and state and the
+  renamed sheets. All from the built jar with a made-up three day hunt. The quick start and the README
+  show the two sheets.
+
+Not verified: **printing the Daily score sheet from the JavaFX window on a real printer.** The page is
+turned through the JavaFX print API before the print dialog opens; whether the dialog shows landscape and
+the sheet fits the page has to be tried by hand, as in iteration 9.
+
+Kept out of the repository: the printed sheets carry real owners, kennels and towns, and the repository
+is public, so the tests and screenshots use the sheets' numbers with made-up names.
+
+Next: the author tries the sheets and prints them; then a commit and a release. The version number is the
+author's choice: `v3.2.0` fits (new sheets, a rule change, schema version 4).
+
 ### 💡 Ideas / parking lot
 
 - The Maven build runs `npm ci` every time, which deletes `frontend/node_modules` before reinstalling
@@ -903,6 +1005,8 @@ every page from the JavaFX window and quits.
 - One writer at a time (SQLite): fine for a single operator; not designed for several scorers entering
   data at once from different computers.
 - Data from version 2 (Docker volume) is not migrated.
-- A database that this version has opened (schema version 2) should not go back to an installed 3.0.0.
+- Hunting and trailing are placeholders: the Daily score sheet prints their columns as 0 and nothing can
+  be entered for them until their rules are known.
+- A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.
   Not tried, but by the code the old version would still start and the crosses it saves would have no
   row in `crosses`, so they would be missing from View scores afterwards.

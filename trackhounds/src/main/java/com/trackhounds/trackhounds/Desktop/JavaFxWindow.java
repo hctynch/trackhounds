@@ -17,6 +17,9 @@ import org.slf4j.LoggerFactory;
 
 import javafx.application.Platform;
 import javafx.concurrent.Worker;
+import javafx.print.PageLayout;
+import javafx.print.PageOrientation;
+import javafx.print.Printer;
 import javafx.print.PrinterJob;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -75,6 +78,7 @@ public final class JavaFxWindow {
             { "report-special-awards", "/reports/special-awards" },
             { "report-daily-speed-and-drive", "/reports/daily-speed-and-drive" },
             { "report-hunt-summary", "/reports/hunt-summary" }, { "report-all-dogs", "/reports/all-dogs-all-days" },
+            { "report-daily-score-sheet", "/reports/daily-score-sheet" }, { "report-grand-total-points", "/reports/top-dogs-overall" },
             { "report-builder", "/reports/builder?from=daily-speed-and-drive" },
             { "report-one-dog", "/reports/scores-for-one-dog" }, { "report-custom", "/reports/club-daily-sheet" }, { "hunt-edit", "/hunt/edit" },
             { "backups", "/data" }, { "docs", "/docs" } };
@@ -474,6 +478,10 @@ public final class JavaFxWindow {
          * closes once the job is done. A print job that the user cancels closes
          * the window as well.
          *
+         * <p>
+         * A wide sheet marks itself with {@code data-orientation="landscape"}
+         * (the Daily score sheet); it is printed on a page turned sideways.
+         *
          * @param title       document title
          * @param html        the sheet element as HTML
          * @param stylesheets absolute stylesheet URLs, one per line
@@ -481,7 +489,29 @@ public final class JavaFxWindow {
          */
         public void print(String title, String html, String stylesheets, String inlineCss) {
             String document = buildDocument(title, html, stylesheets, inlineCss);
-            Platform.runLater(() -> printDocument(title, document));
+            boolean landscape = wantsLandscape(html);
+            Platform.runLater(() -> printDocument(title, document, landscape));
+        }
+
+        /** Whether the sheet asks for a page turned sideways. */
+        static boolean wantsLandscape(String html) {
+            return html != null && html.contains("data-orientation=\"landscape\"");
+        }
+
+        /**
+         * Turn the page of a print job sideways, keeping the paper the printer
+         * is set to. Left alone when the printer cannot say what it supports.
+         */
+        private static void turnSideways(PrinterJob job) {
+            try {
+                Printer printer = job.getPrinter();
+                PageLayout current = job.getJobSettings().getPageLayout();
+                if (printer != null && current != null && current.getPageOrientation() != PageOrientation.LANDSCAPE) {
+                    job.getJobSettings().setPageLayout(printer.createPageLayout(current.getPaper(), PageOrientation.LANDSCAPE, Printer.MarginType.DEFAULT));
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("The page could not be turned to landscape; printing as the printer is set", e);
+            }
         }
 
         /** The stand-alone document that is printed: the sheet with the application's stylesheets. */
@@ -500,7 +530,7 @@ public final class JavaFxWindow {
             return document.toString();
         }
 
-        private void printDocument(String title, String document) {
+        private void printDocument(String title, String document, boolean landscape) {
             Stage preview = new Stage();
             WebView view = new WebView();
             preview.setTitle("Print " + title);
@@ -513,7 +543,20 @@ public final class JavaFxWindow {
                             PrinterJob job = PrinterJob.createPrinterJob();
                             if (job == null) {
                                 dialog(Alert.AlertType.WARNING, "Print", "No printer is installed on this computer.");
-                            } else if (job.showPrintDialog(preview)) {
+                            } else {
+                                // Landscape is set before the dialog opens, so the dialog shows it and it can
+                                // still be changed there. Choosing another printer in the dialog starts from
+                                // that printer's own settings, so the page is turned again for it.
+                                Printer before = job.getPrinter();
+                                if (landscape) {
+                                    turnSideways(job);
+                                }
+                                if (!job.showPrintDialog(preview)) {
+                                    return;
+                                }
+                                if (landscape && job.getPrinter() != before) {
+                                    turnSideways(job);
+                                }
                                 view.getEngine().print(job);
                                 job.endJob();
                                 LOG.info("Printed \"{}\" on {}", title, job.getPrinter() == null ? "the default printer" : job.getPrinter().getName());

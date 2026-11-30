@@ -47,7 +47,8 @@ is only a reference and is never checked.
 - **Type the rows.** Arrow keys move between cells. Sire and dam suggest names already typed on the
   page, so a litter is quick to enter. The owner at the top applies to every row without one.
 - **Import CSV.** Click **Import CSV** and pick a file with the columns
-  `number, name, stake, sire, dam, owner` (a header row is optional, extra columns are ignored, stake may
+  `number, name, stake, sire, dam, owner, owner town, owner state` (the last two are optional, a header
+  row is optional, extra columns are ignored, stake may
   be left blank to use the hunt's number ranges). **Download template** on the same page saves an example
   file to start from. Rows that cannot be read are listed and skipped; the rest land in the table for
   checking before you save.
@@ -87,12 +88,14 @@ pack) and can be typed over per dog.
 ### 6. Scratch withdrawn dogs
 
 **Scratch sheet** → fill in the dog number, day, time, judge and reason (pick one from the list or
-**Other** with a note). A scratched dog keeps its points, stays in the standings and is marked
-**(scratched)** on every report. Removing the scratch un-marks the dog.
+**Other** with a note). A scratched dog keeps what it scored each day and stays in that day's ranking,
+marked **(scratched)**, but its totals for the hunt are 0 and it is not placed in the final standings.
+Removing the scratch gives the dog its totals and its place back.
 
 ### 7. End of the day
 
-**Reports → Daily speed and drive** for the day, then **Print**. Home shows the daily and overall
+**Reports → Daily speed and drive** for the day, then **Print**. It ranks the day by speed and drive
+only; empty **Number of dogs** to list every dog. Home shows the daily and overall
 standings as scores come in. In a dual hunt, switch Home between **Both stakes**, **All age** and
 **Derby**: each stake is placed on its own, and with both listed together every dog carries its stake tag.
 
@@ -103,9 +106,8 @@ standings as scores come in. In a dual hunt, switch Home between **Both stakes**
 **Awards** → **Add award**. Name the award (**Best Mouth** and **Classiest Hound** are offered; any
 other name can be typed) and enter the number of the dog that won it, with an optional note. The same
 award can go to more than one dog, for instance one per stake. Awards print on the **Special awards**
-sheet, on the hunt summary, and beside the dog's name on **Overall speed and drive** and **Top dogs
-overall** (the Awards column appears on those two once an award is entered). The report builder has an
-**Awards** column for custom dog sheets.
+sheet, on the hunt summary, under the placings on **Grand total points**, and beside the dog's name on
+**Overall speed and drive**. The report builder has an **Awards** column for custom dog sheets.
 
 ![Special awards](screenshots/awards.png)
 
@@ -114,8 +116,10 @@ overall** (the Awards column appears on those two once an award is entered). The
 | Report                    | What it is                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------- |
 | Hunt summary              | One page: hunt details, settings, entries, each day, top placings per stake, special awards, scratches. |
-| Overall speed and drive   | The final standings with the daily breakdown, for all dogs or one stake, with each dog's special awards. |
-| All dogs, all days        | Speed and drive and endurance for every dog on every day.                              |
+| Grand total points        | The final placings by grand total points (GTP), top 40 unless changed: place, dog, GTP, name, sire, dam, owner and the owner's town and state, then the special awards and the judges. President and Master of Hounds are in the header. |
+| Daily score sheet         | Every dog in number order: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total and the scratch. Hunting and trailing read 0 until they are scored. Prints landscape. |
+| Overall speed and drive   | Speed and drive totals with the daily breakdown, for all dogs or one stake, with each dog's special awards. |
+| All dogs, all days        | Speed and drive and endurance for every dog on every day (the Daily score sheet is the fuller version). |
 | Special awards            | Every award with the dog that won it and its owner.                                    |
 | Scratches                 | Every withdrawn dog with the judge and reason.                                         |
 | Judge summary             | Crosses and dogs scored by each judge per day, and the scratches they recorded.        |
@@ -123,6 +127,14 @@ overall** (the Awards column appears on those two once an award is entered). The
 | Custom reports            | Your own sheets from the report builder (**New report**, or **Customise** on any sheet). |
 
 ![The hunt summary](screenshots/report-hunt-summary.png)
+
+The final placings, with the special awards and the judges underneath:
+
+![Grand total points](screenshots/report-grand-total-points.png)
+
+Every dog's days side by side. A scratched dog keeps its days and has 0 for its totals:
+
+![The daily score sheet](screenshots/report-daily-score-sheet.png)
 
 ### 10. Keep a copy of the data
 
@@ -143,7 +155,7 @@ empty (dogs, judges, scores, scratches and awards).
 | A wrong cross          | **View scores** → **Edit** on the cross: correct its day, time, judge, dogs or points and save. To take one dog out, empty its row. **Delete** removes the whole cross. Points are recalculated for every dog. |
 | A wrong start time     | **Enter scores → Change start time**. The day's crosses are re-sorted into intervals from the new time. |
 | A wrong dog number     | **All dogs** → edit the dog → change the number. Its scores and scratches move with it.                 |
-| Scratched by mistake   | **Scratch sheet** → remove the scratch.                                                                 |
+| Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
 | Wrong hunt settings    | Home → **Edit hunt**. Changing number ranges does not change the stake of dogs already registered.      |
 | Wrong dog details      | **All dogs** → edit the dog (name, stake, owner, sire, dam).                                            |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
@@ -161,6 +173,11 @@ Correcting a cross opens it on the score entry page, filled in as it was saved:
 - Within each scoring interval from the day's start time, only a dog's highest cross counts. The
   **Scores for one dog** report shows every cross and whether it counted.
 - **Speed and drive** for a day is the sum of the counted crosses. **Endurance** adds ten percent of it
-  per day number (day 1 adds 10 %, day 2 adds 20 %, and so on, rounded down).
-- Ties are broken by the later last counted cross.
+  per day number (day 1 adds 10 %, day 2 adds 20 %, and so on), exactly: half points are kept, so 455
+  on day 1 earns 45.5. The **grand total** is every day's speed and drive plus endurance.
+- A scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed.
+- Hunting and trailing are not scored yet; their columns on the Daily score sheet read 0.
+- Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie
+  (the later day, then the later time), whether or not that crossing counted. If they were in the same
+  last crossing, the dog that crossed ahead in it is placed higher.
 - In a dual stake hunt, the all age and derby dogs in one cross are scored as two separate crosses.

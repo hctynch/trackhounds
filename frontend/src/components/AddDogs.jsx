@@ -8,14 +8,14 @@ import { stakeForNumber } from '../lib/hunt';
 import DogService from '../services/DogService';
 import { Alert, Button, CellInput, Field, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, STAKE_LABELS, useToast } from './ui';
 
-const FIELDS = ['number', 'name', 'stake', 'sire', 'dam', 'owner'];
-const emptyRow = () => ({ number: '', name: '', stake: 'ALL_AGE', sire: '', dam: '', owner: '' });
-const isBlank = (dog) => !dog.number && !dog.name && !dog.sire && !dog.dam && !dog.owner;
+const FIELDS = ['number', 'name', 'stake', 'sire', 'dam', 'owner', 'ownerTown', 'ownerState'];
+const emptyRow = () => ({ number: '', name: '', stake: 'ALL_AGE', sire: '', dam: '', owner: '', ownerTown: '', ownerState: '' });
+const isBlank = (dog) => !dog.number && !dog.name && !dog.sire && !dog.dam && !dog.owner && !dog.ownerTown && !dog.ownerState;
 
 /**
  * Register several dogs at once. Arrow keys move between cells; sire and dam offer the names
  * already typed in other rows so litters can be entered quickly. A CSV file (number, name, stake,
- * sire, dam, owner) fills the rows in one go.
+ * sire, dam, owner, owner town, owner state) fills the rows in one go.
  */
 function AddDogs() {
   const navigate = useNavigate();
@@ -23,6 +23,8 @@ function AddDogs() {
   const { hunt } = useHunt();
   const [dogs, setDogs] = useState(Array.from({ length: 7 }, emptyRow));
   const [owner, setOwner] = useState('');
+  const [ownerTown, setOwnerTown] = useState('');
+  const [ownerState, setOwnerState] = useState('');
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -166,7 +168,15 @@ function AddDogs() {
   const errorList = Object.values(allErrors);
 
   const handleSubmit = async () => {
-    const complete = dogs.filter((dog) => dog.number && dog.name && dog.stake && dog.sire && dog.dam).map((dog) => ({ ...dog, owner: dog.owner || owner }));
+    const complete = dogs.filter((dog) => dog.number && dog.name && dog.stake && dog.sire && dog.dam).map((dog) => {
+      const usesTopOwner = !dog.owner;
+      return {
+        ...dog,
+        owner: dog.owner || owner,
+        ownerTown: (dog.ownerTown || (usesTopOwner ? ownerTown : '')).trim(),
+        ownerState: (dog.ownerState || (usesTopOwner ? ownerState : '')).trim(),
+      };
+    });
     setSubmitted(true);
     if (Object.keys(rowErrors).length > 0) return;
     if (complete.length === 0) {
@@ -226,10 +236,12 @@ function AddDogs() {
 
       <div className="flex flex-col gap-6">
         <Panel>
-          <PanelBody className="max-w-md">
-            <Field label="Owner" hint="Used for every row that has no owner of its own.">
+          <PanelBody className="grid max-w-3xl gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_7rem]">
+            <Field label="Owner" hint="Used, with the town and state, for every row that has no owner of its own.">
               {({ id }) => <Input id={id} value={owner} onChange={(event) => setOwner(event.target.value)} placeholder="Owner or kennel" autoFocus />}
             </Field>
+            <Field label="Owner's town">{({ id }) => <Input id={id} value={ownerTown} onChange={(event) => setOwnerTown(event.target.value)} placeholder="Town" />}</Field>
+            <Field label="State">{({ id }) => <Input id={id} value={ownerState} onChange={(event) => setOwnerState(event.target.value)} placeholder="SC" />}</Field>
           </PanelBody>
         </Panel>
 
@@ -244,10 +256,10 @@ function AddDogs() {
               <>
                 <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" className="sr-only" tabIndex={-1} aria-hidden onChange={importCsv} />
                 {/* The template ships with the app (frontend/public), so it downloads without an internet connection. */}
-                <Button size="sm" icon={LuFileDown} onClick={() => downloadFile('dogs-template.csv', 'dogs-template.csv')} title="Download an example CSV with the columns number, name, stake, sire, dam and owner">
+                <Button size="sm" icon={LuFileDown} onClick={() => downloadFile('dogs-template.csv', 'dogs-template.csv')} title="Download an example CSV with the columns number, name, stake, sire, dam, owner, owner town and owner state">
                   Download template
                 </Button>
-                <Button size="sm" icon={LuFileUp} onClick={() => fileRef.current?.click()} title="Read dogs from a CSV file with the columns number, name, stake, sire, dam and owner">
+                <Button size="sm" icon={LuFileUp} onClick={() => fileRef.current?.click()} title="Read dogs from a CSV file with the columns number, name, stake, sire, dam, owner, owner town and owner state">
                   Import CSV
                 </Button>
                 <Button size="sm" icon={LuPlus} onClick={() => setDogs((current) => [...current, emptyRow()])}>
@@ -267,6 +279,8 @@ function AddDogs() {
                   <th className="px-2 py-2 text-left font-medium">Sire</th>
                   <th className="px-2 py-2 text-left font-medium">Dam</th>
                   <th className="px-2 py-2 text-left font-medium">Owner</th>
+                  <th className="w-36 px-2 py-2 text-left font-medium">Town</th>
+                  <th className="w-20 px-2 py-2 text-left font-medium">State</th>
                 </tr>
               </thead>
               <tbody>
@@ -361,6 +375,32 @@ function AddDogs() {
                         value={dog.owner}
                         onChange={(event) => handleChange(index, 'owner', event.target.value)}
                         onKeyDown={(event) => handleKeyDown(event, index, 'owner')}
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <CellInput
+                        name="ownerTown"
+                        aria-label={`Row ${index + 1} owner's town`}
+                        placeholder={dog.owner ? '' : ownerTown}
+                        ref={(el) => {
+                          inputRefs.current[`ownerTown-${index}`] = el;
+                        }}
+                        value={dog.ownerTown}
+                        onChange={(event) => handleChange(index, 'ownerTown', event.target.value)}
+                        onKeyDown={(event) => handleKeyDown(event, index, 'ownerTown')}
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <CellInput
+                        name="ownerState"
+                        aria-label={`Row ${index + 1} owner's state`}
+                        placeholder={dog.owner ? '' : ownerState}
+                        ref={(el) => {
+                          inputRefs.current[`ownerState-${index}`] = el;
+                        }}
+                        value={dog.ownerState}
+                        onChange={(event) => handleChange(index, 'ownerState', event.target.value)}
+                        onKeyDown={(event) => handleKeyDown(event, index, 'ownerState')}
                       />
                     </td>
                   </tr>

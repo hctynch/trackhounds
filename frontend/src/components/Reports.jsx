@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuChevronRight, LuCopy, LuPencil, LuPlus, LuSettings2, LuTrash2, LuWandSparkles } from 'react-icons/lu';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
-import { DEFAULT_ANSWERS, askedFilters, runDefinition } from '../lib/reports';
+import { askedFilters, initialAnswers, runDefinition } from '../lib/reports';
 import ReportService from '../services/ReportService';
 import ReportGenerator from './ReportGenerator';
 import DefinitionOptions from './Reports/DefinitionOptions';
@@ -53,7 +53,7 @@ function Reports() {
   useEffect(() => {
     setReportData(null);
     setError('');
-    setAnswers(selectedReport ? { ...DEFAULT_ANSWERS, ...(selectedReport.filters?.dayAllowAll ? { day: 'all' } : {}) } : {});
+    setAnswers(selectedReport ? initialAnswers(selectedReport) : {});
   }, [selectedReport]);
 
   useEffect(() => {
@@ -152,6 +152,8 @@ function Reports() {
             facts={reportData?.facts}
             sections={reportData?.sections}
             options={definitionBased && askedFilters(selectedReport).length > 0 ? <DefinitionOptions definition={selectedReport} answers={answers} onChange={setAnswers} /> : null}
+            officials={Boolean(selectedReport.showOfficials)}
+            landscape={Boolean(selectedReport.landscape)}
             actions={actions}
           />
         )}

@@ -209,7 +209,8 @@ function Home() {
   ];
 
   const dailyRows = daily.map((dog) => {
-    const endurance = dog.endurance ?? Math.floor((dog.totalPoints * day) / 10);
+    // The server sends the endurance (ten percent per day number, half points kept); the sum is only a fallback.
+    const endurance = dog.endurance ?? (dog.totalPoints * day) / 10;
     return { ...dog, endurance, total: dog.dayTotal ?? dog.totalPoints + endurance };
   });
 
@@ -293,7 +294,7 @@ function Home() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel>
-          <PanelHeader title="Overall standings" description={`Top ten${stakeNoun} across all days, including endurance`} />
+          <PanelHeader title="Overall standings" description={`Top ten${stakeNoun} by grand total points: every day's speed and drive plus endurance. A scratched dog stands on 0.`} />
           <DataTable
             columns={overallColumns}
             rows={overall}

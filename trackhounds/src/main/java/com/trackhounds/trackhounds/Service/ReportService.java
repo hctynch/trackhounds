@@ -197,8 +197,8 @@ public class ReportService {
     int place = 1;
     for (Map<String, Object> dog : standings) {
       Object points = dog.get("totalPoints");
-      if (!(points instanceof Integer) || (Integer) points <= 0)
-        break; // dogs without points are not placed
+      if (!(points instanceof Number) || ((Number) points).doubleValue() <= 0)
+        break; // dogs without points are not placed, and a scratched dog stands on 0
       Map<String, Object> row = new LinkedHashMap<>();
       row.put("stake", stake);
       row.put("place", place++);

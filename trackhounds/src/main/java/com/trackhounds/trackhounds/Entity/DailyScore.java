@@ -53,10 +53,16 @@ public class DailyScore {
   @JsonManagedReference("daily-score-scores")
   private List<Score> scores = new ArrayList<>();
 
-  /** Time of the latest counted cross (tie-breaking in rankings). */
+  /**
+   * Time of the dog's last crossing of the day, counted or not. Dogs with the
+   * same score are placed by it: the later last crossing wins the tie.
+   */
   private LocalTime lastCross = LocalTime.of(0, 0);
 
-  /** Points of the latest counted cross (tie-breaking in rankings). */
+  /**
+   * Points the dog got in that last crossing. When tied dogs were in the same
+   * last crossing, the dog that crossed ahead (more points in it) is placed higher.
+   */
   private int associatedPoints = 0;
 
   private boolean zeroInterval = false;
@@ -136,17 +142,25 @@ public class DailyScore {
       }
     }
     int total = 0;
-    lastCross = LocalTime.of(0, 0);
-    associatedPoints = 0;
     for (Score winner : best.values()) {
       winner.setCounted(true);
       total += winner.getPoints();
-      if (winner.getTime() != null && winner.getTime().isAfter(lastCross)) {
-        lastCross = winner.getTime();
-        associatedPoints = winner.getPoints();
-      }
     }
     dailyScore = total;
+    // Ties are broken by the dog's last crossing of the day, whether or not that
+    // crossing counted: a dog still crossing later in the day wins the tie.
+    Score last = null;
+    for (Score score : scores) {
+      if (score.getTime() == null) {
+        continue;
+      }
+      if (last == null || score.getTime().isAfter(last.getTime())
+          || (score.getTime().equals(last.getTime()) && score.getPoints() > last.getPoints())) {
+        last = score;
+      }
+    }
+    lastCross = last == null ? LocalTime.of(0, 0) : last.getTime();
+    associatedPoints = last == null ? 0 : last.getPoints();
   }
 
   /** Every cross of the day with its interval (read-only view). */

@@ -144,7 +144,7 @@ Creating a new hunt clears the current one.
   removing asks for confirmation. Editing can change the dog's number; its scores and scratches move with it.
 - **Add dogs**: register several dogs at once. Arrow keys move between cells, and sire and dam suggest names already
   typed on the page. Dogs take their stake from the hunt's number ranges. `Import CSV` reads an entry list with the
-  columns `number, name, stake, sire, dam, owner` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
+  columns `number, name, stake, sire, dam, owner, owner town, owner state` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
 
 ![Registering dogs](docs/screenshots/add-dogs.png)
 
@@ -185,11 +185,13 @@ first). `Save current hunt` keeps a finished hunt in the past-hunts library, fro
 
 #### Reports
 
-Printable sheets, grouped into daily, whole-hunt and detail reports: daily and overall speed and drive, top dogs with
-a chosen number of places and stake, a one-page hunt summary (settings, entries, each day at a glance, top placings
-per stake and scratches), all dogs on all days, scratches, a judge summary (crosses and dogs scored per judge and
-day), and the scores of one dog or one judge. Each report has a preview with its options and a `Print` button that
-uses the normal Windows print dialog. Scratched dogs are marked on every sheet.
+Printable sheets, grouped into daily, whole-hunt and detail reports: daily speed and drive (one day ranked by speed
+and drive only), **Grand total points** (the final placings, top 40 unless changed, with the special awards and the
+judges underneath), the **Daily score sheet** (every dog with hunting, trailing, speed and drive and endurance for each
+day, the grand total and the scratch; landscape), overall speed and drive, a one-page hunt summary, scratches, special
+awards, a judge summary, and the scores of one dog or one judge. Each report has a preview with its options and a
+`Print` button that uses the normal Windows print dialog. A scratched dog keeps its daily scores but has 0 for the
+totals of the hunt and is not placed. Hunting and trailing are placeholder columns that read 0 for now.
 
 `New report` opens the **report builder**: choose the rows (dogs, scores, scratches or judges), tick the columns in
 print order, decide which filters are fixed and which are asked when the sheet is opened (day, stake, number of rows,
@@ -199,7 +201,9 @@ that sheet filled in.
 
 ![The report builder](docs/screenshots/report-builder.png)
 
-![A printable report](docs/screenshots/report-overall-speed-and-drive.png)
+![Grand total points, the final placings](docs/screenshots/report-grand-total-points.png)
+
+![The daily score sheet](docs/screenshots/report-daily-score-sheet.png)
 
 ---
 

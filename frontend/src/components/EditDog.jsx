@@ -15,6 +15,8 @@ function EditDog() {
     name: dog?.name || '',
     stake: dog?.stake || 'ALL_AGE',
     owner: dog?.owner || '',
+    ownerTown: dog?.ownerTown || '',
+    ownerState: dog?.ownerState || '',
     sire: dog?.sire || '',
     dam: dog?.dam || '',
   });
@@ -49,7 +51,7 @@ function EditDog() {
         return;
       }
     }
-    const data = await DogService.editDog({ ...values, number, points: dog.points });
+    const data = await DogService.editDog({ ...values, number, ownerTown: values.ownerTown.trim(), ownerState: values.ownerState.trim(), points: dog.points });
     setSaving(false);
     if (data instanceof Error) {
       setErrors(data.response?.data?.fields || { name: 'The changes could not be saved.' });
@@ -73,7 +75,9 @@ function EditDog() {
             <Field label="Number" required error={errors.number} hint="Digits only; leading zeros count.">
               {({ id, invalid }) => <Input id={id} invalid={invalid} type="text" inputMode="numeric" className="tabular" value={values.number} onChange={set('number')} />}
             </Field>
-            <Field label="Points">{({ id }) => <Input id={id} value={dog.points ?? 0} disabled numeric />}</Field>
+            <Field label="Points" hint={dog.scratched ? 'Earned before the scratch. A scratched dog stands on 0.' : undefined}>
+              {({ id }) => <Input id={id} value={dog.points ?? 0} disabled numeric />}
+            </Field>
             <Field label="Name" required error={errors.name} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.name} onChange={set('name')} autoFocus />}
             </Field>
@@ -89,6 +93,10 @@ function EditDog() {
             <Field label="Owner" required error={errors.owner} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.owner} onChange={set('owner')} />}
             </Field>
+            <Field label="Owner's town" hint="Printed with the state on the Grand total points sheet.">
+              {({ id }) => <Input id={id} value={values.ownerTown} onChange={set('ownerTown')} />}
+            </Field>
+            <Field label="Owner's state">{({ id }) => <Input id={id} value={values.ownerState} onChange={set('ownerState')} placeholder="SC" />}</Field>
             <Field label="Sire">{({ id }) => <Input id={id} value={values.sire} onChange={set('sire')} />}</Field>
             <Field label="Dam">{({ id }) => <Input id={id} value={values.dam} onChange={set('dam')} />}</Field>
           </PanelBody>

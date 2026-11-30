@@ -56,10 +56,18 @@ function Dogs() {
       ),
     },
     { key: 'stake', header: 'Stake', render: (dog) => <StakeBadge stake={dog.stake} /> },
-    { key: 'owner', header: 'Owner' },
+    { key: 'owner', header: 'Owner', render: (dog) => [dog.owner, [dog.ownerTown, dog.ownerState].filter(Boolean).join(', ')].filter(Boolean).join(' · ') },
     { key: 'sire', header: 'Sire', cellClassName: 'text-ink-muted' },
     { key: 'dam', header: 'Dam', cellClassName: 'text-ink-muted' },
-    { key: 'points', header: 'Points', numeric: true, width: '5rem', cellClassName: 'font-semibold' },
+    {
+      key: 'points',
+      header: 'Points',
+      numeric: true,
+      width: '6rem',
+      cellClassName: 'font-semibold',
+      // A scratched dog is out of the final standings: it stands on 0, whatever it had earned.
+      render: (dog) => (dog.scratched ? <span title={`Earned ${dog.points ?? 0} before the scratch`}>0</span> : (dog.points ?? 0)),
+    },
     {
       key: 'actions',
       header: '',
