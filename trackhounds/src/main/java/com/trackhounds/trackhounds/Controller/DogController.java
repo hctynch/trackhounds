@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trackhounds.trackhounds.Dto.CrossInfoRequest;
+import com.trackhounds.trackhounds.Dto.DogSummary;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
 import com.trackhounds.trackhounds.Entity.DogEntity;
 import com.trackhounds.trackhounds.Entity.Score;
@@ -48,6 +49,17 @@ public class DogController {
   @GetMapping
   public List<DogEntity> getAllDogs() {
     return dogService.getDogs();
+  }
+
+  /**
+   * Every dog as a list shows it: details, points and whether it is scratched,
+   * without its scores. The pages that list dogs use this one.
+   *
+   * @return dogs in number order
+   */
+  @GetMapping("/list")
+  public List<DogSummary> getDogList() {
+    return dogService.getDogList();
   }
 
   /**
@@ -127,12 +139,28 @@ public class DogController {
    * Every cross with its dogs in crossing order: by day, cross time, then
    * order of entry. The highest id is the cross entered last.
    *
-   * @param day only this day; every day when left out
+   * @param day    only this day; every day when left out
+   * @param judge  only this judge; every judge when left out
+   * @param recent instead of the above: this many of the crosses entered last,
+   *               the newest first
    * @return one row per cross
    */
   @GetMapping("/crosses")
-  public List<Map<String, Object>> getCrosses(@RequestParam(value = "day", required = false) Integer day) {
-    return dogService.getCrosses(day);
+  public List<Map<String, Object>> getCrosses(@RequestParam(value = "day", required = false) Integer day,
+      @RequestParam(value = "judge", required = false) Integer judge,
+      @RequestParam(value = "recent", required = false) Integer recent) {
+    return recent != null ? dogService.getRecentCrosses(recent) : dogService.getCrosses(day, judge);
+  }
+
+  /**
+   * How many crosses each day has, so a page can open on a day without reading
+   * the crosses of the whole hunt.
+   *
+   * @return one row per day that has crosses: day, crosses
+   */
+  @GetMapping("/crosses/days")
+  public List<Map<String, Object>> getCrossDays() {
+    return dogService.getCrossDays();
   }
 
   /**

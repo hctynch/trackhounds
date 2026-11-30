@@ -144,7 +144,7 @@ function Docs() {
               <dl className="grid gap-x-6 gap-y-3 text-body sm:grid-cols-[auto_1fr]">
                 <dt className="font-medium">A wrong cross</dt>
                 <dd className="text-ink-muted">
-                  View scores lists every cross with its dogs. Choose Edit on the cross to correct its day, time, judge, dogs or points; to take one dog out, empty its row. Delete removes the whole cross. Every dog&apos;s points are recalculated.
+                  View scores lists the crosses of one day with their dogs, 50 to a page, and opens on the latest day scored; choose the day, or type the dog or judge number, to find the cross. Choose Edit on the cross to correct its day, time, judge, dogs or points; to take one dog out, empty its row. Delete removes the whole cross. Every dog&apos;s points are recalculated.
                 </dd>
                 <dt className="font-medium">A wrong start time</dt>
                 <dd className="text-ink-muted">Use Change start time on Enter scores. The day&apos;s crosses are re-sorted into intervals from the new time.</dd>

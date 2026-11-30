@@ -8,9 +8,10 @@ note anything that was learned.
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
 - Last updated: 2026-11-30 (iterations 1-3, 5-9 and 11-13 done; 12 is released as `v3.1.0` and 13,
   rule confirmations and the hunt's printed sheets, as `v3.2.0`. 4 is waiting on a second PC and 10 is
-  partly done by decision. Open: printing the landscape sheet from the application window has not been
-  tried on a printer, the upgrade has not been seen on the first hunt's real data, and hunting and
-  trailing are placeholder columns until their formula is known)
+  partly done by decision. 14, long lists paged after a full sample hunt made View scores lag, is built
+  and checked in the working tree and not committed yet. Open: printing the landscape sheet from the
+  application window has not been tried on a printer, the upgrade has not been seen on the first hunt's
+  real data, and hunting and trailing are placeholder columns until their formula is known)
 
 ---
 
@@ -979,7 +980,105 @@ Still open after the release:
   alphabetical order, "Overall speed and drive" is ordered by grand total, and "All dogs, all days" is
   kept beside the Daily score sheet.
 
+After the release (2026-11-30), **a hunt file to test with**, asked for by the author:
+
+- `docs/samples/sample-hunt.db`: a made-up all age hunt scored on all three days, written by the
+  installed 3.2.0 through its own API: 48 dogs with owner towns, 8 judges, 688 crosses, three
+  scratches (one on each day), three awards, 45 placed dogs so the top 40 cuts off, and two dogs (301
+  and 302) tied on purpose so both tie-break rules can be seen. [samples/README.md](samples/README.md)
+  says what is in it and how to load it.
+- The file is not in the repository (`*.db` is ignored, which is also why the earlier sample hunt
+  never reached it). `docs/samples/make-sample-hunt.mjs` builds it again, the same hunt on every run.
+- Checked: the file was restored into a second, empty copy of 3.2.0 and the standings, the daily
+  rankings, the crosses, the scratches and the awards came back identical.
+- Found while checking: **an older version opens a newer file without a warning.** 3.1.0 restored the
+  3.2.0 file, started again on it (Flyway only logs that the schema is newer than it knows) and showed
+  it by its own rules: whole-point totals and scratched dogs still placed. Nothing is lost, and 3.2.0
+  shows the file correctly again, but someone taking a backup to a computer that was not updated would
+  see different standings and no reason why. See the parking lot.
+
+### 🔄 Iteration 14: long lists
+
+Context from the author (2026-11-30), after loading the sample hunt: looking at the crossings started to
+lag because there are so many; should the application page its lists, the dogs for instance, instead of
+loading the whole hunt?
+
+Measured first, with the sample hunt (688 crosses, 48 dogs) in the released 3.2.0:
+
+| | 3.2.0 | This build |
+| --- | --- | --- |
+| Server, every cross of the hunt | 0.12 s, 572 KB | 0.02 s, 572 KB |
+| Server, the crosses of one day | 0.09 s, 190 KB | 0.01 s, 192 KB |
+| View scores as it opens | 4,140 table rows, 45,700 elements, a page 170,000 px tall | 300 rows, 3,500 elements |
+| View scores ready (Edge; and slowed four times) | 0.5 s; 2.3 s | 0.15 s; 0.55 s |
+| One digit typed in its dog search (slowed four times) | page frozen 0.4 to 0.8 s | 0.1 s |
+| Dog list download | 535 KB (11 KB a dog: every score of every dog) | 10 KB |
+| Enter scores, after every saved cross | 572 KB, every cross of the hunt | 1.7 KB, the last three |
+
+So the lag was the page drawing every row at once, not the server; and two downloads grew with the hunt
+without showing yet. Decided with the author (asked, recommended option first): View scores one day at a
+time with 50 crosses to a page; the dog list without scores and 100 dogs to a page; Enter scores asks
+only for the last few crosses; build all three.
+
+Done 2026-11-30:
+
+- **View scores** shows one day, 50 crosses to a page, with Previous and Next above and below the list.
+  It opens on the latest day that has crosses; the Day list carries the number of crosses of each day
+  ("Day 2 (232)") and still offers every day. Only the chosen day is loaded. The dog number, judge and
+  stake filters look through the whole chosen day, not the open page, and start again at page 1. The
+  address carries day, page and filters (`#/score-entry/view?day=2&page=3`), so Edit, Save, Cancel and
+  Delete come back to the place the list was left at.
+- **The dog list** loads dogs without their scores and shows 100 to a page; the search looks through
+  every dog; Edit dog comes back to the same page. A hunt of up to 100 dogs looks as before.
+- **Enter scores** asks for the three crosses entered last and for the chosen judge's crosses of the
+  chosen day (for its two warnings), instead of every cross of the hunt after every save.
+- **Awards** names dogs from the list without scores. View scores and Awards also stopped asking twice
+  when the application is opened on them.
+- **Server.** `GET /dogs/crosses` takes `day`, `judge` and `recent` and reads only the crosses asked
+  for; `GET /dogs/crosses/days` counts the crosses per day; `GET /dogs/list` is the dog list without
+  scores. These lists are read as plain rows (`DogSummary`, `CrossScore`), not as entities: a dog or a
+  score entity brings every score of that dog with it, which is what made a list of 48 dogs 535 KB.
+  `GET /dogs` is unchanged for whoever reads it. Scores are fetched by cross in batches of 500 ids.
+- **Not paged, on purpose:** the printed sheets and the report builder's preview. Paper has to carry
+  every row, and a sheet is opened to be printed, not searched.
+- `frontend/src/lib/paging.js` and the `Pagination` control are what a further long list would use.
+
+Also found and fixed: **the start page could be served stale to a browser.** The checks showed a blank
+page: the browser had kept `index.html` of the installed 3.2.0 from an earlier run on the same port and
+was told "not modified" by this build, because the jar the installer unpacks carries its build time as
+local time, here five hours in the future. The UI is now sent with `Cache-Control: no-store`. An
+installed copy was never exposed: the desktop window gets a new port on every start and keeps no cache
+between runs. It could bite a developer, or a server-mode user on a fixed port after going back a
+version.
+
+Verification:
+
+- 161 backend tests pass (six new: crosses by day and by judge give the very rows of the full list, the
+  crosses entered last, crosses per day, a day of 1,003 crosses read in batches without losing a dog at
+  a batch border, the dog list without scores, and the endpoints).
+- From the built jar with the sample hunt restored, 32 browser checks: the day the page opens on, the
+  counts in the Day list, 50 crosses drawn, the pager, what the page asks the server for, the dog
+  search across the whole day, every day in 14 pages, Edit and Cancel returning to day 2 page 3, a
+  delete keeping the page and correcting the counts; the dog list at 48 and at 198 dogs, its search
+  across pages and its return from Edit dog; Enter scores' two requests and both of its warnings; Awards.
+- The pages were captured from the JavaFX window on the same data: View scores and Enter scores render
+  as in Edge.
+- `docs/screenshots/scores.png` retaken.
+
+Not measured: the speed in the JavaFX window itself. The capture mode photographs pages but does not
+time them; the figures above are from Edge, at full speed and slowed four times. The page now holds a
+thirteenth of the elements it did, so the window gains at least as much, but the author's own look at
+it with the sample hunt is the real check.
+
+Next: the author tries View scores and the dog list in the application window with the sample hunt;
+then a commit and, if wanted, a release (`v3.2.1` fits: no rule or data change).
+
 ### 💡 Ideas / parking lot
+
+- Refuse a database that is newer than the application: at start-up and on restore or import, compare
+  the file's schema version with the highest script the application carries and say "this file was
+  written by a newer TrackHounds, update first" instead of opening it by the old rules (found
+  2026-11-30 with a 3.2.0 file in 3.1.0). It only protects versions from the one that adds it onwards.
 
 - The Maven build runs `npm ci` every time, which deletes `frontend/node_modules` before reinstalling
   it. On this Windows machine that fails now and then (`ENOTEMPTY`, most likely another program holding

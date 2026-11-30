@@ -120,6 +120,38 @@ public class DogControllerTest {
         }
 
         /**
+         * Tests the dog list the pages use (GET /dogs/list): every dog in number
+         * order with its details and points, and without its scores.
+         */
+        @Test
+        @Transactional
+        void testGetDogList() throws Exception {
+                dogService.createDogs(List.of(
+                                new DogEntity(10, "Dog10", StakeType.ALL_AGE, "Owner10", "Sire", "Dam"),
+                                new DogEntity(2, "Dog2", StakeType.DERBY, "Owner2", "Sire", "Dam")));
+                mvc.perform(post("/dogs/scores").contentType(MediaType.APPLICATION_JSON)
+                                .content(gson.toJson(new ScoreDto(1, "0530", 1, "0545", new int[] { 2 },
+                                                new int[] { 35 }, 10))))
+                                .andExpect(status().isOk());
+
+                mvc.perform(get("/dogs/list").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(2))
+                                .andExpect(jsonPath("$[0].number").value("2"))
+                                .andExpect(jsonPath("$[0].name").value("Dog2"))
+                                .andExpect(jsonPath("$[0].stake").value("DERBY"))
+                                .andExpect(jsonPath("$[0].owner").value("Owner2"))
+                                .andExpect(jsonPath("$[0].points").value(38.5))
+                                .andExpect(jsonPath("$[0].scratched").value(false))
+                                .andExpect(jsonPath("$[0].scores").doesNotExist())
+                                .andExpect(jsonPath("$[1].number").value("10"))
+                                .andExpect(jsonPath("$[1].points").value(0.0));
+                // The full list still carries the scores, for whoever reads it.
+                mvc.perform(get("/dogs").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(jsonPath("$[0].scores").exists());
+        }
+
+        /**
          * Tests retrieving a specific dog by its number.
          */
         @Test
@@ -238,6 +270,22 @@ public class DogControllerTest {
                 mvc.perform(get("/dogs/crosses?day=2").accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.length()").value(0));
+                mvc.perform(get("/dogs/crosses?day=1&judge=1").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].scores.length()").value(2));
+                mvc.perform(get("/dogs/crosses?day=1&judge=2").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
+                mvc.perform(get("/dogs/crosses?recent=3").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].scores[0].dogNumber").value("2"));
+                mvc.perform(get("/dogs/crosses/days").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].day").value(1))
+                                .andExpect(jsonPath("$[0].crosses").value(1));
 
                 Long id = (Long) dogService.getCrosses(null).get(0).get("id");
                 mvc.perform(get("/dogs/crosses/" + id).accept(MediaType.APPLICATION_JSON))

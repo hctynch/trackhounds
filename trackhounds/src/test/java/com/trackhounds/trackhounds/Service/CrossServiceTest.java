@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.trackhounds.trackhounds.Dto.DogSummary;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
 import com.trackhounds.trackhounds.Entity.Award;
 import com.trackhounds.trackhounds.Entity.DogEntity;
@@ -345,5 +346,97 @@ class CrossServiceTest {
         () -> dogService.createScore(new ScoreDto(1, "0600", 1, "0661", new int[] { 5 }, new int[] { 35 }, 5)));
     assertTrue(failure.getFields().get("crossTime").contains("0600 or 06:00"));
     assertFalse(failure.getFields().containsKey("startTime"));
+  }
+
+  // ---- Lists that read only what they show (added when a hunt of 688 crosses made the pages slow).
+
+  @Test
+  void crossesCanBeAskedForByDayAndByJudge() {
+    registerDogs(5, 6, 7);
+    dogService.createScore(cross(1, 1, "07:10", new int[] { 5, 6 }, new int[] { 35, 30 }));
+    dogService.createScore(cross(1, 2, "07:20", new int[] { 7 }, new int[] { 35 }));
+    dogService.createScore(cross(2, 1, "07:05", new int[] { 6, 7, 5 }, new int[] { 35, 30, 25 }));
+    dogService.createScore(cross(2, 2, "08:00", new int[] { 5 }, new int[] { 35 }));
+
+    List<Map<String, Object>> all = dogService.getCrosses(null);
+    assertEquals(4, all.size());
+    assertAll("a narrowed list holds the very rows of the full one",
+        () -> assertEquals(all.subList(0, 2), dogService.getCrosses(1, null)),
+        () -> assertEquals(all.subList(2, 4), dogService.getCrosses(2, null)),
+        () -> assertEquals(List.of(all.get(0), all.get(2)), dogService.getCrosses(null, 1)),
+        () -> assertEquals(List.of(all.get(3)), dogService.getCrosses(2, 2)),
+        () -> assertEquals(List.of(), dogService.getCrosses(3, null)),
+        () -> assertEquals(List.of(), dogService.getCrosses(1, 9)));
+    assertEquals(List.of("6", "7", "5"), dogsOf(dogService.getCrosses(2, 1).get(0)), "every dog of the cross, in crossing order");
+  }
+
+  @Test
+  void theCrossesEnteredLastComeNewestFirst() {
+    registerDogs(5, 6);
+    assertEquals(List.of(), dogService.getRecentCrosses(3), "nothing entered yet");
+    dogService.createScore(cross(2, 1, "09:30", new int[] { 5 }, new int[] { 35 }));
+    dogService.createScore(cross(1, 2, "07:15", new int[] { 6, 5 }, new int[] { 35, 30 }));
+    dogService.createScore(cross(1, 1, "07:05", new int[] { 6 }, new int[] { 35 }));
+
+    List<Map<String, Object>> recent = dogService.getRecentCrosses(2);
+    assertAll("by order of entry, whatever the day or the cross time",
+        () -> assertEquals(List.of("1 07:05", "1 07:15"), recent.stream().map(c -> c.get("day") + " " + c.get("time")).toList()),
+        () -> assertEquals(List.of("6", "5"), dogsOf(recent.get(1))),
+        () -> assertEquals("Judge Two", recent.get(1).get("judgeName")),
+        () -> assertEquals(3, dogService.getRecentCrosses(10).size(), "no more than there are"),
+        () -> assertEquals(1, dogService.getRecentCrosses(0).size(), "at least one is given"));
+  }
+
+  @Test
+  void theDaysThatHaveCrossesAreCounted() {
+    registerDogs(5, 6);
+    assertEquals(List.of(), dogService.getCrossDays());
+    dogService.createScore(cross(1, 1, "07:10", new int[] { 5, 6 }, new int[] { 35, 30 }));
+    dogService.createScore(cross(3, 1, "07:05", new int[] { 6 }, new int[] { 35 }));
+    dogService.createScore(cross(1, 2, "07:20", new int[] { 6 }, new int[] { 35 }));
+
+    assertEquals(List.of(Map.of("day", 1, "crosses", 2L), Map.of("day", 3, "crosses", 1L)), dogService.getCrossDays(),
+        "crosses are counted, not dogs, and a day without crosses is left out");
+    dogService.deleteCross((Long) dogService.getCrosses(3, null).get(0).get("id"));
+    assertEquals(List.of(Map.of("day", 1, "crosses", 2L)), dogService.getCrossDays());
+  }
+
+  @Test
+  void aDayWithMoreCrossesThanOneStatementTakesIsReadWhole() {
+    registerDogs(5, 6);
+    // More than the 500 cross ids one statement carries: the scores are fetched in batches, and no
+    // cross at a batch border may lose its dogs.
+    int count = 1003;
+    for (int i = 0; i < count; i++) {
+      String time = String.format("%02d:%02d", 7 + i / 60, i % 60);
+      dogService.createScore(cross(1, 1 + i % 2, time, new int[] { i % 2 == 0 ? 5 : 6 }, new int[] { 35 }));
+    }
+    dogService.createScore(cross(2, 1, "07:00", new int[] { 6, 5 }, new int[] { 35, 30 }));
+
+    List<Map<String, Object>> day = dogService.getCrosses(1, null);
+    assertAll(
+        () -> assertEquals(count, day.size()),
+        () -> assertTrue(day.stream().allMatch(row -> scoresOf(row).size() == 1), "every cross of the day has its dog"),
+        () -> assertEquals(dogService.getCrosses(null).subList(0, count), day, "the same rows as in the list of the whole hunt"),
+        () -> assertEquals(count / 2 + 1, dogService.getCrosses(1, 1).size()),
+        () -> assertEquals(List.of(Map.of("day", 1, "crosses", (long) count), Map.of("day", 2, "crosses", 1L)), dogService.getCrossDays()));
+  }
+
+  @Test
+  void theDogListHasEveryDogWithoutItsScores() {
+    registerDogs(12, 5, 100);
+    dogService.createScore(cross(1, 1, "07:10", new int[] { 5, 12 }, new int[] { 35, 30 }));
+
+    List<DogSummary> list = dogService.getDogList();
+    assertAll("number order, and the figures of the full list",
+        () -> assertEquals(List.of("5", "12", "100"), list.stream().map(DogSummary::number).toList()),
+        () -> assertEquals(List.of(38.5, 33.0, 0.0), list.stream().map(DogSummary::points).toList()),
+        () -> assertEquals(dogService.getDogs().stream().map(DogEntity::getPoints).toList(), list.stream().map(DogSummary::points).toList()),
+        () -> assertEquals("Dog 5", list.get(0).name()),
+        () -> assertEquals(StakeType.ALL_AGE, list.get(0).stake()),
+        () -> assertEquals("Owner", list.get(0).owner()),
+        () -> assertEquals("Sire", list.get(0).sire()),
+        () -> assertEquals("Dam", list.get(0).dam()),
+        () -> assertFalse(list.get(0).scratched()));
   }
 }

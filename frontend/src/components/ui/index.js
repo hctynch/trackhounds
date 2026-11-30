@@ -6,6 +6,7 @@ export { ConfirmDialog, Dialog } from './Dialog';
 export { default as EmptyState } from './EmptyState';
 export { CellInput, Field, Input, Select, TimeInput } from './Field';
 export { default as PageHeader } from './PageHeader';
+export { default as Pagination } from './Pagination';
 export { Panel, PanelBody, PanelFooter, PanelHeader } from './Panel';
 export { default as SearchInput } from './SearchInput';
 export { default as SegmentedControl } from './SegmentedControl';

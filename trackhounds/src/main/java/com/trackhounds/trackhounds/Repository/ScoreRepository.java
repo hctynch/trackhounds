@@ -2,7 +2,13 @@ package com.trackhounds.trackhounds.Repository;
 
 import java.util.List;
 
+import java.util.Collection;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.trackhounds.trackhounds.Dto.CrossScore;
 
 import com.trackhounds.trackhounds.Entity.Score;
 
@@ -75,4 +81,24 @@ public interface ScoreRepository extends JpaRepository<Score, Long> {
      * @return number of scores
      */
     long countByCrossId(Long crossId);
+
+    /**
+     * The lines of every cross of the hunt, without the dogs behind them
+     *
+     * @return one line per score that belongs to a cross
+     */
+    @Query("select new com.trackhounds.trackhounds.Dto.CrossScore(s.id, s.crossId, s.crossPosition, s.dogNumber, "
+            + "s.points, s.counted, s.timeBucket) from Score s where s.crossId is not null")
+    List<CrossScore> findCrossScores();
+
+    /**
+     * The lines of the given crosses, without the dogs behind them
+     *
+     * @param crossIds ids of the crosses; keep the list within what one SQLite
+     *                 statement takes
+     * @return one line per score of those crosses
+     */
+    @Query("select new com.trackhounds.trackhounds.Dto.CrossScore(s.id, s.crossId, s.crossPosition, s.dogNumber, "
+            + "s.points, s.counted, s.timeBucket) from Score s where s.crossId in :crossIds")
+    List<CrossScore> findCrossScoresIn(@Param("crossIds") Collection<Long> crossIds);
 }

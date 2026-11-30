@@ -17,6 +17,20 @@ class DogService {
     }
   }
 
+  /**
+   * Every dog as a list shows it (details, points, scratched), in number order, without its
+   * scores. getDogs sends every score of every dog along; a page that lists dogs wants this one.
+   * @returns {Promise<Array|Object>} dogs, or an error body
+   */
+  async getDogList() {
+    try {
+      const response = await this.api.get('/list');
+      return response.data;
+    } catch (error) {
+      return error.response?.data || { message: 'The dogs could not be loaded.' };
+    }
+  }
+
   async getDogTotal() {
     try {
       const response = await this.api.get('/total');
@@ -90,17 +104,39 @@ class DogService {
   }
 
   /**
-   * Every cross with its dogs in crossing order, by day, cross time, then order of entry.
-   * The highest id is the cross entered last.
-   * @param {number} [day] only this day
+   * Crosses with their dogs in crossing order, by day, cross time, then order of entry.
+   * The highest id is the cross entered last. Ask for no more than the page shows: a whole hunt
+   * is thousands of rows.
+   * @param {Object|number} [filter] a day number, or what to narrow the list to
+   * @param {number} [filter.day] only this day
+   * @param {number|string} [filter.judge] only this judge
+   * @param {number} [filter.recent] instead of the above: this many of the crosses entered last, newest first
    * @returns {Promise<Array|Object>} crosses, or an error body
    */
-  async getCrosses(day) {
+  async getCrosses(filter) {
+    const { day, judge, recent } = typeof filter === 'object' && filter !== null ? filter : { day: filter };
+    const params = {};
+    if (day) params.day = day;
+    if (judge) params.judge = judge;
+    if (recent) params.recent = recent;
     try {
-      const response = await this.api.get('/crosses', { params: day ? { day } : {} });
+      const response = await this.api.get('/crosses', { params });
       return response.data;
     } catch (error) {
       return error.response?.data || { message: 'The crosses could not be loaded.' };
+    }
+  }
+
+  /**
+   * How many crosses each day has, in day order; days without crosses are left out.
+   * @returns {Promise<Array<{day: number, crosses: number}>|Object>} the days, or an error body
+   */
+  async getCrossDays() {
+    try {
+      const response = await this.api.get('/crosses/days');
+      return response.data;
+    } catch (error) {
+      return error.response?.data || { message: 'The days could not be loaded.' };
     }
   }
 

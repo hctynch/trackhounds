@@ -28,6 +28,8 @@ import {
 } from './ui';
 
 const MIN_ROWS = 7;
+/** How many of the crosses entered last are listed under the form. */
+const LAST_ENTERED = 3;
 const REGISTER_STAKES = ['ALL_AGE', 'DERBY'].map((value) => ({ value, label: STAKE_LABELS[value] }));
 
 const isDogNumber = (value) => /^[0-9]{1,6}$/.test(String(value ?? '').trim());
@@ -98,7 +100,8 @@ function ScoreEntry({ crossId }) {
   const [error, setError] = useState({});
   const [saving, setSaving] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
-  const [crosses, setCrosses] = useState([]); // every cross of the hunt, with its dogs
+  const [recentCrosses, setRecentCrosses] = useState([]); // the few crosses entered last, newest first
+  const [judgeCrosses, setJudgeCrosses] = useState([]); // the chosen judge's crosses of the chosen day, by cross time
 
   // Correcting a saved cross
   const [original, setOriginal] = useState(null);
@@ -124,16 +127,33 @@ function ScoreEntry({ crossId }) {
   // After a saved cross is loaded, stored points that equal the proposal are automatic again.
   const reconcileRef = useRef(false);
 
+  // Only what the page shows is asked for, not the crosses of the whole hunt: this runs after
+  // every saved cross, and the hunt grows all day.
   useEffect(() => {
     if (!huntExists) return undefined;
     let cancelled = false;
-    DogService.getCrosses().then((list) => {
-      if (!cancelled) setCrosses(Array.isArray(list) ? list : []);
+    DogService.getCrosses({ recent: LAST_ENTERED }).then((list) => {
+      if (!cancelled) setRecentCrosses(Array.isArray(list) ? list : []);
     });
     return () => {
       cancelled = true;
     };
   }, [huntExists, refreshTick]);
+
+  const judgeNumber = /^[0-9]+$/.test(String(judge ?? '').trim()) ? String(judge).trim() : '';
+  useEffect(() => {
+    if (!huntExists || !judgeNumber) {
+      setJudgeCrosses([]);
+      return undefined;
+    }
+    let cancelled = false;
+    DogService.getCrosses({ day: selectedDay, judge: judgeNumber }).then((list) => {
+      if (!cancelled) setJudgeCrosses(Array.isArray(list) ? list : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [huntExists, refreshTick, selectedDay, judgeNumber]);
 
   useEffect(() => {
     if (!hunt) return;
@@ -223,14 +243,17 @@ function ScoreEntry({ crossId }) {
   }, [dogs, startingPoints, interval, huntType, huntExists, rows, refreshTick]);
 
   const otherCrossesOfJudge = useMemo(
-    () => (judge ? crosses.filter((cross) => cross.day === selectedDay && String(cross.judgeNumber) === String(judge) && String(cross.id) !== String(crossId ?? '')) : []),
-    [crosses, judge, selectedDay, crossId],
+    () =>
+      judgeNumber
+        ? judgeCrosses.filter((cross) => cross.day === selectedDay && String(cross.judgeNumber) === judgeNumber && String(cross.id) !== String(crossId ?? ''))
+        : [],
+    [judgeCrosses, judgeNumber, selectedDay, crossId],
   );
   const typedCrossTime = parseTime(crossTime);
   const judgesLastCross = otherCrossesOfJudge.length > 0 ? otherCrossesOfJudge[otherCrossesOfJudge.length - 1] : null;
   const sameTimeCross = typedCrossTime ? otherCrossesOfJudge.find((cross) => formatTime(cross.time) === typedCrossTime) : null;
   const earlierThanLast = Boolean(!editing && typedCrossTime && judgesLastCross && typedCrossTime < formatTime(judgesLastCross.time));
-  const lastEntered = useMemo(() => [...crosses].sort((a, b) => b.id - a.id).slice(0, 3), [crosses]);
+  const lastEntered = recentCrosses;
 
   const setAt = (setter) => (index, value) => setter((current) => current.map((entry, i) => (i === index ? value : entry)));
   const setDogAt = setAt(setDogs);

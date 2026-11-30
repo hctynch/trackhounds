@@ -28,7 +28,7 @@ function Awards() {
   const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
-    const [list, dogs] = await Promise.all([AwardService.getAwards(), DogService.getDogs()]);
+    const [list, dogs] = await Promise.all([AwardService.getAwards(), DogService.getDogList()]);
     if (Array.isArray(list)) {
       setAwards(list);
       setLoadError('');
@@ -44,9 +44,10 @@ function Awards() {
     setLoading(false);
   };
 
+  // Once the hunt is known, so opening the application on this page does not load twice.
   useEffect(() => {
-    load();
-  }, [hunt]);
+    if (!huntLoading) load();
+  }, [hunt, huntLoading]);
 
   // The usual names first, then whatever this hunt has already used, without repeats.
   const suggestions = useMemo(() => {

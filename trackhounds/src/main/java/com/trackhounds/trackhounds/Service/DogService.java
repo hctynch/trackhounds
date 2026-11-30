@@ -15,10 +15,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trackhounds.trackhounds.Dto.CrossScore;
+import com.trackhounds.trackhounds.Dto.DogSummary;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
 import com.trackhounds.trackhounds.Entity.CrossEntity;
 import com.trackhounds.trackhounds.Entity.DailyScore;
@@ -274,6 +277,20 @@ public class DogService {
     // Points are maintained whenever scores change; reading must not write.
     List<DogEntity> dogs = new ArrayList<>(dogRepository.findAll());
     dogs.sort((a, b) -> DogEntity.NUMBER_ORDER.compare(a.getNumber(), b.getNumber()));
+    return dogs;
+  }
+
+  /**
+   * Every dog as a list shows it: its details, its points and whether it is
+   * scratched, without its scores. {@link #getDogs()} sends every score of
+   * every dog along, which grows with each cross; a list of dogs does not need
+   * them.
+   *
+   * @return dogs in number order
+   */
+  public List<DogSummary> getDogList() {
+    List<DogSummary> dogs = new ArrayList<>(dogRepository.findSummaries());
+    dogs.sort((a, b) -> DogEntity.NUMBER_ORDER.compare(a.number(), b.number()));
     return dogs;
   }
 
@@ -625,25 +642,98 @@ public class DogService {
    * @return one row per cross: id, day, time, judge, and its scores
    */
   public List<Map<String, Object>> getCrosses(Integer day) {
-    Map<Long, List<Score>> scoresByCross = new HashMap<>();
-    for (Score score : scoreRepository.findAll()) {
-      if (score.getCrossId() != null)
-        scoresByCross.computeIfAbsent(score.getCrossId(), id -> new ArrayList<>()).add(score);
+    return getCrosses(day, null);
+  }
+
+  /**
+   * The crosses of one day, of one judge, or of one judge on one day, in the
+   * order of {@link #getCrosses(Integer)}. Only those crosses and their scores
+   * are read, so asking for a day does not cost the whole hunt.
+   *
+   * @param day   only this day, or null for every day
+   * @param judge only this judge, or null for every judge
+   * @return one row per cross: id, day, time, judge, and its scores
+   */
+  public List<Map<String, Object>> getCrosses(Integer day, Integer judge) {
+    List<CrossEntity> crosses;
+    if (day != null && judge != null)
+      crosses = crossRepository.findByDayAndJudgeNumberOrderByTimeAscIdAsc(day, judge);
+    else if (day != null)
+      crosses = crossRepository.findByDayOrderByTimeAscIdAsc(day);
+    else if (judge != null)
+      crosses = crossRepository.findByJudgeNumberOrderByDayAscTimeAscIdAsc(judge);
+    else
+      crosses = crossRepository.findAllByOrderByDayAscTimeAscIdAsc();
+    return describeCrosses(crosses, day == null && judge == null);
+  }
+
+  /**
+   * The crosses entered last, newest first, whatever their day or cross time:
+   * what the score entry page shows under the form.
+   *
+   * @param limit how many, between 1 and {@value #MAX_RECENT_CROSSES}
+   * @return one row per cross, the one entered last first
+   */
+  public List<Map<String, Object>> getRecentCrosses(int limit) {
+    int count = Math.max(1, Math.min(limit, MAX_RECENT_CROSSES));
+    return describeCrosses(crossRepository.findAllByOrderByIdDesc(PageRequest.of(0, count)), false);
+  }
+
+  /**
+   * How many crosses each day has, for choosing a day before its crosses are
+   * read.
+   *
+   * @return one row per day that has crosses, in day order: day, crosses
+   */
+  public List<Map<String, Object>> getCrossDays() {
+    List<Map<String, Object>> days = new ArrayList<>();
+    for (Object[] row : crossRepository.countPerDay()) {
+      Map<String, Object> entry = new LinkedHashMap<>();
+      entry.put("day", ((Number) row[0]).intValue());
+      entry.put("crosses", ((Number) row[1]).longValue());
+      days.add(entry);
     }
-    Map<String, DogEntity> dogs = new HashMap<>();
-    for (DogEntity dog : dogRepository.findAll())
-      dogs.put(dog.getNumber(), dog);
+    return days;
+  }
+
+  /** The most crosses {@link #getRecentCrosses(int)} gives. */
+  public static final int MAX_RECENT_CROSSES = 50;
+
+  /** Cross ids per statement when scores are read by cross: well inside what SQLite takes. */
+  private static final int CROSS_ID_BATCH = 500;
+
+  /**
+   * Turn crosses into rows with their dogs. Scores and dogs are read as plain
+   * rows, not as entities: an entity brings every score of its dog with it.
+   *
+   * @param crosses    the crosses, in the order the rows are wanted
+   * @param everyCross whether these are all the crosses of the hunt, so their
+   *                   scores can be read in one go
+   */
+  private List<Map<String, Object>> describeCrosses(List<CrossEntity> crosses, boolean everyCross) {
+    List<CrossScore> scores;
+    if (everyCross) {
+      scores = scoreRepository.findCrossScores();
+    } else {
+      scores = new ArrayList<>();
+      List<Long> ids = crosses.stream().map(CrossEntity::getId).toList();
+      for (int from = 0; from < ids.size(); from += CROSS_ID_BATCH)
+        scores.addAll(scoreRepository.findCrossScoresIn(ids.subList(from, Math.min(ids.size(), from + CROSS_ID_BATCH))));
+    }
+    Map<Long, List<CrossScore>> scoresByCross = new HashMap<>();
+    for (CrossScore score : scores)
+      scoresByCross.computeIfAbsent(score.crossId(), id -> new ArrayList<>()).add(score);
+    Map<String, DogSummary> dogs = new HashMap<>();
+    for (DogSummary dog : dogRepository.findSummaries())
+      dogs.put(dog.number(), dog);
     Map<Integer, JudgeEntity> judges = new HashMap<>();
     for (JudgeEntity judge : judgeRepository.findAll())
       judges.put(judge.getNumber(), judge);
 
-    List<Map<String, Object>> crosses = new ArrayList<>();
-    for (CrossEntity cross : crossRepository.findAllByOrderByDayAscTimeAscIdAsc()) {
-      if (day != null && cross.getDay() != day)
-        continue;
-      crosses.add(describeCross(cross, scoresByCross.getOrDefault(cross.getId(), List.of()), dogs, judges));
-    }
-    return crosses;
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (CrossEntity cross : crosses)
+      rows.add(describeCross(cross, scoresByCross.getOrDefault(cross.getId(), List.of()), dogs, judges));
+    return rows;
   }
 
   /**
@@ -653,14 +743,7 @@ public class DogService {
    * @throws TrackHoundsAPIException if the cross does not exist
    */
   public Map<String, Object> getCross(Long crossId) {
-    CrossEntity cross = findCross(crossId);
-    Map<String, DogEntity> dogs = new HashMap<>();
-    List<Score> scores = scoreRepository.findByCrossIdOrderByCrossPositionAscIdAsc(crossId);
-    for (Score score : scores)
-      dogRepository.findById(score.getDogNumber()).ifPresent(dog -> dogs.put(dog.getNumber(), dog));
-    Map<Integer, JudgeEntity> judges = new HashMap<>();
-    judgeRepository.findById(cross.getJudgeNumber()).ifPresent(judge -> judges.put(judge.getNumber(), judge));
-    return describeCross(cross, scores, dogs, judges);
+    return describeCrosses(List.of(findCross(crossId)), false).get(0);
   }
 
   private CrossEntity findCross(Long crossId) {
@@ -669,8 +752,8 @@ public class DogService {
             Map.of("cross", "This cross no longer exists. It may have been deleted.")));
   }
 
-  private static Map<String, Object> describeCross(CrossEntity cross, List<Score> scores, Map<String, DogEntity> dogs,
-      Map<Integer, JudgeEntity> judges) {
+  private static Map<String, Object> describeCross(CrossEntity cross, List<CrossScore> scores,
+      Map<String, DogSummary> dogs, Map<Integer, JudgeEntity> judges) {
     JudgeEntity judge = judges.get(cross.getJudgeNumber());
     Map<String, Object> row = new LinkedHashMap<>();
     row.put("id", cross.getId());
@@ -678,21 +761,21 @@ public class DogService {
     row.put("time", cross.getTime());
     row.put("judgeNumber", cross.getJudgeNumber());
     row.put("judgeName", judge == null ? null : judge.getName());
-    List<Score> ordered = new ArrayList<>(scores);
-    ordered.sort(Comparator.comparingInt(Score::getCrossPosition).thenComparing(Score::getId));
+    List<CrossScore> ordered = new ArrayList<>(scores);
+    ordered.sort(Comparator.comparingInt(CrossScore::crossPosition).thenComparing(CrossScore::id));
     List<Map<String, Object>> entries = new ArrayList<>();
-    for (Score score : ordered) {
-      DogEntity dog = dogs.get(score.getDogNumber());
+    for (CrossScore score : ordered) {
+      DogSummary dog = dogs.get(score.dogNumber());
       Map<String, Object> entry = new LinkedHashMap<>();
-      entry.put("id", score.getId());
+      entry.put("id", score.id());
       entry.put("position", entries.size() + 1);
-      entry.put("dogNumber", score.getDogNumber());
-      entry.put("dogName", dog == null ? null : dog.getName());
-      entry.put("stake", dog == null ? null : dog.getStake());
-      entry.put("scratched", dog != null && dog.isScratched());
-      entry.put("points", score.getPoints());
-      entry.put("counted", score.isCounted());
-      entry.put("interval", score.getTimeBucket() + 1);
+      entry.put("dogNumber", score.dogNumber());
+      entry.put("dogName", dog == null ? null : dog.name());
+      entry.put("stake", dog == null ? null : dog.stake());
+      entry.put("scratched", dog != null && dog.scratched());
+      entry.put("points", score.points());
+      entry.put("counted", score.counted());
+      entry.put("interval", score.timeBucket() + 1);
       entries.add(entry);
     }
     row.put("scores", entries);

@@ -10,6 +10,8 @@ function EditDog() {
   const navigate = useNavigate();
   const toast = useToast();
   const { dog } = location.state || {};
+  // The dog list says where it was (page and search), so it is found again as it was left.
+  const backTo = location.state?.from || '/dogs/all';
   const [values, setValues] = useState({
     number: dog?.number || '',
     name: dog?.name || '',
@@ -24,8 +26,8 @@ function EditDog() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!dog) navigate('/dogs/all');
-  }, [dog, navigate]);
+    if (!dog) navigate(backTo);
+  }, [dog, navigate, backTo]);
 
   if (!dog) return null;
 
@@ -62,12 +64,12 @@ function EditDog() {
       return;
     }
     toast.success(number !== dog.number ? `Dog ${dog.number} is now dog ${number}.` : `Dog ${number} updated.`);
-    navigate('/dogs/all');
+    navigate(backTo);
   };
 
   return (
     <>
-      <PageHeader backTo="/dogs/all" backLabel="All dogs" title={`Dog ${dog.number}`} description="Changing the number moves the dog's scores and scratches with it. Points come from the scores." />
+      <PageHeader backTo={backTo} backLabel="All dogs" title={`Dog ${dog.number}`} description="Changing the number moves the dog's scores and scratches with it. Points come from the scores." />
       <form onSubmit={handleSubmit} noValidate className="max-w-2xl">
         <Panel>
           <PanelHeader title="Details" />
@@ -101,7 +103,7 @@ function EditDog() {
             <Field label="Dam">{({ id }) => <Input id={id} value={values.dam} onChange={set('dam')} />}</Field>
           </PanelBody>
           <PanelFooter>
-            <Button variant="secondary" onClick={() => navigate('/dogs/all')} disabled={saving}>
+            <Button variant="secondary" onClick={() => navigate(backTo)} disabled={saving}>
               Cancel
             </Button>
             <Button variant="primary" type="submit" loading={saving}>

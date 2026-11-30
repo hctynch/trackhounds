@@ -188,6 +188,11 @@ decisions Q21 to Q30 above. New questions go here with the code location they af
   an Edit link on each.
 - **Correcting a cross**: done (2026-11-24). View scores groups the scores under their cross; Edit opens the cross
   on the score entry page as it was saved, and saving replaces it. Delete removes the whole cross.
+- **Long lists** (2026-11-30): done. With a full hunt in it (688 crosses) View scores drew every cross at once,
+  4,140 table rows, and typing in its search froze the page. It now shows one day, 50 crosses to a page, opening on
+  the latest day that has crosses; the Day list says how many crosses each day has, the dog and judge filters look
+  through the whole chosen day, and Edit comes back to the same day, page and filters. The dog list shows 100 dogs
+  to a page with the same rules. The printed sheets are not paged: paper has to carry everything.
 - **Special awards**: done (2026-11-24). The Awards page takes the award's name and the dog's number; printed on
   the Special awards sheet and the hunt summary.
 - **Unknown dog in a cross**: now blocked (F3). If that is too strict at a real hunt (Q9), offer

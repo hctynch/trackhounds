@@ -152,7 +152,7 @@ empty (dogs, judges, scores, scratches and awards).
 
 | Mistake                | What to do                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| A wrong cross          | **View scores** → **Edit** on the cross: correct its day, time, judge, dogs or points and save. To take one dog out, empty its row. **Delete** removes the whole cross. Points are recalculated for every dog. |
+| A wrong cross          | **View scores** shows one day at a time, 50 crosses to a page, and opens on the latest day scored: choose the day, or type the dog or judge number, to find the cross. **Edit** on the cross: correct its day, time, judge, dogs or points and save. To take one dog out, empty its row. **Delete** removes the whole cross. Points are recalculated for every dog. |
 | A wrong start time     | **Enter scores → Change start time**. The day's crosses are re-sorted into intervals from the new time. |
 | A wrong dog number     | **All dogs** → edit the dog → change the number. Its scores and scratches move with it.                 |
 | Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
