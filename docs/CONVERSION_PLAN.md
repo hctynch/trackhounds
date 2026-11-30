@@ -6,11 +6,11 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-11-30 (iterations 1-3, 5-9, 11 and 12 done; 12 is released as `v3.1.0`. 4 is
-  waiting on a second PC and 10 is partly done by decision. 13, rule confirmations and the hunt's
-  printed sheets, is built and checked in the working tree; nothing of 13 is committed or released yet.
-  Open: printing the landscape sheet from the application window has not been tried on a printer, and
-  the upgrade has not been seen on the first hunt's real data)
+- Last updated: 2026-11-30 (iterations 1-3, 5-9 and 11-13 done; 12 is released as `v3.1.0` and 13,
+  rule confirmations and the hunt's printed sheets, as `v3.2.0`. 4 is waiting on a second PC and 10 is
+  partly done by decision. Open: printing the landscape sheet from the application window has not been
+  tried on a printer, the upgrade has not been seen on the first hunt's real data, and hunting and
+  trailing are placeholder columns until their formula is known)
 
 ---
 
@@ -859,7 +859,7 @@ Still open after the release:
   sheets. If something is wrong, that file is the hunt as 3.0.1 left it.
 - The install test on a machine without Java (iteration 4) is as open as before.
 
-### 🔄 Iteration 13: rule confirmations after the release
+### ✅ Iteration 13: rule confirmations after the release
 
 Context from the author (2026-11-30): two updates are needed. The first is the tie-break; the second is
 a PDF of the three sheets printed at every hunt, to be implemented where they do not exist yet.
@@ -956,8 +956,28 @@ the sheet fits the page has to be tried by hand, as in iteration 9.
 Kept out of the repository: the printed sheets carry real owners, kennels and towns, and the repository
 is public, so the tests and screenshots use the sheets' numbers with made-up names.
 
-Next: the author tries the sheets and prints them; then a commit and a release. The version number is the
-author's choice: `v3.2.0` fits (new sheets, a rule change, schema version 4).
+Released as `v3.2.0` (2026-11-30):
+
+- The author asked for the push and the release once the work was reported. The iteration is one
+  commit, `2e5ebca`; Build and Test passed on it before the tag was pushed.
+- The tag is `v3.2.0` (new sheets, two rule changes, schema versions 3 and 4), the number proposed in
+  this plan; the author asked for a release without naming another. Build and Release published the
+  installer `TrackHounds-3.2.0.exe`, the portable zip and the jar. The installer upgrades an installed
+  3.1.0 in place, and installed copies are offered it by Check for updates.
+
+Still open after the release:
+
+- **Printing the Daily score sheet from the application window** has not been tried on a printer (see
+  "Not verified" above). If the dialog does not open on landscape, choosing landscape there is the
+  way round until it is fixed.
+- **The upgrade has not been seen on the first hunt's real data**, as after 3.1.0. The first start of
+  3.2.0 writes `backups/trackhounds-before-upgrade-<stamp>.db` before it changes anything. After it,
+  totals carry half points and scratched dogs stand on 0 and are not placed, so the standings of an
+  earlier hunt will differ from a sheet printed by 3.1.0 in exactly those two ways and in ties.
+- **Hunting and trailing** print 0 until the author has their formula (Q35).
+- Left as they were, for the author to say if they should change: the awards under the placings are in
+  alphabetical order, "Overall speed and drive" is ordered by grand total, and "All dogs, all days" is
+  kept beside the Daily score sheet.
 
 ### 💡 Ideas / parking lot
 
@@ -986,7 +1006,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.1.0 && git push origin v3.1.0       # CI builds and publishes the release (v3.1.0 was 2026-11-24)
+git tag v3.2.0 && git push origin v3.2.0       # CI builds and publishes the release (v3.2.0 was 2026-11-30)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
