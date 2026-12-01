@@ -98,7 +98,7 @@ public class ReportLayoutService {
       }
       Object dataset = layout.get("dataset");
       if (!(dataset instanceof String) || !ReportDatasetService.DATASETS.contains(dataset)) {
-        errors.put("dataset", "Choose what the rows are: dogs, scores, scratches or judges.");
+        errors.put("dataset", "Choose what the rows are: dogs, scores, hunting and trailing, scratches, judges or awards.");
       }
       Object columns = layout.get("columns");
       if (!(columns instanceof List) || ((List<?>) columns).isEmpty()) {

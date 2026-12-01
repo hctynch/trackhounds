@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trackhounds.trackhounds.Dto.CategoryPoints;
 import com.trackhounds.trackhounds.Dto.CrossScore;
 import com.trackhounds.trackhounds.Dto.DogSummary;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
@@ -34,6 +35,7 @@ import com.trackhounds.trackhounds.Entity.Scratch;
 import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.AwardRepository;
+import com.trackhounds.trackhounds.Repository.CategoryScoreRepository;
 import com.trackhounds.trackhounds.Repository.CrossRepository;
 import com.trackhounds.trackhounds.Repository.DailyScoreRepository;
 import com.trackhounds.trackhounds.Repository.DaysRepository;
@@ -115,6 +117,13 @@ public class DogService {
   private AwardRepository awardRepository;
 
   /**
+   * Hunting and trailing scores: they are entered by their own service, but
+   * they count in a dog's total and go wherever the dog goes.
+   */
+  @Autowired
+  private CategoryScoreRepository categoryScoreRepository;
+
+  /**
    * Entity manager, used where a change has to bypass the entity mapping
    * (renumbering a dog rewrites its primary key).
    */
@@ -168,8 +177,10 @@ public class DogService {
    */
   public List<DogEntity> deleteDog(String number) {
     dogRepository.deleteById(number);
-    // The dog's scores go with it; its awards and any cross left without a dog go too.
+    // The dog's scores go with it; its awards, its hunting and trailing scores and any cross
+    // left without a dog go too.
     awardRepository.deleteAll(awardRepository.findByDogNumber(number));
+    categoryScoreRepository.deleteAll(categoryScoreRepository.findByDogNumber(number));
     removeEmptyCrosses();
     return getDogs();
   }
@@ -217,8 +228,8 @@ public class DogService {
 
   /**
    * Change a dog's number. The number is the dog's identity and is copied onto
-   * its daily scores, crosses and scratches, so all of them move with it. Points
-   * and standings are unaffected.
+   * its daily scores, crosses, hunting and trailing scores, scratches and awards,
+   * so all of them move with it. Points and standings are unaffected.
    *
    * @param currentNumber the dog's number today
    * @param newNumber     the number it should have
@@ -243,14 +254,14 @@ public class DogService {
     if (!errs.isEmpty())
       throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid fields", errs);
 
-    // The number is a primary key referenced from four tables; rewriting it in
+    // The number is a primary key referenced from five tables; rewriting it in
     // place keeps every row's identity (score ids, scratch ids, award ids) unchanged.
     String source = dog.getNumber();
     entityManager.flush();
     entityManager.clear();
     for (String[] column : List.of(new String[] { "dogs", "number" }, new String[] { "daily_score", "dog_number" },
         new String[] { "score", "dog_number" }, new String[] { "scratch", "dog_number" },
-        new String[] { "award", "dog_number" })) {
+        new String[] { "award", "dog_number" }, new String[] { "category_score", "dog_number" })) {
       entityManager.createNativeQuery(String.format("update %s set %s = :target where %s = :source", column[0], column[1], column[1]))
           .setParameter("target", target)
           .setParameter("source", source)
@@ -372,6 +383,30 @@ public class DogService {
   }
 
   /**
+   * The points a cross proposes for registered dogs, in crossing order: what
+   * {@link #getCrossInfo} answers for them. One ladder, or in a dual hunt one
+   * for the all age dogs and one for the others. Used to score a saved cross
+   * again when its dogs change stake.
+   *
+   * @param stakes         the stake of each dog, first dog across first
+   * @param dual           whether all age and derby are scored separately
+   * @param startingPoints points of the first dog
+   * @param step           points between two dogs
+   * @param lowest         the pack minimum, or 0 without pack scoring
+   * @return the proposed points, one per dog
+   */
+  public static int[] proposedPoints(List<StakeType> stakes, boolean dual, int startingPoints, int step, int lowest) {
+    int[] points = new int[stakes.size()];
+    int placed = 0;
+    int placedDerby = 0;
+    for (int i = 0; i < points.length; i++) {
+      boolean derbyLadder = dual && stakes.get(i) != StakeType.ALL_AGE;
+      points[i] = ladderPoints(startingPoints, step, derbyLadder ? placedDerby++ : placed++, lowest);
+    }
+    return points;
+  }
+
+  /**
    * Which ladder of a dual hunt a number belongs to by the hunt's number
    * ranges: {@code true} for derby, {@code false} for all age, {@code null}
    * when the hunt has no ranges.
@@ -401,7 +436,30 @@ public class DogService {
       dailyScoreRepository.save(dailyScore);
       tenths += speedAndDrive * 10 + enduranceTenths(speedAndDrive, dailyScore.getDay().getDay());
     }
+    // Hunting and trailing go on the total as the judges gave them; endurance is taken on
+    // speed and drive only.
+    tenths += (int) categoryScoreRepository.sumPointsByDogNumber(dog.getNumber()) * 10;
     return tenths / 10.0;
+  }
+
+  /**
+   * Work a dog's total out again from everything it has been given and store
+   * it. Called whenever something that counts in the total changes outside a
+   * cross: a hunting or trailing score, or the points of a cross that was
+   * re-scored.
+   *
+   * @param dog the dog, as loaded in this transaction
+   */
+  public void refreshPoints(DogEntity dog) {
+    dog.setPoints(calculateTotalPoints(dog));
+    dogRepository.save(dog);
+  }
+
+  /** {@link #refreshPoints(DogEntity)} for a dog known by its number; nothing happens when it is not registered. */
+  public void refreshPoints(String dogNumber) {
+    if (dogNumber != null) {
+      dogRepository.findById(dogNumber).ifPresent(this::refreshPoints);
+    }
   }
 
   /**
@@ -470,6 +528,7 @@ public class DogService {
     scratchRepository.deleteAll();
     crossRepository.deleteAll();
     awardRepository.deleteAll();
+    categoryScoreRepository.deleteAll();
   }
 
   /** {@code 06:05}, {@code 6:05} or {@code 06:05:00}. */
@@ -987,14 +1046,17 @@ public class DogService {
   }
 
   /**
-   * Get total scores for all dogs on a specific day
+   * The dogs that crossed on a day with what they earned on it: speed and
+   * drive ({@code totalPoints}, what the day is ranked by), endurance, hunting,
+   * trailing and the day's total of all four.
    *
    * @param day The day number (1-4)
-   * @return List of dogs with their total scores for the specified day
+   * @return one row per dog that has a cross on that day
    */
   public List<Map<String, Object>> getDogScoresByDay(int day) {
     List<DogEntity> allDogs = dogRepository.findAll();
     List<Map<String, Object>> dogScores = new ArrayList<>();
+    Map<String, CategoryPoints> categoryPoints = CategoryPoints.byDog(categoryScoreRepository.findAll());
 
     for (DogEntity dog : allDogs) {
       Optional<DailyScore> forDay = dog.dailyScoreFor(day);
@@ -1015,7 +1077,11 @@ public class DogService {
       dogScore.put("totalPoints", dailyScore.getDailyScore());
       int enduranceTenths = enduranceTenths(dailyScore.getDailyScore(), day);
       dogScore.put("endurance", pointsFromTenths(enduranceTenths));
-      dogScore.put("dayTotal", pointsFromTenths(dailyScore.getDailyScore() * 10 + enduranceTenths));
+      // The day is ranked by speed and drive; its total is everything the dog earned that day.
+      CategoryPoints extra = categoryPoints.getOrDefault(dog.getNumber(), CategoryPoints.NONE);
+      dogScore.put("hunting", extra.hunting(day));
+      dogScore.put("trailing", extra.trailing(day));
+      dogScore.put("dayTotal", pointsFromTenths((dailyScore.getDailyScore() + extra.day(day)) * 10 + enduranceTenths));
       // The dog's last crossing of the day, counted or not: what breaks a tie.
       dogScore.put("lastScore", dailyScore.getLastCross());
       dogScore.put("lastScorePoints", dailyScore.getAssociatedPoints());

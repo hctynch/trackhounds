@@ -25,10 +25,10 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class DatabaseMigrationTest {
 
-  static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award");
+  static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "4";
+  static final String CURRENT = "5";
 
   @TempDir
   Path temp;

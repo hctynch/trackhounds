@@ -115,6 +115,13 @@ function Docs() {
                   <span className="font-medium">Enter each cross</span>: day, cross time, judge, then the dogs in crossing order. Times can be typed without the colon (<Code>0600</Code>, <Code>1300</Code>). Enter moves to the next box: from the time to the judge, then down the dog numbers; on an empty dog row it moves to Save cross, and Enter there saves. Points fill in from the hunt&apos;s scoring and can be typed over. An unregistered dog can be registered on the spot or skipped, and the other dogs keep their places. The crosses typed in last are listed under the form.
                 </li>
                 <li>
+                  <span className="font-medium">Enter the hunting and trailing scores</span> on{' '}
+                  <Link to="/score-entry/hunting-trailing" className="font-medium text-pine-700 hover:underline">
+                    Hunting and trailing
+                  </Link>
+                  : choose Hunting or Trailing and the day, then type the time, the judge, the dog and the points. Each is a single score for one dog; Enter moves from box to box and saves from the points, and the judge is kept for the next one. The scores of the chosen day are listed beside the form, the last one entered on top, where each can be corrected or deleted.
+                </li>
+                <li>
                   <span className="font-medium">Scratch</span> any dog withdrawn from the hunt on the scratch sheet, with the day, time, judge and reason.
                 </li>
                 <li>
@@ -146,14 +153,22 @@ function Docs() {
                 <dd className="text-ink-muted">
                   View scores lists the crosses of one day with their dogs, 50 to a page, and opens on the latest day scored; choose the day, or type the dog or judge number, to find the cross. Choose Edit on the cross to correct its day, time, judge, dogs or points; to take one dog out, empty its row. Delete removes the whole cross. Every dog&apos;s points are recalculated.
                 </dd>
+                <dt className="font-medium">A wrong hunting or trailing score</dt>
+                <dd className="text-ink-muted">
+                  On Hunting and trailing, find the score in the list of its day (type the dog number in the search) and use the pencil to correct any part of it, also whether it is hunting or trailing, or the bin to delete it. The dog&apos;s total is recalculated.
+                </dd>
                 <dt className="font-medium">A wrong start time</dt>
                 <dd className="text-ink-muted">Use Change start time on Enter scores. The day&apos;s crosses are re-sorted into intervals from the new time.</dd>
                 <dt className="font-medium">A wrong dog number</dt>
                 <dd className="text-ink-muted">Open the dog from All dogs and change its number. Its scores and scratches move with it.</dd>
                 <dt className="font-medium">Scratched by mistake</dt>
                 <dd className="text-ink-muted">Remove the scratch on the scratch sheet. The dog gets its totals and its place back, unless another scratch remains.</dd>
-                <dt className="font-medium">Wrong hunt settings</dt>
-                <dd className="text-ink-muted">Edit hunt on Home. Changing the number ranges does not change the stake of dogs already registered.</dd>
+                <dt className="font-medium">Wrong number ranges</dt>
+                <dd className="text-ink-muted">
+                  Edit hunt on Home and correct the ranges. Every registered dog takes the stake of its number, and in a dual stake the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named &quot;before stake change&quot; is written. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. The same happens when the stake of the hunt itself is changed.
+                </dd>
+                <dt className="font-medium">Other wrong hunt settings</dt>
+                <dd className="text-ink-muted">Edit hunt on Home. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points.</dd>
               </dl>
             </PanelBody>
           </Panel>
@@ -165,7 +180,7 @@ function Docs() {
                 Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps what it scored each day and stays in that day&apos;s ranking, but its totals for the hunt are 0 and it is not placed in the final standings.
               </p>
               <p>
-                Daily standings show speed and drive (the counted points for the day) and endurance, which adds exactly ten percent per day number: day 1 adds 10%, day 2 adds 20%, and so on, half points kept (455 on day 1 earns 45.5). The grand total adds every day together. Hunting and trailing are on the Daily score sheet as columns that read 0: they are not scored yet. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.
+                Daily standings show speed and drive (the counted points for the day) and endurance, which adds exactly ten percent per day number: day 1 adds 10%, day 2 adds 20%, and so on, half points kept (455 on day 1 earns 45.5). Hunting and trailing are single scores a judge gives one dog: every one counts in full, whatever its time, and endurance is not taken on them. The grand total adds every day together: speed and drive, endurance, hunting and trailing. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.
               </p>
               <p>In a dual stake, all-age and derby dogs are scored as two separate crosses even when they cross together.</p>
             </PanelBody>

@@ -72,9 +72,10 @@ function scoringDescription(values) {
 
 /**
  * Create and edit share one form. `initial` fills the fields; `onSubmit` receives the hunt payload
- * and may return a map of field errors from the server.
+ * and may return a map of field errors from the server. `rangesNote` is printed under the number
+ * ranges: what changing them does to a hunt that is under way.
  */
-function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save hunt', title, description }) {
+function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save hunt', title, description, rangesNote }) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -297,8 +298,9 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
               </div>
             ))}
           </PanelBody>
-          <PanelFooter className="justify-start">
+          <PanelFooter className="flex-col items-start justify-start gap-1.5">
             <p className="text-small text-ink-muted">Leave every range at 0 if all dogs share one stake.</p>
+            {rangesNote && <p className="text-small text-ink-muted">{rangesNote}</p>}
           </PanelFooter>
         </Panel>
       </div>
@@ -338,6 +340,7 @@ HuntForm.propTypes = {
   submitLabel: PropTypes.string,
   title: PropTypes.node.isRequired,
   description: PropTypes.node,
+  rangesNote: PropTypes.node,
 };
 
 export default HuntForm;

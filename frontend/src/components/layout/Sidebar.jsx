@@ -33,6 +33,7 @@ const navigation = [
     icon: LuClipboardList,
     children: [
       { label: 'Enter scores', to: '/score-entry/enter' },
+      { label: 'Hunting and trailing', to: '/score-entry/hunting-trailing' },
       { label: 'View scores', to: '/score-entry/view' },
     ],
   },

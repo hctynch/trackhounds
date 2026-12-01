@@ -39,6 +39,7 @@ const HuntSummaryReport = {
         { label: 'Dogs entered', value: dual ? `${counts.dogs} (${counts.allAgeDogs} all age, ${counts.derbyDogs} derby)` : counts.dogs },
         { label: 'Judges', value: counts.judges },
         { label: 'Crosses recorded', value: `${counts.crosses} (${counts.scores} dog placings)` },
+        { label: 'Hunting and trailing', value: `${counts.huntingScores ?? 0} hunting scores, ${counts.trailingScores ?? 0} trailing scores` },
       ];
 
       const placingsFor = (stake) =>
@@ -59,13 +60,15 @@ const HuntSummaryReport = {
         sections: [
           {
             title: 'Each day',
-            columns: ['Day', 'Start time', 'Crosses', 'Dog placings', 'Dogs scored', 'Scratches'],
+            columns: ['Day', 'Start time', 'Crosses', 'Dog placings', 'Dogs scored', 'Hunting scores', 'Trailing scores', 'Scratches'],
             data: days.map((day) => [
               String(day.day),
               day.startTime || 'not started',
               String(day.crosses),
               String(day.scores),
               String(day.dogsScored),
+              String(day.huntingScores ?? 0),
+              String(day.trailingScores ?? 0),
               String(day.scratches),
             ]),
           },

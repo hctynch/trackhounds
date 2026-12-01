@@ -13,14 +13,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trackhounds.trackhounds.Dto.CategoryPoints;
+import com.trackhounds.trackhounds.Entity.CategoryScore;
 import com.trackhounds.trackhounds.Entity.DailyScore;
 import com.trackhounds.trackhounds.Entity.DogEntity;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Entity.JudgeEntity;
 import com.trackhounds.trackhounds.Entity.Score;
 import com.trackhounds.trackhounds.Entity.Scratch;
+import com.trackhounds.trackhounds.Enums.ScoreCategory;
 import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
+import com.trackhounds.trackhounds.Repository.CategoryScoreRepository;
 import com.trackhounds.trackhounds.Repository.DogRepository;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
 import com.trackhounds.trackhounds.Repository.JudgeRepository;
@@ -44,13 +48,14 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class ReportDatasetService {
 
-  public static final Set<String> DATASETS = Set.of("dogs", "scores", "scratches", "judges", "awards");
+  public static final Set<String> DATASETS = Set.of("dogs", "scores", "categoryScores", "scratches", "judges", "awards");
 
   private final HuntRepository huntRepository;
   private final DogRepository dogRepository;
   private final JudgeRepository judgeRepository;
   private final ScoreRepository scoreRepository;
   private final ScratchRepository scratchRepository;
+  private final CategoryScoreRepository categoryScoreRepository;
   private final DogService dogService;
   private final ReportService reportService;
   private final AwardService awardService;
@@ -58,17 +63,18 @@ public class ReportDatasetService {
   /**
    * One dataset, filtered.
    *
-   * @param name   {@code dogs}, {@code scores}, {@code scratches}, {@code judges} or {@code awards}
+   * @param name   {@code dogs}, {@code scores}, {@code categoryScores} (hunting and trailing),
+   *               {@code scratches}, {@code judges} or {@code awards}
    * @param day    a day of the hunt, or null for the whole hunt
    * @param stake  {@code ALL_AGE} or {@code DERBY}, or null for every dog
    * @param limit  at most this many rows (after ranking), or null
-   * @param dog    only this dog's rows (scores), or null
-   * @param judge  only this judge's rows (scores, scratches), or null
+   * @param dog    only this dog's rows (scores, hunting and trailing), or null
+   * @param judge  only this judge's rows (scores, hunting and trailing, scratches), or null
    */
   public Map<String, Object> dataset(String name, Integer day, StakeType stake, Integer limit, String dog, Integer judge) {
     if (name == null || !DATASETS.contains(name)) {
       throw new TrackHoundsAPIException(HttpStatus.NOT_FOUND, "There is no dataset called " + name + ".",
-          Map.of("dataset", "One of: dogs, scores, scratches, judges, awards."));
+          Map.of("dataset", "One of: dogs, scores, categoryScores, scratches, judges, awards."));
     }
     HuntEntity hunt = huntRepository.findAll().stream().findFirst().orElse(null);
     int dayCount = hunt == null ? HuntService.MAX_DAYS : hunt.getHuntDays();
@@ -85,6 +91,10 @@ public class ReportDatasetService {
       case "scores" -> {
         columns = scoreColumns();
         rows = scoreRows(day, stake, dog, judge);
+      }
+      case "categoryScores" -> {
+        columns = categoryScoreColumns();
+        rows = categoryScoreRows(day, stake, dog, judge);
       }
       case "scratches" -> {
         columns = scratchColumns();
@@ -132,12 +142,13 @@ public class ReportDatasetService {
     columns.add(column("scratch", "Scratch", false, null));
     columns.add(column("awards", "Awards", false, null));
     if (day != null) {
+      columns.add(column("dayHunting", "Hunting", true, "Day " + day));
+      columns.add(column("dayTrailing", "Trailing", true, "Day " + day));
       columns.add(column("daySpeedAndDrive", "S&D", true, "Day " + day));
       columns.add(column("dayEndurance", "Endurance", true, "Day " + day));
       columns.add(column("dayTotal", "Total", true, "Day " + day));
     }
-    // Hunting and trailing are not scored yet (the rules are still to come): the columns are
-    // placeholders that read 0, so the Daily Score Sheet already has its familiar shape.
+    // Hunting and trailing: what the judges gave the dog on each day, every entry counted.
     for (int d = 1; d <= dayCount; d++) {
       columns.add(column("huntingDay" + d, "Day " + d, true, "Hunting"));
     }
@@ -204,9 +215,12 @@ public class ReportDatasetService {
       }
     }
 
+    Map<String, CategoryPoints> categoryPoints = CategoryPoints.byDog(categoryScoreRepository.findAll());
+
     List<Map<String, Object>> rows = new ArrayList<>();
     for (DogEntity dog : dogs) {
       Map<String, Object> row = new LinkedHashMap<>();
+      CategoryPoints extra = categoryPoints.getOrDefault(dog.getNumber(), CategoryPoints.NONE);
       Integer place = placeOf.get(dog.getNumber());
       row.put("place", place);
       row.put("number", dog.getNumber());
@@ -235,12 +249,14 @@ public class ReportDatasetService {
         DailyScore daily = byDay.get(d);
         int sd = daily == null ? 0 : daily.getDailyScore();
         // Endurance keeps its half points; everything is added in tenths and divided once.
+        // Endurance is taken on speed and drive only; hunting and trailing count as given.
         int enduranceTenths = DogService.enduranceTenths(sd, d);
-        row.put("huntingDay" + d, 0);
-        row.put("trailingDay" + d, 0);
+        int dayTotalTenths = (sd + extra.day(d)) * 10 + enduranceTenths;
+        row.put("huntingDay" + d, extra.hunting(d));
+        row.put("trailingDay" + d, extra.trailing(d));
         row.put("sdDay" + d, sd);
         row.put("enduranceDay" + d, DogService.pointsFromTenths(enduranceTenths));
-        row.put("totalDay" + d, DogService.pointsFromTenths(sd * 10 + enduranceTenths));
+        row.put("totalDay" + d, DogService.pointsFromTenths(dayTotalTenths));
         sdTotal += sd;
         enduranceTotalTenths += enduranceTenths;
         // The last crossing of the hunt, counted or not: what places dogs with the same points.
@@ -249,19 +265,23 @@ public class ReportDatasetService {
           lastTime = daily.getLastCross();
         }
         if (day != null && day == d) {
+          row.put("dayHunting", extra.hunting(d));
+          row.put("dayTrailing", extra.trailing(d));
           row.put("daySpeedAndDrive", sd);
           row.put("dayEndurance", DogService.pointsFromTenths(enduranceTenths));
-          row.put("dayTotal", DogService.pointsFromTenths(sd * 10 + enduranceTenths));
+          row.put("dayTotal", DogService.pointsFromTenths(dayTotalTenths));
         }
       }
-      row.put("huntingTotal", 0);
-      row.put("trailingTotal", 0);
       // A scratched dog keeps what it scored each day, but its totals for the hunt are 0:
       // it is out of the final standings.
       boolean out = dog.isScratched();
+      int huntingTotal = extra.huntingTotal();
+      int trailingTotal = extra.trailingTotal();
+      row.put("huntingTotal", out ? 0 : huntingTotal);
+      row.put("trailingTotal", out ? 0 : trailingTotal);
       row.put("speedAndDrive", out ? 0 : sdTotal);
       row.put("endurance", out ? 0 : DogService.pointsFromTenths(enduranceTotalTenths));
-      row.put("total", out ? 0 : DogService.pointsFromTenths(sdTotal * 10 + enduranceTotalTenths));
+      row.put("total", out ? 0 : DogService.pointsFromTenths((sdTotal + huntingTotal + trailingTotal) * 10 + enduranceTotalTenths));
       row.put("lastCrossDay", lastDay == 0 ? null : lastDay);
       row.put("lastCrossTime", lastTime);
       rows.add(row);
@@ -334,6 +354,57 @@ public class ReportDatasetService {
     return rows;
   }
 
+  // ------------------------------------------------- hunting and trailing
+
+  private static List<Map<String, Object>> categoryScoreColumns() {
+    List<Map<String, Object>> columns = new ArrayList<>();
+    columns.add(column("day", "Day", true, null));
+    columns.add(column("time", "Time", false, null));
+    columns.add(column("category", "Category", false, null));
+    columns.add(column("judgeNumber", "Judge", true, null));
+    columns.add(column("judgeName", "Judge name", false, null));
+    columns.add(column("dogNumber", "Dog", true, null));
+    columns.add(column("dogName", "Name", false, null));
+    columns.add(column("stake", "Stake", false, null));
+    columns.add(column("owner", "Owner", false, null));
+    columns.add(column("scratched", "Scratched", false, null));
+    columns.add(column("points", "Points", true, null));
+    return columns;
+  }
+
+  /** One row per hunting or trailing score, by day, then time, then order of entry. */
+  private List<Map<String, Object>> categoryScoreRows(Integer day, StakeType stake, String dog, Integer judge) {
+    Map<String, DogEntity> dogs = dogsByNumber();
+    Map<Integer, JudgeEntity> judges = judgesByNumber();
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (CategoryScore score : categoryScoreRepository.findAllByOrderByDayAscTimeAscIdAsc()) {
+      DogEntity owner = dogs.get(score.getDogNumber());
+      if (day != null && score.getDay() != day)
+        continue;
+      if (stake != null && (owner == null || owner.getStake() != stake))
+        continue;
+      if (dog != null && !dog.isBlank() && !dog.trim().equals(score.getDogNumber()))
+        continue;
+      if (judge != null && score.getJudgeNumber() != judge)
+        continue;
+      JudgeEntity judgeEntity = judges.get(score.getJudgeNumber());
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("day", score.getDay());
+      row.put("time", score.getTime());
+      row.put("category", score.getCategory() == ScoreCategory.HUNTING ? "Hunting" : "Trailing");
+      row.put("judgeNumber", score.getJudgeNumber());
+      row.put("judgeName", judgeEntity == null ? null : judgeEntity.getName());
+      row.put("dogNumber", score.getDogNumber());
+      row.put("dogName", owner == null ? null : owner.getName());
+      row.put("stake", owner == null ? null : owner.getStake());
+      row.put("owner", owner == null ? null : owner.getOwner());
+      row.put("scratched", owner != null && owner.isScratched());
+      row.put("points", score.getPoints());
+      rows.add(row);
+    }
+    return rows;
+  }
+
   // ------------------------------------------------------------- scratches
 
   private static List<Map<String, Object>> scratchColumns() {
@@ -397,6 +468,8 @@ public class ReportDatasetService {
     }
     columns.add(column("totalCrosses", "Crosses", true, null));
     columns.add(column("totalScores", "Dogs scored", true, null));
+    columns.add(column("huntingScores", "Hunting scores", true, null));
+    columns.add(column("trailingScores", "Trailing scores", true, null));
     columns.add(column("scratches", "Scratches", true, null));
     return columns;
   }
@@ -416,6 +489,8 @@ public class ReportDatasetService {
       ((Map<String, Integer>) summary.get("scoresByDay")).forEach((d, count) -> row.put("scoresDay" + d, count));
       row.put("totalCrosses", summary.get("totalCrosses"));
       row.put("totalScores", summary.get("totalScores"));
+      row.put("huntingScores", summary.get("huntingScores"));
+      row.put("trailingScores", summary.get("trailingScores"));
       row.put("scratches", summary.get("scratches"));
       rows.add(row);
     }

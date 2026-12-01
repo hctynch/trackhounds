@@ -209,15 +209,34 @@ function Home() {
   ];
 
   const dailyRows = daily.map((dog) => {
-    // The server sends the endurance (ten percent per day number, half points kept); the sum is only a fallback.
+    // The server sends the endurance (ten percent per day number, half points kept) and the day's
+    // total with hunting and trailing in it; the sum is only a fallback.
     const endurance = dog.endurance ?? (dog.totalPoints * day) / 10;
-    return { ...dog, endurance, total: dog.dayTotal ?? dog.totalPoints + endurance };
+    const hunting = dog.hunting ?? 0;
+    const trailing = dog.trailing ?? 0;
+    return { ...dog, endurance, hunting, trailing, total: dog.dayTotal ?? dog.totalPoints + endurance + hunting + trailing };
   });
+  // A dog's hunting and trailing of the day, said under its name: they are in its total, and
+  // most dogs have none, so they do not get columns of their own here.
+  const categoryNote = (row) => {
+    if (row.hunting > 0 && row.trailing > 0) return `Hunting ${row.hunting}, trailing ${row.trailing}`;
+    if (row.hunting > 0) return `Hunting ${row.hunting}`;
+    return row.trailing > 0 ? `Trailing ${row.trailing}` : '';
+  };
 
   const dailyColumns = [
     { key: 'rank', header: '', width: '3rem', align: 'right', render: (row, index) => <Rank rank={index + 1} /> },
     { key: 'dogNumber', header: 'Dog', numeric: true, width: '4.5rem' },
-    { key: 'dogName', header: 'Name', render: (row) => <DogName dog={row} tagged={tagged(row)} /> },
+    {
+      key: 'dogName',
+      header: 'Name',
+      render: (row) => (
+        <span className="flex flex-col gap-0.5">
+          <DogName dog={row} tagged={tagged(row)} />
+          {categoryNote(row) && <span className="text-small text-ink-muted tabular">{categoryNote(row)}</span>}
+        </span>
+      ),
+    },
     { key: 'totalPoints', header: 'S&D', numeric: true, width: '4.5rem' },
     { key: 'endurance', header: 'Endurance', numeric: true, width: '6rem' },
     { key: 'total', header: 'Total', numeric: true, cellClassName: 'font-semibold', width: '5rem' },
@@ -294,7 +313,7 @@ function Home() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel>
-          <PanelHeader title="Overall standings" description={`Top ten${stakeNoun} by grand total points: every day's speed and drive plus endurance. A scratched dog stands on 0.`} />
+          <PanelHeader title="Overall standings" description={`Top ten${stakeNoun} by grand total points: every day's speed and drive plus endurance, and the hunting and trailing scores. A scratched dog stands on 0.`} />
           <DataTable
             columns={overallColumns}
             rows={overall}
@@ -321,7 +340,7 @@ function Home() {
         <Panel>
           <PanelHeader
             title="Daily standings"
-            description={`Speed and drive${stakeNoun ? ` of${stakeNoun}` : ''} for the day, plus endurance`}
+            description={`Ranked by the day's speed and drive${stakeNoun ? ` of${stakeNoun}` : ''}. The total adds endurance and the day's hunting and trailing.`}
             actions={<SegmentedControl size="sm" label="Day" options={dayOptions(hunt)} value={day} onChange={setDay} />}
           />
           <DataTable

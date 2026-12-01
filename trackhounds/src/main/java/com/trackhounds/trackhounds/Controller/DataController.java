@@ -52,9 +52,15 @@ public class DataController {
     return dataService.listBackups();
   }
 
+  /**
+   * Save a backup.
+   *
+   * @param label optional words for the file name, saying what the copy was
+   *              taken before ("before stake change")
+   */
   @PostMapping("/backups")
-  public Map<String, Object> backup() throws IOException, SQLException {
-    return dataService.backup();
+  public Map<String, Object> backup(@RequestParam(value = "label", required = false) String label) throws IOException, SQLException {
+    return dataService.backup(label);
   }
 
   /** A fresh copy of the database as a download. */

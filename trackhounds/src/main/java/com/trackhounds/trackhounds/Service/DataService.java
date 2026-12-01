@@ -92,7 +92,18 @@ public class DataService {
 
   /** Write a backup to {@code backups/} and describe it. */
   public Map<String, Object> backup() throws IOException, SQLException {
-    Path target = unique(backupsDir().resolve("trackhounds-" + stamp() + ".db"));
+    return backup(null);
+  }
+
+  /**
+   * Write a backup that says in its name what it was taken before, such as
+   * {@code trackhounds-before-stake-change-20261201-101500.db}.
+   *
+   * @param label a few words for the file name, or null for a plain backup
+   */
+  public Map<String, Object> backup(String label) throws IOException, SQLException {
+    String words = label == null || label.isBlank() ? "" : slug(label) + "-";
+    Path target = unique(backupsDir().resolve("trackhounds-" + words + stamp() + ".db"));
     snapshot(target);
     LOG.info("Backup written to {}", target);
     return describe(target, BACKUPS);

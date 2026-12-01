@@ -150,7 +150,7 @@ class PrintedSheetTest {
         () -> assertEquals(406.5, two.get("endurance")),
         () -> assertEquals(2386.5, two.get("total")));
 
-    assertAll("hunting and trailing are placeholders: 0 for every dog and day",
+    assertAll("no hunting or trailing score was given at this hunt: 0 for every dog and day",
         () -> assertEquals(List.of(0, 0, 0, 0), List.of(one.get("huntingDay1"), one.get("huntingDay2"), one.get("huntingDay3"), one.get("huntingTotal"))),
         () -> assertEquals(List.of(0, 0, 0, 0), List.of(one.get("trailingDay1"), one.get("trailingDay2"), one.get("trailingDay3"), one.get("trailingTotal"))));
   }

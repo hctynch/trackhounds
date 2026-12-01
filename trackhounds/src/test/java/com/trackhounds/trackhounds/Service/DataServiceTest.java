@@ -129,6 +129,18 @@ class DataServiceTest {
   }
 
   @Test
+  void aBackupCanSayInItsNameWhatItWasTakenBefore() throws Exception {
+    hunt("Spring trial", "1");
+    Map<String, Object> labelled = dataService.backup("Before stake change!");
+    assertTrue(((String) labelled.get("file")).startsWith("trackhounds-before-stake-change-"), (String) labelled.get("file"));
+    assertTrue(Files.isRegularFile(Path.of((String) labelled.get("path"))));
+    // The label only names the file: it is a backup like any other and restores like one.
+    assertEquals(1, dataService.listBackups().size());
+    assertNotNull(dataService.restoreBackup((String) labelled.get("file")).get("hunt"));
+    assertTrue(((String) dataService.backup("  ").get("file")).matches("trackhounds-\\d{8}-\\d{6}(-\\d+)?\\.db"));
+  }
+
+  @Test
   @SuppressWarnings("unchecked")
   void restoreReplacesTheLiveDataAndKeepsASafetyCopy() throws Exception {
     hunt("First hunt", "1");

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.trackhounds.trackhounds.Dto.StakeChange;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Service.HuntService;
 
@@ -48,14 +49,29 @@ public class HuntController {
     }
 
     /**
-     * Edit the current hunt
-     * 
+     * Edit the current hunt. Changed number ranges move the registered dogs to
+     * the stake of their number and score the crosses they are in again.
+     *
      * @param entity Hunt entity to edit to
      * @return the newly edited hunt
      */
     @PutMapping()
     public HuntEntity editHunt(@RequestBody HuntEntity entity) {
         return huntService.editHunt(entity);
+    }
+
+    /**
+     * What editing the hunt to these values would change in the dogs and
+     * crosses already entered, without changing anything: the dogs that move to
+     * another stake, the crosses that are scored again, and the typed-in points
+     * that are kept.
+     *
+     * @param entity the hunt as it would be saved
+     * @return the changes; all three lists are empty when the stakes stay as they are
+     */
+    @PostMapping("/stake-change")
+    public StakeChange previewStakeChange(@RequestBody HuntEntity entity) {
+        return huntService.previewStakeChange(entity);
     }
 
 }

@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trackhounds.trackhounds.Dto.StakeChange;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
@@ -29,6 +30,9 @@ public class HuntService {
 
     @Autowired
     private DogService dogService;
+
+    @Autowired
+    private StakeChangeService stakeChangeService;
 
     /**
      * Create a new Hunt, calls clearOldHunt if another Hunt is in the repository.
@@ -115,13 +119,54 @@ public class HuntService {
     }
 
     /**
-     * Update the current hunt using the fields map.
-     * 
-     * @param fields Map containing the field names and values
+     * What saving these values would do to the dogs and crosses already
+     * entered: which dogs move to another stake and which crosses are scored
+     * again. Nothing is changed. The page shows this before the hunt is saved.
+     *
+     * @param entity the hunt as it would be saved
+     * @throws TrackHoundsAPIException if the values would be refused on saving
+     * @return the changes; empty when the stakes stay as they are
+     */
+    public StakeChange previewStakeChange(HuntEntity entity) {
+        checkEdit(entity);
+        return stakeChangeService.plan(huntRepository.findAll().get(0), entity);
+    }
+
+    /**
+     * Update the current hunt. When the number ranges or the stake of the hunt
+     * change, the registered dogs take the stake of their number and the saved
+     * crosses they are in are scored again ({@link StakeChangeService}); every
+     * other setting only applies to what is entered from now on.
+     *
+     * @param entity the hunt with its new values
      * @throws TrackHoundsAPIException if the edited fields are invalid
      * @return updated Hunt
      */
     public HuntEntity editHunt(HuntEntity entity) {
+        checkEdit(entity);
+        HuntEntity hunt = huntRepository.findAll().get(0);
+        // While the hunt still holds its old stakes: the crosses are compared under both.
+        stakeChangeService.apply(hunt, entity);
+        hunt.setTitle(entity.getTitle());
+        hunt.setDates(entity.getDates());
+        hunt.setStake(entity.getStake());
+        hunt.setHuntInterval(entity.getHuntInterval());
+        hunt.setPointStep(entity.getPointStep());
+        hunt.setFirstDogPoints(entity.getFirstDogPoints());
+        hunt.setHuntDays(entity.getHuntDays());
+        hunt.setCity(tidy(entity.getCity()));
+        hunt.setState(tidy(entity.getState()));
+        hunt.setPresident(tidy(entity.getPresident()));
+        hunt.setMasterOfHounds(tidy(entity.getMasterOfHounds()));
+        hunt.setPackScoring(entity.isPackScoring());
+        hunt.setPackMinimumPoints(entity.getPackMinimumPoints());
+        hunt.setStakeRange(entity.getStakeRange());
+        hunt.setStakeTypeRange(entity.getStakeTypeRange());
+        return huntRepository.save(hunt);
+    }
+
+    /** The checks an edited hunt has to pass, with one message per field that is wrong. */
+    private void checkEdit(HuntEntity entity) {
         if (huntRepository.count() == 0)
             throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "No Hunt has been created to edit.", null);
         Map<String, String> errs = new HashMap<>();
@@ -142,22 +187,5 @@ public class HuntService {
         }
         if (errs.size() > 0)
             throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid Edit Fields", errs);
-        HuntEntity hunt = huntRepository.findAll().get(0);
-        hunt.setTitle(entity.getTitle());
-        hunt.setDates(entity.getDates());
-        hunt.setStake(entity.getStake());
-        hunt.setHuntInterval(entity.getHuntInterval());
-        hunt.setPointStep(entity.getPointStep());
-        hunt.setFirstDogPoints(entity.getFirstDogPoints());
-        hunt.setHuntDays(entity.getHuntDays());
-        hunt.setCity(tidy(entity.getCity()));
-        hunt.setState(tidy(entity.getState()));
-        hunt.setPresident(tidy(entity.getPresident()));
-        hunt.setMasterOfHounds(tidy(entity.getMasterOfHounds()));
-        hunt.setPackScoring(entity.isPackScoring());
-        hunt.setPackMinimumPoints(entity.getPackMinimumPoints());
-        hunt.setStakeRange(entity.getStakeRange());
-        hunt.setStakeTypeRange(entity.getStakeTypeRange());
-        return huntRepository.save(hunt);
     }
 }

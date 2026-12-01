@@ -175,6 +175,25 @@ for (let day = 1; day <= days; day += 1) {
   }
 }
 
+// ---- Hunting and trailing: single scores a judge gives one dog, 5 to 20 points, a few dozen of each
+// a day. Drawn after every cross, so the crosses are the same as before these were added. The tied
+// pair gets none: their tie stays a tie.
+let categoryCount = 0;
+for (let day = 1; day <= days; day += 1) {
+  for (const category of ['HUNTING', 'TRAILING']) {
+    const total = 22 + whole(10);
+    for (let k = 0; k < total; k += 1) {
+      const minute = START + 2 + whole(BUCKETS * INTERVAL - 4);
+      const pool = dogs.filter((dog) => running(dog, day, minute));
+      const dog = pool[whole(pool.length)];
+      await call('POST', '/category-scores', {
+        category, day, time: clock(minute), judgeNumber: 1 + whole(judges.length), dogNumber: dog.number, points: 5 * (1 + whole(4)),
+      });
+      categoryCount += 1;
+    }
+  }
+}
+
 for (const scratch of scratches) {
   await call('POST', '/dogs/scratches', { dogNumber: scratch.dog.number, day: scratch.day, time: colon(scratch.minute), judgeNumber: scratch.judge, reason: scratch.reason });
 }
@@ -186,7 +205,7 @@ await call('POST', '/awards', { title: 'Sportsmanship', dogNumber: dogs[30].numb
 const overall = await call('GET', '/dogs/scores/top/100/overall');
 const placed = overall.filter((row) => Number(row.totalPoints) > 0);
 const place = (dogNumber) => placed.findIndex((row) => row.dogNumber === dogNumber) + 1;
-console.log(`${dogs.length + tied.length} dogs, ${judges.length} judges, ${crossCount} crosses over ${days} days, ${scratches.length} scratches, 3 awards`);
+console.log(`${dogs.length + tied.length} dogs, ${judges.length} judges, ${crossCount} crosses and ${categoryCount} hunting and trailing scores over ${days} days, ${scratches.length} scratches, 3 awards`);
 console.log('top five:', placed.slice(0, 5).map((row) => `${row.dogNumber} (${row.totalPoints})`).join(', '));
 console.log(`placed: ${placed.length}; lowest: ${placed.at(-1).dogNumber} (${placed.at(-1).totalPoints})`);
 console.log(`the tie: 301 in place ${place('301')} on ${placed[place('301') - 1].totalPoints}, 302 in place ${place('302')} on ${placed[place('302') - 1].totalPoints}`);

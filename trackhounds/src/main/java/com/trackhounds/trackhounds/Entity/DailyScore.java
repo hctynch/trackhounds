@@ -97,6 +97,15 @@ public class DailyScore {
   }
 
   /**
+   * Decide again which crosses count after the points of one of them were
+   * changed in place (a cross scored again when its dogs changed stake). The
+   * intervals stay as they are.
+   */
+  public void recount() {
+    recount(zeroInterval ? 0 : -1);
+  }
+
+  /**
    * Re-sort every cross of this day into intervals measured from a new start
    * time. Used when the day's start time is corrected.
    *

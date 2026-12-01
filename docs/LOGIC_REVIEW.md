@@ -23,10 +23,13 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
   marked `counted = false`. With `interval = 0` every cross counts.
 - **Speed and drive** for a day (`dailyScore`) is the sum of the counted crosses of that day.
 - **Endurance** adds 10 % of the day's speed and drive per day number (day 1 adds 10 %, day 2 20 %,
-  day 3 30 %, day 4 40 %), exactly: half points and tenths are kept (455 on day 1 earns 45.5). A dog's
-  overall **points**, its grand total, is the sum over days of speed and drive plus endurance.
-- **Hunting** and **trailing** are not scored. They exist as columns that read 0 on the Daily score sheet
-  until their rules are known.
+  day 3 30 %, day 4 40 %), exactly: half points and tenths are kept (455 on day 1 earns 45.5).
+- **Hunting** and **trailing** scores are single entries: a judge gives one dog points at a time on a day
+  (`CategoryScore`). There is no crossing order and no ladder. Every entry counts in full, whatever its time:
+  the scoring interval is a rule of crosses only. Endurance is not taken on them.
+- A dog's overall **points**, its grand total, is the sum over days of speed and drive plus endurance, plus
+  its hunting and trailing points. A **day** is still ranked by its speed and drive alone; the day's total
+  shown beside it is everything the dog earned that day.
 - **Ties** in a ranking are broken by the dog's last crossing, whether or not that crossing counted: the
   later day first, then the later time of day. If the tied dogs were in the same last crossing, the dog that
   crossed ahead in it is placed higher, and if even that is equal the lower dog number is listed first
@@ -34,7 +37,9 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
 - **Dual stake** hunts award two parallel point ladders in one cross: all-age dogs count down from the
   first-dog points among themselves and derby dogs among themselves (`DogService.getCrossInfo`).
 - Dogs take their stake from the hunt's **number ranges** when registered through the UI; the stake is
-  stored on the dog and never re-derived.
+  stored on the dog. When the ranges are changed afterwards, every registered dog takes the stake of its
+  number again and the saved crosses are scored again for the new stakes, typed-in points excepted
+  (`StakeChangeService`, Q41 to Q43).
 - A **scratch** records the dog, the day, the time, the judge and a reason and sets `dog.scratched = true`. The dog keeps what it scored each day and stays in the ranking of each day, but its totals for the hunt are 0 and it is not placed in the final standings. What it earned stays on record, so deleting the scratch restores it.
 
 ## 2. Decisions taken (answered by the author on 2026-09-10)
@@ -48,7 +53,7 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
 | Q5 | A scratch **records the day** it happened on. | `Scratch.day` (default 1 for existing rows), validated against the hunt's day count; day selector on the scratch sheet and a Day column on the sheet and the scratch report. |
 | Q6 | Hunts have **1 to 4 days, set per hunt**. | `HuntEntity.huntDays` (default 4); the hunt form has a day selector and every day list (dashboard, score entry, scores, scratch sheet, report options) only offers those days. |
 | Q7 | A cross can have **more than seven dogs**; rows are added as needed. | Score entry starts with seven rows and has an "Add dog" button; the keyboard map grows with the rows. |
-| Q8 | Changing the hunt's number ranges does **not** re-derive registered dogs' stakes. | As coded; no change. |
+| Q8 | Changing the hunt's number ranges does **not** re-derive registered dogs' stakes. | Replaced on 2026-12-01 by Q41: the dogs follow the ranges and their crosses are scored again. |
 | Q9 | A dog that is not registered is shown with an explicit message and two choices: **register it on the spot** or **skip it**. | Score entry shows "Dog N is not registered" with "Register dog N" (a small dialog; the stake is pre-filled from the number ranges) and "Skip" (the row is excluded from the cross; the other dogs keep their places). The server still rejects unknown dogs, so a skipped row is never sent. |
 | Q10 | A day's start time **can be changed** and the day's crosses are re-sorted into intervals. | "Change" next to the start time opens a dialog; `PUT /dogs/day/{day}` re-buckets every cross of the day (`DailyScore.rebucket`) and recalculates points. The new time cannot be later than the day's first cross. |
 | Q11 | The **first-dog points** are set per hunt. | `HuntEntity.firstDogPoints` (default 35); the hunt form has the field and score entry prefills it. |
@@ -107,15 +112,58 @@ same day. The figures of the sheets are reproduced by `PrintedSheetTest`.
 | - | -------- | -------------- |
 | Q33 | Endurance **keeps its half points**: 455 on day 1 earns 45.5, and a grand total can end in .5. (It was cut to whole points per day, F4.) | Totals are added in tenths of a point and divided once (`DogService.enduranceTenths`, `pointsFromTenths`), so equal totals are exactly equal. `dogs.points` is a decimal column. Numbers are sent and printed whole when they are whole (146) and with the fraction when not (45.5). `V4` works out the points of existing hunts again. |
 | Q34 | A **scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed** in the final standings. The ranking of a day still lists it. Replaces Q4. | `DogEntity.standingPoints()` is 0 for a scratched dog while `points` keeps what it earned, so deleting the scratch restores the dog. Whole-hunt rankings use the standing; in the report dataset the speed and drive total, endurance total and grand total are 0 and `place` is empty. A place in the final standings goes to dogs with points. |
-| Q35 | **Hunting and trailing are placeholders for now.** The rules are not known yet; the Daily score sheet prints the columns for every hunt, reading 0. | `huntingDay*`, `huntingTotal`, `trailingDay*` and `trailingTotal` in the `dogs` dataset, always 0. Nothing is stored and nothing can be entered. |
+| Q35 | **Hunting and trailing are placeholders for now.** The rules are not known yet; the Daily score sheet prints the columns for every hunt, reading 0. | Replaced on 2026-12-01 by Q39 and Q40: they are entered and scored. The columns kept their names. |
 | Q36 | The **Grand total points** sheet (GTP is a dog's total after everything is added up) is the old "Top dogs overall" brought in line with the printed one: top 40 unless changed, the special awards listed under the placings, the judges at the end, President and Master of Hounds in the header. This is where the officials print besides the hunt summary (Q30), and the awards are rows here rather than a column (Q29). | Built-in `top-dogs-overall` with `defaults`, `showOfficials`, `appendAwards` and `appendJudges`; the same four options are in the report builder for custom sheets. Only placed dogs are listed. |
 | Q37 | A dog's **owner has a town and a state**, printed on the Grand total points sheet. The sheet's ID number and the hunt's grade are not wanted. | `DogEntity.ownerTown` and `ownerState` (`V4`); Add dogs (also for the owner typed at the top), Edit dog, the CSV import and its template; `ownerLocation` in the datasets. |
 | Q38 | The **scratch reasons stay as they are** (not the sheet's codes W, WM, FTA, L, B). The Scratch column prints the reason in words with the day and the time: "Injured (3) 06:25". | `ReportDatasetService.scratchText`. |
 
+### Hunting and trailing, and correcting the stakes, 2026-12-01
+
+The author came with two things. The hunting and trailing scores are known now: single entries the scorer
+types for a dog, with a points box, the judge who gave them and a time, for both categories, possibly on one
+page with a switch between the two. And the stake ranges set at the start of a hunt must be correctable
+after the hunt has started, with the program going back over the dogs' stakes and the scoring of every cross
+those dogs are in. Four points of detail were asked and answered the same day.
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q39 | Hunting and trailing points **count in the grand total**, and **endurance stays on speed and drive only**. | `DogService.calculateTotalPoints` adds the dog's hunting and trailing points to its days; `enduranceTenths` is untouched. On the Daily score sheet `huntingDay*`, `trailingDay*` and their totals are real figures, and `total` is the four totals added. |
+| Q40 | **Every entry counts**, also two hunting scores of one dog inside one scoring interval. The time is kept for the record. | `CategoryScore` has no counted flag and no interval; a day's figure is the sum of its entries (`CategoryPoints`). The time is not checked against the day's start time. |
+| Q41 | When the number ranges are changed, **every registered dog follows the new ranges**: a stake that was picked by hand for a dog is overwritten by the stake of its number. Replaces Q8. | `StakeChangeService`, called by `HuntService.editHunt` before the hunt takes its new values. `HuntEntity.stakeForNumber` is the rule of the ranges on the server (the same as `stakeForNumber` in `lib/hunt.js`). Nothing moves when the ranges are saved unchanged. |
+| Q42 | In a cross that is scored again, **points a judge typed in by hand stay as typed**; the crosses that hold such a figure are listed so they can be checked. | A cross stores only the points, so typed-in is read off them: a figure equal to what the scoring proposed under the old stakes was proposed and follows the new stakes, any other figure stays. Kept figures that differ from the new proposal are returned as `kept`, shown before saving and listed on Edit hunt afterwards with a link to each cross. |
+
+How the correction of the stakes works, for reference:
+
+- The page asks first. **Edit hunt → Save changes** sends the hunt to `POST /hunt/stake-change`, which
+  answers what saving would change without changing anything: the dogs that move, the crosses that are
+  scored again with each dog's points before and after, and the typed-in figures that are kept. With
+  nothing in the answer the hunt is saved at once.
+- On **Change stakes and save** the page first saves a backup named `trackhounds-before-stake-change-<time>.db`
+  (`POST /data/backups?label=…`), then saves the hunt (`PUT /hunt`), which applies the change in one
+  transaction. Restoring that backup puts the hunt back exactly as it was.
+- Only a **dual** hunt has points that depend on the stake (two ladders in one cross). In a hunt of one
+  stake the dogs change stake and no cross changes.
+- A dog that changes ladder moves the dogs behind it up or down on both ladders, so a cross is compared
+  as a whole: what the scoring proposed for its dogs under the old stakes, and under the new ones.
+- After the points, each affected dog's day is counted again (which cross of an interval is the highest,
+  the day's speed and drive, the points that break a tie) and its total is worked out again.
+
 ## 3. Questions still open
 
-None at the moment. The six points the first-hunt notes left open were answered on 2026-11-24 and are
-decisions Q21 to Q30 above. New questions go here with the code location they affect.
+The four rule questions of 2026-12-01 are answered (Q39 to Q42). What follows was **built on an assumption**
+on the same day. The list was put to the author with the summary of the work; the answer was that it looked
+good and to release it, without a word on any single point. They stand as built, and each is easy to change.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A1 | The **tie-break is unchanged**: dogs on the same points are placed by their last *crossing*. The time of a hunting or trailing score is not a crossing, and a dog with points but no crossing comes after a dog on the same points that crossed. | `DogService.RANKING`, `rankOverall`. |
+| A2 | A **day is ranked by speed and drive only**, as the hunt's own sheet is called. The day's total beside it includes that day's hunting and trailing, so the days add up to the grand total. A dog with a hunting score but no cross on a day is not listed for that day. | `DogService.getDogScoresByDay`, `ReportDatasetService.dogRows` (`dayTotal`, `totalDay*`). |
+| A3 | Hunting and trailing points are **whole numbers, 0 or more**, and a dog can be given **any number of scores** a day. | `CategoryScoreService.apply`. |
+| A4 | A **scratched dog** keeps its hunting and trailing of each day on the sheet and has 0 for their totals, like its other totals (Q34). It can still be given a score. | `ReportDatasetService.dogRows`. |
+| A5 | **Changing the stake of the hunt itself** (to or from dual) scores the saved crosses again as well: making a hunt dual puts its mixed crosses on two ladders, making it one stake puts them on one. No dog changes stake by that alone. | `StakeChangeService.work` (`huntStakeChanged`). |
+| A6 | Crosses are scored again on **the ladder the hunt had before the change** (first-dog points, point step, pack minimum). Changing those settings, even in the same save, still does not alter saved crosses. A cross that was saved with other first-dog points than the hunt's therefore looks typed in from end to end: it is kept and listed. | `StakeChangeService.work`. |
+| A7 | A dog whose **number is below the first range** keeps its stake when the ranges change: the ranges say nothing about it. | `HuntEntity.stakeForNumber`. |
+| A8 | Changing **one dog's stake by hand** on Edit dog does not score its crosses again; only a change of the ranges or of the hunt's stake does. | `DogService.editDog`. See section 5. |
 
 ## 4. Fixed in iteration 6 so far
 
@@ -152,6 +200,8 @@ decisions Q21 to Q30 above. New questions go here with the code location they af
 | F29 | The ranking rule was written out four times in `DogService` (day, day and stake, whole hunt, stake), each with its own copy of the tie-break, including a comparison of scoring intervals that could never decide anything the time did not. | One comparator, `DogService.RANKING`, and two ranking methods (`rankDay`, `rankOverall`). About 200 lines fewer. |
 | F30 | Endurance was cut to whole points per day, so totals were up to a point or two below the hunt's own sheets (Q33). A scratched dog kept its place in the final standings (Q34). | See Q33 and Q34. |
 | F31 | The number of dogs on a ranking sheet could not be left open: an emptied box fell back to 10. | Emptied, the sheet lists every dog; a sheet can also carry its own starting number (`defaults`). |
+| F32 | Hunting and trailing could not be entered; their columns read 0 (Q35). | `CategoryScore` with its own page, endpoints and sheet; the points are in the grand total (Q39, Q40). Schema version 5. |
+| F33 | A wrong number range could only be put right dog by dog on Edit dog, and the crosses those dogs were in kept the points of the wrong ladder: every one had to be opened and re-saved. | Changing the ranges moves the dogs and scores the crosses again (Q41, Q42), after showing what changes and saving a backup. |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 
@@ -162,8 +212,11 @@ decisions Q21 to Q30 above. New questions go here with the code location they af
 - `Days` has no link to the hunt; `Score.day` duplicates `DailyScore.day`. Fine for one hunt at a time,
   a problem for multiple hunts (iteration 7).
 - There is no way to edit a scratch (delete it and record it again). A score is corrected by editing its cross (Q18).
-- **Hunting and trailing** (Q35) wait for their rules: how a judge records them, whether the scoring interval
-  applies to them, and whether endurance is taken of them too. Until then only the columns exist.
+- A dog's stake changed by hand on **Edit dog** leaves the crosses the dog is in as they were scored (A8). In a
+  dual hunt they would have to be opened and saved again. The scoring-again of `StakeChangeService` could be
+  run for that dog's crosses, with the same question first; not asked for yet.
+- A hunting or trailing score is not checked against the day's start time or the hunt's hours, and nothing stops
+  the same score from being entered twice; the page only points out that the dog already has one that day.
 - The special awards are listed by name on every sheet; the hunt's own sheet lists them in an order of its
   own (Dual, Combo, Best Mouth, Classy Hound). An order field on the award would be needed to follow it.
 - "Overall speed and drive" shows speed and drive totals in the order of the grand total placings, not
@@ -193,6 +246,14 @@ decisions Q21 to Q30 above. New questions go here with the code location they af
   the latest day that has crosses; the Day list says how many crosses each day has, the dog and judge filters look
   through the whole chosen day, and Edit comes back to the same day, page and filters. The dog list shows 100 dogs
   to a page with the same rules. The printed sheets are not paged: paper has to carry everything.
+- **Hunting and trailing** (2026-12-01): done. One page under Scores for both, with a switch at the top of the form:
+  day, time, judge, dog and points, Enter from box to box and saving from the points, the judge kept for the next
+  score. The scores of the chosen category and day are listed beside the form, the last one entered on top, each
+  with a pencil (the score opens in the form, the category included) and a bin. The page names the dog and the
+  judge as their numbers are typed and says when the dog already has a score in that category that day.
+- **Correcting the number ranges** (2026-12-01): done. Edit hunt shows which dogs move and which crosses are scored
+  again before anything is saved, writes a backup, and afterwards lists the typed-in figures that were kept, with a
+  link to each cross; the list stays until it is dismissed.
 - **Special awards**: done (2026-11-24). The Awards page takes the award's name and the dog's number; printed on
   the Special awards sheet and the hunt summary.
 - **Unknown dog in a cross**: now blocked (F3). If that is too strict at a real hunt (Q9), offer

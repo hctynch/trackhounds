@@ -9,6 +9,7 @@ import Dogs from './components/Dogs';
 import EditDog from './components/EditDog';
 import EditHunt from './components/EditHunt';
 import Home from './components/Home';
+import HuntingTrailing from './components/HuntingTrailing';
 import Judges from './components/Judges';
 import ReportBuilder from './components/ReportBuilder';
 import Reports from './components/Reports';
@@ -37,6 +38,7 @@ function App() {
               <Route path="/score-entry/enter" element={<ScoreEntry />} />
               <Route path="/score-entry/view" element={<ViewScores />} />
               <Route path="/score-entry/view/:crossId" element={<EditCross />} />
+              <Route path="/score-entry/hunting-trailing" element={<HuntingTrailing />} />
               <Route path="/awards" element={<Awards />} />
               <Route path="/scratch-sheet/view" element={<ScratchSheet />} />
               <Route path="/reports" element={<Reports />} />

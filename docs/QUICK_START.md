@@ -31,7 +31,7 @@ Home → **Create a hunt**.
 | Point step       | How many points fewer each following dog gets (normally 5).                                   |
 | Scoring method   | **Standard**: points count down to zero (35, 30, 25, 20, 15, 10, 5, 0). **Pack scoring**: points stop at the minimum (normally 15) and every dog after that also gets it (35, 30, 25, 20, 15, 15, 15). |
 | Stake            | All age, derby, or dual. A dual hunt scores the two stakes as separate crosses.                |
-| Number ranges    | Dual hunts only: which dog numbers are all age and which are derby.                           |
+| Number ranges    | Dual hunts only: which dog numbers are all age and which are derby. They can be corrected after the hunt has started (see Fixing mistakes). |
 
 ![Hunt settings](screenshots/hunt-edit.png)
 
@@ -85,23 +85,40 @@ pack) and can be typed over per dog.
 
 ![Entering a cross](screenshots/score-entry.png)
 
-### 6. Scratch withdrawn dogs
+### 6. Enter the hunting and trailing scores
+
+**Scores → Hunting and trailing**. A hunting or a trailing score is a single entry: one dog, the
+points, the judge who gave them and the time. Choose **Hunting** or **Trailing** at the top of the
+form and the day, then type the time, the judge, the dog and the points.
+
+- **Enter moves to the next box**, and from the points box it saves. The judge is kept for the next
+  score.
+- As the dog number is typed the page names the dog, and says so when the dog already has a score in
+  that category on that day, in case a card is being entered twice.
+- The scores of the chosen day are listed beside the form, the one entered last on top. The pencil
+  opens a score to correct it (any part of it, also whether it is hunting or trailing); the bin
+  deletes it.
+- Every score counts in full, whatever its time: the scoring interval is a rule of crosses only.
+
+![Entering a hunting score](screenshots/hunting-trailing.png)
+
+### 7. Scratch withdrawn dogs
 
 **Scratch sheet** → fill in the dog number, day, time, judge and reason (pick one from the list or
 **Other** with a note). A scratched dog keeps what it scored each day and stays in that day's ranking,
 marked **(scratched)**, but its totals for the hunt are 0 and it is not placed in the final standings.
 Removing the scratch gives the dog its totals and its place back.
 
-### 7. End of the day
+### 8. End of the day
 
 **Reports → Daily speed and drive** for the day, then **Print**. It ranks the day by speed and drive
 only; empty **Number of dogs** to list every dog. Home shows the daily and overall
-standings as scores come in. In a dual hunt, switch Home between **Both stakes**, **All age** and
+standings as scores come in; a dog's hunting and trailing of the day are written under its name. In a dual hunt, switch Home between **Both stakes**, **All age** and
 **Derby**: each stake is placed on its own, and with both listed together every dog carries its stake tag.
 
 ## End of the hunt
 
-### 8. Enter the special awards
+### 9. Enter the special awards
 
 **Awards** → **Add award**. Name the award (**Best Mouth** and **Classiest Hound** are offered; any
 other name can be typed) and enter the number of the dog that won it, with an optional note. The same
@@ -111,19 +128,20 @@ sheet, on the hunt summary, under the placings on **Grand total points**, and be
 
 ![Special awards](screenshots/awards.png)
 
-### 9. Print the final sheets
+### 10. Print the final sheets
 
 | Report                    | What it is                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------- |
 | Hunt summary              | One page: hunt details, settings, entries, each day, top placings per stake, special awards, scratches. |
 | Grand total points        | The final placings by grand total points (GTP), top 40 unless changed: place, dog, GTP, name, sire, dam, owner and the owner's town and state, then the special awards and the judges. President and Master of Hounds are in the header. |
-| Daily score sheet         | Every dog in number order: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total and the scratch. Hunting and trailing read 0 until they are scored. Prints landscape. |
+| Daily score sheet         | Every dog in number order: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total and the scratch. Prints landscape. |
 | Overall speed and drive   | Speed and drive totals with the daily breakdown, for all dogs or one stake, with each dog's special awards. |
 | All dogs, all days        | Speed and drive and endurance for every dog on every day (the Daily score sheet is the fuller version). |
 | Special awards            | Every award with the dog that won it and its owner.                                    |
 | Scratches                 | Every withdrawn dog with the judge and reason.                                         |
-| Judge summary             | Crosses and dogs scored by each judge per day, and the scratches they recorded.        |
+| Judge summary             | Crosses and dogs scored by each judge per day, the hunting and trailing scores they gave, and the scratches they recorded. |
 | Scores for one dog/judge  | Every cross, and whether it counted, for checking a query.                             |
+| Hunting and trailing scores | Every hunting and trailing score with its time, dog, judge and points, for one day or all of them: the list to check against the judges' cards. |
 | Custom reports            | Your own sheets from the report builder (**New report**, or **Customise** on any sheet). |
 
 ![The hunt summary](screenshots/report-hunt-summary.png)
@@ -136,13 +154,13 @@ Every dog's days side by side. A scratched dog keeps its days and has 0 for its 
 
 ![The daily score sheet](screenshots/report-daily-score-sheet.png)
 
-### 10. Keep a copy of the data
+### 11. Keep a copy of the data
 
 **Backups** → **Save a backup** writes a copy to the backups folder inside the data folder; **Download a
 copy** saves one to a USB stick or another folder. Do this at the end of every day. A backup can be
 restored from the same page, and a safety copy of the current data is taken before any restore.
 
-### 11. Start the next hunt
+### 12. Start the next hunt
 
 Home → **New hunt**. Leave **Save this hunt to past hunts first** checked: the finished hunt is kept
 on the Backups page under past hunts, where it can be opened again later. The new hunt then starts
@@ -156,7 +174,9 @@ empty (dogs, judges, scores, scratches and awards).
 | A wrong start time     | **Enter scores → Change start time**. The day's crosses are re-sorted into intervals from the new time. |
 | A wrong dog number     | **All dogs** → edit the dog → change the number. Its scores and scratches move with it.                 |
 | Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
-| Wrong hunt settings    | Home → **Edit hunt**. Changing number ranges does not change the stake of dogs already registered.      |
+| A wrong hunting or trailing score | **Hunting and trailing** → find it in the list of its day (type the dog number in the search) → the pencil corrects it, the bin deletes it. The dog's total is recalculated. |
+| Wrong number ranges    | Home → **Edit hunt** → correct the ranges and save. Every registered dog takes the stake of its number, and in a dual hunt the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named "before stake change" is written first. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. Changing the stake of the hunt itself (to or from dual) does the same. |
+| Other wrong hunt settings | Home → **Edit hunt**. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. |
 | Wrong dog details      | **All dogs** → edit the dog (name, stake, owner, sire, dam).                                            |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
@@ -164,6 +184,10 @@ empty (dogs, judges, scores, scratches and awards).
 Correcting a cross opens it on the score entry page, filled in as it was saved:
 
 ![Editing a cross](screenshots/edit-cross.png)
+
+Correcting the number ranges says what it will change before it is saved:
+
+![Correcting the number ranges](screenshots/stake-change.png)
 
 ## How points are worked out
 
@@ -174,9 +198,12 @@ Correcting a cross opens it on the score entry page, filled in as it was saved:
   **Scores for one dog** report shows every cross and whether it counted.
 - **Speed and drive** for a day is the sum of the counted crosses. **Endurance** adds ten percent of it
   per day number (day 1 adds 10 %, day 2 adds 20 %, and so on), exactly: half points are kept, so 455
-  on day 1 earns 45.5. The **grand total** is every day's speed and drive plus endurance.
+  on day 1 earns 45.5.
+- **Hunting** and **trailing** scores are single scores a judge gives one dog. Every one counts in
+  full, whatever its time, and endurance is not taken on them.
+- The **grand total** is every day's speed and drive plus endurance, plus the hunting and trailing
+  scores. A day is still ranked by its speed and drive only.
 - A scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed.
-- Hunting and trailing are not scored yet; their columns on the Daily score sheet read 0.
 - Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie
   (the later day, then the later time), whether or not that crossing counted. If they were in the same
   last crossing, the dog that crossed ahead in it is placed higher.

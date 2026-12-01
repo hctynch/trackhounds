@@ -6,12 +6,14 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-11-30 (iterations 1-3, 5-9 and 11-13 done; 12 is released as `v3.1.0` and 13,
-  rule confirmations and the hunt's printed sheets, as `v3.2.0`. 4 is waiting on a second PC and 10 is
-  partly done by decision. 14, long lists paged after a full sample hunt made View scores lag, is built
-  and checked in the working tree and not committed yet. Open: printing the landscape sheet from the
-  application window has not been tried on a printer, the upgrade has not been seen on the first hunt's
-  real data, and hunting and trailing are placeholder columns until their formula is known)
+- Last updated: 2026-12-01 (iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
+  confirmations and the hunt's printed sheets, as `v3.2.0`, and 14, long lists, as `v3.2.1`. 4 is
+  waiting on a second PC and 10 is partly done by decision. 15, hunting and trailing scores and the
+  correction of the stake ranges after a hunt has started, is done: the author looked it over, said
+  it looked good and asked for the push and a release, `v3.3.0`. Open: the eight assumptions of
+  iteration 15 stand as built and can still be changed (A1 to A8 in the logic review), printing the
+  landscape sheet from the application window has not been tried on a printer, and the upgrade has
+  not been seen on the first hunt's real data)
 
 ---
 
@@ -41,7 +43,7 @@ Electron shell (Node)  ──HTTP──▶  Spring Boot in Docker  ──JDBC─
 ```
 TrackHounds.exe (jpackage launcher + private JRE)
 └── one JVM process
-    ├── Spring Boot: REST API (/dogs, /hunt, /judges, /awards, /reports, /data, /app/info, /actuator/health)
+    ├── Spring Boot: REST API (/dogs, /category-scores, /hunt, /judges, /awards, /reports, /data, /app/info, /actuator/health)
     │   └── serves the compiled React UI from the jar at http://127.0.0.1:<port>/
     ├── SQLite database  %LOCALAPPDATA%\TrackHounds\trackhounds.db   (Hibernate community dialect)
     └── Desktop launcher: single-instance lock, system tray icon, application window
@@ -997,7 +999,7 @@ After the release (2026-11-30), **a hunt file to test with**, asked for by the a
   shows the file correctly again, but someone taking a backup to a computer that was not updated would
   see different standings and no reason why. See the parking lot.
 
-### 🔄 Iteration 14: long lists
+### ✅ Iteration 14: long lists
 
 Context from the author (2026-11-30), after loading the sample hunt: looking at the crossings started to
 lag because there are so many; should the application page its lists, the dogs for instance, instead of
@@ -1070,10 +1072,156 @@ time them; the figures above are from Edge, at full speed and slowed four times.
 thirteenth of the elements it did, so the window gains at least as much, but the author's own look at
 it with the sample hunt is the real check.
 
-Next: the author tries View scores and the dog list in the application window with the sample hunt;
-then a commit and, if wanted, a release (`v3.2.1` fits: no rule or data change).
+Committed as `b6aeb09` and released as `v3.2.1` (the tag is on that commit; 3.2.1 is the version
+installed on the author's machine on 2026-12-01).
+
+### ✅ Iteration 15: hunting and trailing, and correcting the stakes
+
+Context from the author (2026-12-01): "There is 2 more things we need to work on." The hunting and
+trailing scores are known now: single entries the scorer types for a dog with a points box, given by
+a judge at a time, for both categories, possibly on one page with a switch between the two. And the
+stake ranges assigned at the beginning of a hunt need a way to be changed after the hunt has started,
+with the program going back over the dogs' stakes and the scoring of every cross those dogs are in, in
+case the scorer made a mistake with the ranges.
+
+Four rule questions were asked before anything was built and answered at once (Q39 to Q42 in the
+[logic review](LOGIC_REVIEW.md)): hunting and trailing count in the grand total and endurance stays
+on speed and drive; every entry counts, whatever its time; when the ranges change every dog follows
+them, a stake picked by hand included; and points a judge typed in by hand stay as typed when a cross
+is scored again.
+
+Done 2026-12-01, **hunting and trailing**:
+
+- **A score is one row**: category, day, time, judge, dog, points (`CategoryScore`, table
+  `category_score`). No crossing order, no ladder, no interval. **Schema version 5**,
+  `V5__hunting_and_trailing_scores.sql`: the new table only; no existing figure changes, and the
+  database is copied to `backups/` first as with every script.
+- **One page for both**, Scores → Hunting and trailing. The form has the switch (Hunting, Trailing)
+  and the day at the top, then time, judge, dog and points. Enter moves from box to box and saves
+  from the points; the judge is kept for the next score, as on the cross entry. The page names the
+  dog and the judge as their numbers are typed, warns about a dog that is not registered or is
+  scratched, and says when the dog already has a score in that category on that day. Beside the form
+  are the scores of the chosen category and day, the one entered last on top, 50 to a page, with a
+  dog search; the pencil opens a score in the form (every part can be corrected, the category
+  too), the bin deletes it after asking.
+- **The totals.** A dog's points are its days of speed and drive plus endurance, plus its hunting and
+  trailing points (`DogService.calculateTotalPoints`); every change of a score brings the dog's total
+  up to date. A day is still ranked by speed and drive only. A scratched dog keeps its hunting and
+  trailing of each day and has 0 for their totals, like its other totals.
+- **Where they show.** The Daily score sheet prints the real figures in the columns that read 0 until
+  now. New built-in sheet **Hunting and trailing scores** (every score with time, dog, judge and
+  points, for one day or all) on a new dataset the report builder can also use. The Judge summary
+  counts the hunting and trailing scores of each judge, the hunt summary counts them for the hunt
+  and per day. On Home the overall standings include them, and in the daily standings a dog's
+  hunting and trailing of the day are written under its name.
+- **They go where the dog goes**: a corrected dog number takes them along, a removed dog takes them
+  with it, a new hunt starts without them.
+- `GET/POST /category-scores`, `PUT/DELETE /category-scores/{id}`, `GET /category-scores/days`.
+
+Done 2026-12-01, **correcting the stakes of a hunt that is under way**:
+
+- **What changes.** When Edit hunt is saved with other number ranges, every registered dog takes the
+  stake its number has under the new ranges (a number below the first range keeps its stake), and
+  every saved cross is compared as a whole: the points the scoring proposed for its dogs under the
+  old stakes, and under the new ones. Where they differ the points are replaced, the dog's day is
+  counted again (the highest cross of each interval, the day's speed and drive, the points that
+  break a tie) and its total is worked out again. Only a dual hunt has points that depend on the
+  stake; in a hunt of one stake only the dogs change. This replaces Q8 ("the ranges do not change
+  registered dogs").
+- **Typed-in points are kept.** A cross stores only its points, so "typed in" is read off them: a
+  figure equal to the old proposal was proposed and follows; any other figure stays. A kept figure
+  that differs from the new proposal is listed.
+- **The page asks first.** Save changes sends the hunt to `POST /hunt/stake-change`, which answers
+  what saving would do without doing it. With something in the answer a dialog lists the dogs that
+  move, the crosses that are scored again with each dog's points before and after, and the typed-in
+  figures that are kept. On confirming, a backup named `trackhounds-before-stake-change-<time>.db`
+  is saved and then the hunt. Afterwards the kept figures stay listed on Edit hunt, each with a link
+  that opens its cross, until the list is dismissed.
+- Changing the stake of the hunt itself (to or from dual) scores the saved crosses again by the same
+  code; this was not asked for in so many words and is assumption A5 in the logic review.
+- `StakeChangeService`; `HuntEntity.stakeForNumber`; `DailyScore.recount()`;
+  `DogService.proposedPoints` (the ladders of a saved cross, tested against what the entry page is
+  given); `DataService.backup(label)`.
+
+Learned:
+
+- **A backup cannot be taken in the request that changes the data.** The pool has one connection,
+  and with open-in-view a request that has touched JPA keeps that connection until it ends, so
+  `VACUUM INTO` from the same request would wait for itself until the pool gives up. The Backups
+  endpoints never mix the two, which is why this had not shown. The page therefore asks for the
+  backup in a request of its own, before the save. `PUT /hunt` alone (a script) changes the stakes
+  without a backup.
+- The first layout of Home's daily standings gave hunting and trailing two columns; with them the
+  table no longer fitted its panel and the Total was cut off. They are a line under the dog's name
+  now, shown only for dogs that have some.
+- The message that confirms a save sits over the bottom right corner for four seconds, where the
+  forms have their Save button. A scripted click landed on it; a person waits it out. See the
+  parking lot.
+
+Verification:
+
+- 185 backend tests pass, 24 of them new: hunting and trailing (entry, refusals box by box, totals,
+  every entry counting inside one interval, the day's ranking, corrections, scratches, renumbering,
+  the sheets), the stake change (dogs and crosses, the preview changing nothing, typed-in points,
+  the counted cross of an interval changing, hand-picked stakes, a number below the ranges, one
+  stake, making a hunt dual and back, the ladder of the saved crosses, the proposal agreeing with
+  the entry page), the endpoints as the page uses them, and the labelled backup.
+- From the built jar with the sample hunt (now with 169 hunting and trailing scores), 43 browser
+  checks: a score typed with the keyboard only, the list, the warnings, a refused dog and a refused
+  time, trailing on another day, a correction, a deletion, the totals after each, the Daily score
+  sheet adding up, the new sheet listing every score, the Judge summary, the hunt summary and Home.
+- From the built jar with a dual hunt set up with the wrong ranges (24 dogs, 60 crosses, a few
+  typed-in figures), 28 browser checks. What the change must do was worked out in the check script
+  on its own (the two ladders, the intervals, endurance) and compared with what the application
+  did: 8 dogs moved, 46 of the 60 crosses were scored again, 4 typed-in figures were kept, all 60
+  crosses and all 24 totals as expected, in every interval exactly the highest cross counted.
+  Cancel changed nothing; the backup, restored, gave back the hunt exactly as it was entered.
+- Upgrade: the sample hunt was scored with the installed 3.2.1, then its data folder was opened with
+  this build. The backup was written, the schema went from 4 to 5, and the dog list, the standings,
+  all 688 crosses and every row of the Daily score sheet came back identical; a hunting score
+  entered afterwards went on the dog's total.
+- The pages were captured from the JavaFX window: the new page, the new sheet and Home render as in
+  Edge.
+- `docs/screenshots/`: `hunting-trailing.png` and `stake-change.png` are new; `home.png`,
+  `hunt-edit.png`, `reports.png`, `report-daily-score-sheet.png` and `report-hunt-summary.png`
+  were retaken. `score-entry.png`, `scores.png` and `edit-cross.png` still show the Scores menu
+  without the new entry.
+- The jar for these checks was packaged without `npm ci` (see the parking lot): the UI was built
+  with `npm run build`, copied to `target/classes/static`, and Maven run with `-DskipFrontend=true`.
+  CI does the whole build.
+
+Not verified:
+
+- **The author's own try.** Typing a judge's card of hunting and trailing scores at speed, and
+  correcting ranges on a real hunt, in the application window.
+- **The confirmation dialog in the JavaFX window.** The capture mode photographs pages and cannot
+  press buttons; the dialog was driven in Edge only. It is the same dialog element as every other
+  confirmation, which the window has shown since iteration 9.
+- **The size of real hunting and trailing scores.** The sample gives 5 to 20 points a score; the
+  author knows the real range. Nothing depends on it.
+
+Samples for trying it (`docs/samples`, the `.db` files are not in the repository):
+
+- `make-sample-hunt.mjs` now also enters hunting and trailing scores, drawn after every cross so
+  the crosses are the ones of the earlier sample. The tied pair has none and is still tied, now in
+  places 30 and 31. On this machine the new file is `sample-hunt-hunting-trailing.db`;
+  `sample-hunt.db` is still the one written by 3.2.0, which the installed 3.2.1 shows correctly.
+- `make-dual-hunt.mjs` and `dual-hunt.db`: the dual hunt with the wrong ranges used for the checks
+  above. Changing its second range from 100 to 50 moves 8 dogs and scores 46 crosses again.
+
+The author's answer to the summary of this work, the same day: "Looks good to me lets push the
+changes and get a new release out". The assumptions A1 to A8 were in that summary and none was
+changed; they stand as built. The release is `v3.3.0`, the number proposed there: a new kind of
+score, a rule replaced (Q8) and schema version 5. A hunt file written by it shows without its
+hunting and trailing scores in 3.2.1 and earlier.
 
 ### 💡 Ideas / parking lot
+
+- Score a dog's crosses again when its stake is changed by hand on Edit dog (assumption A8 of iteration
+  15): the same code as for the ranges, with the same question first.
+- The message that confirms a save covers the bottom right corner of the window for four seconds,
+  which is where Save and Cancel are on the long forms. Move the messages to the top right, or make
+  them let clicks through.
 
 - Refuse a database that is newer than the application: at start-up and on restore or import, compare
   the file's schema version with the highest script the application carries and say "this file was
@@ -1124,8 +1272,8 @@ every page from the JavaFX window and quits.
 - One writer at a time (SQLite): fine for a single operator; not designed for several scorers entering
   data at once from different computers.
 - Data from version 2 (Docker volume) is not migrated.
-- Hunting and trailing are placeholders: the Daily score sheet prints their columns as 0 and nothing can
-  be entered for them until their rules are known.
+- A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
+  earlier, which show it without those scores and without a warning. Update before loading it.
 - A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.
   Not tried, but by the code the old version would still start and the crosses it saves would have no
   row in `crosses`, so they would be missing from View scores afterwards.

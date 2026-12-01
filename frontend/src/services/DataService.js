@@ -24,8 +24,12 @@ class DataService {
     return this.call(() => this.api.get('/backups'));
   }
 
-  createBackup() {
-    return this.call(() => this.api.post('/backups'));
+  /**
+   * Save a backup. A label ("before stake change") goes into the file name, so the copy says what
+   * it was taken before.
+   */
+  createBackup(label) {
+    return this.call(() => this.api.post('/backups', null, label ? { params: { label } } : undefined));
   }
 
   /** The address the browser downloads a fresh copy from. */

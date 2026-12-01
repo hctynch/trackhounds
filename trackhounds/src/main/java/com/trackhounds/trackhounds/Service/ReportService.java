@@ -12,14 +12,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trackhounds.trackhounds.Entity.CategoryScore;
 import com.trackhounds.trackhounds.Entity.Days;
 import com.trackhounds.trackhounds.Entity.DogEntity;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Entity.JudgeEntity;
 import com.trackhounds.trackhounds.Entity.Score;
 import com.trackhounds.trackhounds.Entity.Scratch;
+import com.trackhounds.trackhounds.Enums.ScoreCategory;
 import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
+import com.trackhounds.trackhounds.Repository.CategoryScoreRepository;
 import com.trackhounds.trackhounds.Repository.DaysRepository;
 import com.trackhounds.trackhounds.Repository.DogRepository;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
@@ -51,18 +54,20 @@ public class ReportService {
   private final ScoreRepository scoreRepository;
   private final ScratchRepository scratchRepository;
   private final DaysRepository daysRepository;
+  private final CategoryScoreRepository categoryScoreRepository;
   private final DogService dogService;
   private final AwardService awardService;
 
   /**
-   * One row per judge: crosses and dogs scored per day, totals, and the
-   * scratches the judge recorded. Judges without any entry are included so the
-   * sheet shows who did not score.
+   * One row per judge: crosses and dogs scored per day, totals, the hunting
+   * and trailing scores the judge gave, and the scratches the judge recorded.
+   * Judges without any entry are included so the sheet shows who did not score.
    */
   public List<Map<String, Object>> getJudgeSummary() {
     int dayCount = huntRepository.findAll().stream().findFirst().map(HuntEntity::getHuntDays).orElse(HuntService.MAX_DAYS);
     List<Score> scores = scoreRepository.findAllByOrderByDayAscTimeAsc();
     List<Scratch> scratches = scratchRepository.findAll();
+    List<CategoryScore> categoryScores = categoryScoreRepository.findAll();
     List<JudgeEntity> judges = new ArrayList<>(judgeRepository.findAll());
     judges.sort(Comparator.comparingInt(JudgeEntity::getNumber));
 
@@ -93,6 +98,8 @@ public class ReportService {
       row.put("scoresByDay", scoresByDay);
       row.put("totalCrosses", totalCrosses);
       row.put("totalScores", totalScores);
+      row.put("huntingScores", countOf(categoryScores, ScoreCategory.HUNTING, judge.getNumber(), null));
+      row.put("trailingScores", countOf(categoryScores, ScoreCategory.TRAILING, judge.getNumber(), null));
       row.put("scratches", (int) scratches.stream().filter(s -> s.getJudgeNumber() == judge.getNumber()).count());
       rows.add(row);
     }
@@ -112,6 +119,7 @@ public class ReportService {
     List<Score> scores = scoreRepository.findAllByOrderByDayAscTimeAsc();
     List<Scratch> scratches = new ArrayList<>(scratchRepository.findAll());
     scratches.sort(Comparator.comparingInt(Scratch::getDay).thenComparing(Scratch::getDogNumber, DogEntity.NUMBER_ORDER));
+    List<CategoryScore> categoryScores = categoryScoreRepository.findAll();
 
     Map<String, Object> summary = new LinkedHashMap<>();
     Map<String, Object> huntFacts = new LinkedHashMap<>();
@@ -138,6 +146,8 @@ public class ReportService {
     counts.put("judges", (int) judgeRepository.count());
     counts.put("crosses", countCrosses(scores));
     counts.put("scores", scores.size());
+    counts.put("huntingScores", countOf(categoryScores, ScoreCategory.HUNTING, null, null));
+    counts.put("trailingScores", countOf(categoryScores, ScoreCategory.TRAILING, null, null));
     summary.put("counts", counts);
 
     List<Map<String, Object>> days = new ArrayList<>();
@@ -150,6 +160,8 @@ public class ReportService {
       row.put("crosses", countCrosses(ofDay));
       row.put("scores", ofDay.size());
       row.put("dogsScored", (int) ofDay.stream().map(Score::getDogNumber).distinct().count());
+      row.put("huntingScores", countOf(categoryScores, ScoreCategory.HUNTING, null, day));
+      row.put("trailingScores", countOf(categoryScores, ScoreCategory.TRAILING, null, day));
       row.put("scratches", (int) scratches.stream().filter(s -> s.getDay() == d).count());
       days.add(row);
     }
@@ -178,6 +190,15 @@ public class ReportService {
     summary.put("scratches", scratchRows);
     summary.put("awards", awardService.getAwards());
     return summary;
+  }
+
+  /** How many scores of a category there are, optionally of one judge or on one day. */
+  private static int countOf(List<CategoryScore> scores, ScoreCategory category, Integer judge, Integer day) {
+    return (int) scores.stream()
+        .filter(score -> score.getCategory() == category)
+        .filter(score -> judge == null || score.getJudgeNumber() == judge)
+        .filter(score -> day == null || score.getDay() == day)
+        .count();
   }
 
   private static int countCrosses(List<Score> scores) {

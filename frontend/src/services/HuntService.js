@@ -34,6 +34,20 @@ class HuntService {
       return error;
     }
   }
+
+  /**
+   * What saving the hunt with these values would change in the dogs and crosses already entered,
+   * without saving anything: { dogs, crosses, kept }. All three are empty when the stakes stay as
+   * they are. On failure the error is returned, as by editHunt.
+   */
+  async previewStakeChange(editHunt) {
+    try {
+      const response = await this.api.post('/stake-change', editHunt);
+      return response.data;
+    } catch (error) {
+      return error;
+    }
+  }
 }
 
 export default new HuntService();

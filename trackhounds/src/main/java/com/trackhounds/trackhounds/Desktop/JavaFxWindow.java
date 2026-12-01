@@ -73,7 +73,8 @@ public final class JavaFxWindow {
     static final String[][] CAPTURE_ROUTES = {
             { "home", "/" }, { "dogs", "/dogs/all" }, { "add-dogs", "/dogs/add" }, { "judges", "/judges/all" },
             { "score-entry", "/score-entry/enter" }, { "scores", "/score-entry/view" },
-            { "edit-cross", "/score-entry/view/1" },
+            { "edit-cross", "/score-entry/view/1" }, { "hunting-trailing", "/score-entry/hunting-trailing" },
+            { "report-hunting-and-trailing", "/reports/hunting-and-trailing-scores" },
             { "scratch-sheet", "/scratch-sheet/view" }, { "awards", "/awards" }, { "reports", "/reports" },
             { "report-special-awards", "/reports/special-awards" },
             { "report-daily-speed-and-drive", "/reports/daily-speed-and-drive" },

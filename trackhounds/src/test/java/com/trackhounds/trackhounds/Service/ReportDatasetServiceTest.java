@@ -138,7 +138,7 @@ class ReportDatasetServiceTest {
     assertEquals("Injured (2) 09:30", scratched.get("scratch"), "the Scratch column: reason, day and time");
     assertNull(first.get("scratch"));
 
-    // Hunting and trailing are placeholders until their rules are known: 0 for every dog and day.
+    // Hunting and trailing read 0 for a dog that was given none (CategoryScoreServiceTest covers the scored case).
     assertTrue(keys.containsAll(List.of("huntingDay1", "huntingDay2", "huntingTotal", "trailingDay1", "trailingDay2", "trailingTotal")));
     assertFalse(keys.contains("huntingDay3"));
     assertEquals(0, first.get("huntingDay1"));

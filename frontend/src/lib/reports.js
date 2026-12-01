@@ -10,6 +10,7 @@ import { STAKE_LABELS } from '../components/ui/Badge';
 export const DATASETS = [
   { value: 'dogs', label: 'Dogs', description: 'One row per registered dog, ranked overall or for one day.' },
   { value: 'scores', label: 'Scores', description: 'One row per dog placing in a cross.' },
+  { value: 'categoryScores', label: 'Hunting and trailing', description: 'One row per hunting or trailing score given to a dog.' },
   { value: 'scratches', label: 'Scratches', description: 'One row per scratch.' },
   { value: 'judges', label: 'Judges', description: 'One row per judge with what they recorded.' },
   { value: 'awards', label: 'Special awards', description: 'One row per award given to a dog, such as Best Mouth.' },
@@ -33,8 +34,8 @@ export function filtersFor(dataset) {
     day: dataset !== 'awards',
     stake: true,
     limit: true,
-    dogNumber: dataset === 'scores',
-    judgeNumber: dataset === 'scores' || dataset === 'scratches',
+    dogNumber: dataset === 'scores' || dataset === 'categoryScores',
+    judgeNumber: dataset === 'scores' || dataset === 'categoryScores' || dataset === 'scratches',
     includeScratched: dataset === 'dogs',
     scoredOnly: dataset === 'dogs',
     splitByStake: dataset !== 'judges' && dataset !== 'awards',

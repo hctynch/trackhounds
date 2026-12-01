@@ -134,9 +134,11 @@ opens the in-app guide, including where this installation keeps its data.
 #### Home
 
 The dashboard for the current hunt: how many dogs and judges are registered, the stake and point interval, and the
-overall and daily standings (speed and drive plus endurance). A dual hunt adds a `Both stakes / All age / Derby`
+overall and daily standings (the grand total, and each day ranked by speed and drive). A dual hunt adds a `Both stakes / All age / Derby`
 switch, and dogs are tagged with their stake whenever the list mixes stakes. `Edit hunt` and `New hunt` live in the page header.
-Creating a new hunt clears the current one.
+Creating a new hunt clears the current one. Correcting the number ranges on `Edit hunt` after the hunt has started moves
+every registered dog to the stake of its number and scores the saved crosses again: the page shows which dogs and crosses
+change before anything is saved, writes a backup first, and leaves points a judge typed in by hand as they are.
 
 #### Dogs
 
@@ -158,6 +160,9 @@ The judges of the hunt. Adding and editing happens in a small dialog; scores are
   cross time and the judge, then the dogs in crossing order. Times can be typed without the colon (0600, 1300). Points
   fill in from the hunt's scoring (standard, or pack scoring with a minimum) and can be changed per dog. Enter moves to
   the next box and the arrow keys move in every direction. The crosses typed in last are listed under the form.
+- **Hunting and trailing**: single scores a judge gives one dog. Choose hunting or trailing and the day, then type the
+  time, the judge, the dog and the points; Enter moves from box to box and saves. The scores of the day are listed
+  beside the form, where each can be corrected or deleted. Every score counts in full and goes on the dog's grand total.
 - **View scores**: the crosses of a day with their dogs grouped under them, 50 to a page, opening on the latest day
   scored. Filterable by day, judge, dog or stake, with whether each score counted. A cross is edited or deleted as a
   whole, and the list comes back to the same day and page afterwards.
@@ -165,6 +170,8 @@ The judges of the hunt. Adding and editing happens in a small dialog; scores are
 ![Scores grouped by cross](docs/screenshots/scores.png)
 
 ![Entering a cross](docs/screenshots/score-entry.png)
+
+![Entering a hunting score](docs/screenshots/hunting-trailing.png)
 
 #### Scratch sheet
 
@@ -190,11 +197,11 @@ Printable sheets, grouped into daily, whole-hunt and detail reports: daily speed
 and drive only), **Grand total points** (the final placings, top 40 unless changed, with the special awards and the
 judges underneath), the **Daily score sheet** (every dog with hunting, trailing, speed and drive and endurance for each
 day, the grand total and the scratch; landscape), overall speed and drive, a one-page hunt summary, scratches, special
-awards, a judge summary, and the scores of one dog or one judge. Each report has a preview with its options and a
-`Print` button that uses the normal Windows print dialog. A scratched dog keeps its daily scores but has 0 for the
-totals of the hunt and is not placed. Hunting and trailing are placeholder columns that read 0 for now.
+awards, a judge summary, the scores of one dog or one judge, and the hunting and trailing scores. Each report has a
+preview with its options and a `Print` button that uses the normal Windows print dialog. A scratched dog keeps its
+daily scores but has 0 for the totals of the hunt and is not placed.
 
-`New report` opens the **report builder**: choose the rows (dogs, scores, scratches or judges), tick the columns in
+`New report` opens the **report builder**: choose the rows (dogs, scores, hunting and trailing scores, scratches, judges or awards), tick the columns in
 print order, decide which filters are fixed and which are asked when the sheet is opened (day, stake, number of rows,
 a dog or a judge), a sort and a title, and watch the sheet in the live preview. Saved reports appear under
 `Custom reports` and survive a new hunt. Every built-in sheet has a `Customise` button that opens the builder with

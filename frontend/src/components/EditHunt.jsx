@@ -1,14 +1,74 @@
-import { useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import PropTypes from 'prop-types';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
+import { formatTime } from '../lib/time';
+import DataService from '../services/DataService';
 import HuntService from '../services/HuntService.js';
 import HuntForm, { emptyHunt } from './HuntForm';
-import { PageHeader, useToast } from './ui';
+import { Alert, Button, Dialog, PageHeader, STAKE_LABELS, useToast } from './ui';
+
+/** How many rows of a list the confirmation shows before it says "and N more". */
+const LISTED = 8;
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const crossLabel = (cross) => `Day ${cross.day}, ${formatTime(cross.time)}, judge ${cross.judgeNumber}`;
+const payloadIsDual = (payload) => payload?.stake === 'DUAL';
+
+/**
+ * Typed-in points the last stake change left as they were. Kept for as long as the application is
+ * open, so the list is still there after one of its crosses was opened and corrected.
+ */
+let keptByLastChange = [];
+
+/** A list cut off after a few rows, with the number left out. */
+function Shortened({ items, render }) {
+  return (
+    <ul className="mt-1.5 max-h-44 space-y-1 overflow-y-auto text-small text-ink-muted">
+      {items.slice(0, LISTED).map(render)}
+      {items.length > LISTED && <li>and {items.length - LISTED} more</li>}
+    </ul>
+  );
+}
+
+Shortened.propTypes = {
+  items: PropTypes.array.isRequired,
+  render: PropTypes.func.isRequired,
+};
+
+/** The crosses that hold a typed-in figure the new stakes would have changed, each with a link to open it. */
+function KeptList({ kept }) {
+  return (
+    <ul className="mt-1.5 space-y-1">
+      {kept.map((entry) => (
+        <li key={`${entry.crossId}-${entry.dogNumber}`} className="flex flex-wrap items-baseline gap-x-3">
+          <span>
+            {crossLabel(entry)}: dog {entry.dogNumber} keeps <span className="font-semibold tabular">{entry.points}</span>, the scoring gives{' '}
+            <span className="tabular">{entry.proposed}</span>
+          </span>
+          {entry.crossId && (
+            <Link to={`/score-entry/view/${entry.crossId}`} state={{ from: '/hunt/edit' }} className="font-medium underline">
+              Open the cross
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+KeptList.propTypes = {
+  kept: PropTypes.array.isRequired,
+};
 
 function EditHunt() {
   const navigate = useNavigate();
   const { hunt, loading, refresh } = useHunt();
   const toast = useToast();
+  // A change of stakes waiting to be confirmed: the hunt as it will be saved, and what it changes.
+  const [pending, setPending] = useState(null);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState('');
+  const [kept, setKept] = useState(keptByLastChange);
 
   useEffect(() => {
     if (!loading && !hunt) navigate('/');
@@ -38,22 +98,90 @@ function EditHunt() {
     [hunt],
   );
 
-  const handleSubmit = async (payload) => {
+  const fieldErrors = (failure) => failure.response?.data?.fields || { title: 'The changes could not be saved. Check the log for details.' };
+
+  const rememberKept = (list) => {
+    keptByLastChange = list;
+    setKept(list);
+  };
+
+  /** Save the hunt and say what happened. Returns the field errors when the server refuses it. */
+  const save = async (payload, change) => {
     const data = await HuntService.editHunt(payload);
-    if (data instanceof Error) {
-      return data.response?.data?.fields || { title: 'The changes could not be saved. Check the log for details.' };
-    }
+    if (data instanceof Error) return fieldErrors(data);
     await refresh();
-    toast.success('Hunt updated.');
-    navigate('/');
+    const moved = change?.dogs?.length || 0;
+    const rescored = change?.crosses?.length || 0;
+    const stillTyped = change?.kept || [];
+    if (moved + rescored > 0) {
+      toast.success(`Hunt updated: ${plural(moved, 'dog')} changed stake and ${plural(rescored, 'cross', 'crosses')} ${rescored === 1 ? 'was' : 'were'} scored again.`);
+    } else {
+      toast.success('Hunt updated.');
+    }
+    if (change) rememberKept(stillTyped);
+    // With typed-in figures to look at, the page stays open on their list, at the top of the page.
+    if (stillTyped.length === 0) navigate('/');
+    else window.scrollTo({ top: 0 });
     return null;
+  };
+
+  const handleSubmit = async (payload) => {
+    // What the new stakes would do to the dogs and crosses already entered. Nothing is saved yet.
+    const change = await HuntService.previewStakeChange(payload);
+    if (change instanceof Error) return fieldErrors(change);
+    const touches = (change.dogs?.length || 0) + (change.crosses?.length || 0) + (change.kept?.length || 0) > 0;
+    if (!touches) return save(payload, null);
+    setApplyError('');
+    setPending({ payload, change });
+    return null;
+  };
+
+  const confirmChange = async () => {
+    const { payload, change } = pending;
+    setApplying(true);
+    setApplyError('');
+    // A copy of the hunt as it is, before dogs and crosses are rewritten.
+    if (change.dogs.length + change.crosses.length > 0) {
+      const backup = await DataService.createBackup('before stake change');
+      if (!backup || !backup.file) {
+        setApplying(false);
+        setApplyError(`${backup?.message || 'The backup could not be saved.'} Nothing was changed.`);
+        return;
+      }
+    }
+    const errors = await save(payload, change);
+    setApplying(false);
+    if (errors) {
+      setApplyError(Object.values(errors).join(' '));
+      return;
+    }
+    setPending(null);
   };
 
   if (!hunt) return null;
 
+  const change = pending?.change;
+  const dogs = change?.dogs || [];
+  const crosses = change?.crosses || [];
+  const typed = change?.kept || [];
+
   return (
     <>
       <PageHeader backTo="/" backLabel="Home" title="Edit hunt" description="Changes apply to the current hunt only." />
+
+      {kept.length > 0 && (
+        <Alert tone="warning" title={`${plural(kept.length, 'typed-in figure')} kept by the last stake change`} className="mb-6">
+          <p>
+            These points were typed over the proposed ones, so they were left as typed although the dog&apos;s place on its ladder changed. Open each cross and correct
+            the figure if it should follow the new stakes.
+          </p>
+          <KeptList kept={kept} />
+          <button type="button" onClick={() => rememberKept([])} className="mt-2 font-medium underline">
+            Done, hide this list
+          </button>
+        </Alert>
+      )}
+
       <HuntForm
         initial={initial}
         title="Hunt details"
@@ -61,7 +189,89 @@ function EditHunt() {
         submitLabel="Save changes"
         onSubmit={handleSubmit}
         onCancel={() => navigate('/')}
+        rangesNote="Changing the ranges after dogs are registered moves every dog to the stake of its number, and the crosses already saved are scored again for the new stakes. Changing the stake of the hunt scores them again too. What changes is shown before anything is saved."
       />
+
+      <Dialog
+        open={Boolean(pending)}
+        onClose={() => (applying ? undefined : setPending(null))}
+        size="lg"
+        title="Change the stakes of this hunt?"
+        description="The dogs and crosses already entered are brought in line with the new stakes."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPending(null)} disabled={applying}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={confirmChange} loading={applying}>
+              {dogs.length + crosses.length > 0 ? 'Change stakes and save' : 'Save changes'}
+            </Button>
+          </>
+        }
+      >
+        {pending && (
+          <div className="flex flex-col gap-4 text-body">
+            {applyError && <Alert tone="danger">{applyError}</Alert>}
+            <div>
+              <p className="font-medium">
+                {dogs.length > 0 ? `${plural(dogs.length, 'dog moves', 'dogs move')} to another stake` : 'No dog changes stake'}
+              </p>
+              {dogs.length > 0 && (
+                <Shortened
+                  items={dogs}
+                  render={(dog) => (
+                    <li key={dog.number}>
+                      <span className="font-semibold tabular text-ink">{dog.number}</span> {dog.name}: {STAKE_LABELS[dog.from] || dog.from} to{' '}
+                      <span className="text-ink">{STAKE_LABELS[dog.to] || dog.to}</span>
+                    </li>
+                  )}
+                />
+              )}
+            </div>
+            <div>
+              <p className="font-medium">
+                {crosses.length > 0 ? `${plural(crosses.length, 'saved cross is', 'saved crosses are')} scored again` : 'No saved cross changes'}
+              </p>
+              {crosses.length > 0 ? (
+                <Shortened
+                  items={crosses}
+                  render={(cross) => (
+                    <li key={cross.crossId ?? crossLabel(cross)}>
+                      <span className="text-ink">{crossLabel(cross)}</span>:{' '}
+                      <span className="tabular">{cross.points.map((point) => `dog ${point.dogNumber} ${point.from} to ${point.to}`).join(', ')}</span>
+                    </li>
+                  )}
+                />
+              ) : (
+                <p className="mt-1 text-small text-ink-muted">
+                  {payloadIsDual(pending.payload)
+                    ? 'No cross holds proposed points that depend on these dogs.'
+                    : 'This hunt has one ladder for every dog, so points do not depend on the stake.'}
+                </p>
+              )}
+            </div>
+            {typed.length > 0 && (
+              <Alert tone="warning" title={`${plural(typed.length, 'typed-in figure is', 'typed-in figures are')} kept`}>
+                <p>Points a judge typed over the proposal stay as typed. They are listed on this page after saving, with a link to each cross.</p>
+                <Shortened
+                  items={typed}
+                  render={(entry) => (
+                    <li key={`${entry.crossId}-${entry.dogNumber}`} className="text-warning-700">
+                      {crossLabel(entry)}: dog {entry.dogNumber} keeps {entry.points}, the scoring gives {entry.proposed}
+                    </li>
+                  )}
+                />
+              </Alert>
+            )}
+            {dogs.length + crosses.length > 0 && (
+              <p className="text-small text-ink-muted">
+                Standings are recalculated. A backup of the hunt as it is now is saved first, named &quot;before stake change&quot; on the Backups page, so the change can be
+                undone.
+              </p>
+            )}
+          </div>
+        )}
+      </Dialog>
     </>
   );
 }

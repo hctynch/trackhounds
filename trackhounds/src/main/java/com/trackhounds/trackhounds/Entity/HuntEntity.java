@@ -109,6 +109,29 @@ public class HuntEntity {
     }
 
     /**
+     * The stake the number ranges give a dog number. Each range starts at its
+     * number and runs up to the start of the next one; the last range has no end.
+     *
+     * @param number the dog's number as a value (leading zeros do not matter here)
+     * @return the stake of the range the number falls in, or null when the ranges
+     *         say nothing about it (a number below the first range, or a range
+     *         without a stake): such a dog keeps the stake it was registered with
+     */
+    public StakeType stakeForNumber(long number) {
+        if (stakeRange == null || stakeTypeRange == null || number < 0) {
+            return null;
+        }
+        int ranges = Math.min(stakeRange.length, stakeTypeRange.length);
+        for (int i = 0; i < ranges; i++) {
+            boolean last = i == ranges - 1;
+            if (number >= stakeRange[i] && (last || number < stakeRange[i + 1])) {
+                return stakeTypeRange[i];
+            }
+        }
+        return null;
+    }
+
+    /**
      * The lowest points a cross proposes for a dog: the pack minimum under pack
      * scoring, otherwise zero (points never go negative).
      */

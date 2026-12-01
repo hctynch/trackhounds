@@ -36,7 +36,7 @@ const builtinReports = [
   }),
   define('daily-top-dogs', 'Daily', {
     name: 'Daily top dogs',
-    description: 'The leading dogs on one day, with endurance added, for any number of places and stake.',
+    description: "The leading dogs on one day by speed and drive, with the day's total (endurance, hunting and trailing added), for any number of places and stake.",
     dataset: 'dogs',
     columns: [
       { key: 'place' },
@@ -57,7 +57,7 @@ const builtinReports = [
   define('top-dogs-overall', 'Whole hunt', {
     name: 'Grand total points',
     description:
-      'The final placings by grand total points (GTP): every day of speed and drive plus endurance. Top 40 unless changed, with the special awards and the judges underneath. Scratched dogs are not placed.',
+      'The final placings by grand total points (GTP): every day of speed and drive plus endurance, and the hunting and trailing scores. Top 40 unless changed, with the special awards and the judges underneath. Scratched dogs are not placed.',
     dataset: 'dogs',
     columns: [
       { key: 'place' },
@@ -81,7 +81,7 @@ const builtinReports = [
   define('daily-score-sheet', 'Whole hunt', {
     name: 'Daily score sheet',
     description:
-      'Every dog in number order with its scores broken down: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total, and the scratch. Hunting and trailing print as 0 until they are scored. Prints landscape.',
+      'Every dog in number order with its scores broken down: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total, and the scratch. Prints landscape.',
     dataset: 'dogs',
     columns: [
       { key: 'number', label: 'Dog #' },
@@ -121,7 +121,7 @@ const builtinReports = [
   }),
   define('all-dogs-all-days', 'Whole hunt', {
     name: 'All dogs, all days',
-    description: 'Speed and drive and endurance for every dog on every day, in dog number order. The Daily score sheet is the fuller version.',
+    description: 'Speed and drive and endurance for every dog on every day, in dog number order, with the grand total. The Daily score sheet is the fuller version, with hunting and trailing.',
     dataset: 'dogs',
     columns: [{ key: 'number' }, { key: 'sdDay*' }, { key: 'enduranceDay*' }, { key: 'total', bold: true }],
     filters: { day: null, stake: 'ALL', limit: null, includeScratched: true, scoredOnly: false, splitByStake: false },
@@ -148,9 +148,18 @@ const builtinReports = [
   }),
   define('judge-summary', 'Whole hunt', {
     name: 'Judge summary',
-    description: 'Crosses and dogs scored by every judge, per day, with the scratches they recorded.',
+    description: 'Crosses and dogs scored by every judge, per day, with the hunting and trailing scores they gave and the scratches they recorded.',
     dataset: 'judges',
-    columns: [{ key: 'number' }, { key: 'name' }, { key: 'crossesDay*' }, { key: 'totalCrosses' }, { key: 'totalScores' }, { key: 'scratches' }],
+    columns: [
+      { key: 'number' },
+      { key: 'name' },
+      { key: 'crossesDay*' },
+      { key: 'totalCrosses' },
+      { key: 'totalScores' },
+      { key: 'huntingScores' },
+      { key: 'trailingScores' },
+      { key: 'scratches' },
+    ],
     filters: { day: null, stake: 'ALL', limit: null },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Judge summary',
@@ -172,6 +181,15 @@ const builtinReports = [
     filters: { day: ASK, dayAllowAll: true, stake: 'ALL', limit: null, dogNumber: null, judgeNumber: ASK, splitByStake: false },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Judge {judgeNumber}, {day}',
+  }),
+  define('hunting-and-trailing-scores', 'Details', {
+    name: 'Hunting and trailing scores',
+    description: "Every hunting and trailing score with its time, dog, judge and points, optionally for a single day: the list to check against the judges' cards.",
+    dataset: 'categoryScores',
+    columns: [{ key: 'day' }, { key: 'time' }, { key: 'category' }, { key: 'dogNumber' }, { key: 'dogName' }, { key: 'stake', auto: true }, { key: 'judgeNumber' }, { key: 'points' }],
+    filters: { day: ASK, dayAllowAll: true, stake: 'ALL', limit: null, dogNumber: null, judgeNumber: null, splitByStake: false },
+    sort: { key: 'rank', direction: 'asc' },
+    title: 'Hunting and trailing scores, {day}',
   }),
 ];
 
