@@ -7,13 +7,13 @@ note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
 - Last updated: 2026-12-01 (iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
-  confirmations and the hunt's printed sheets, as `v3.2.0`, and 14, long lists, as `v3.2.1`. 4 is
-  waiting on a second PC and 10 is partly done by decision. 15, hunting and trailing scores and the
-  correction of the stake ranges after a hunt has started, is done: the author looked it over, said
-  it looked good and asked for the push and a release, `v3.3.0`. Open: the eight assumptions of
-  iteration 15 stand as built and can still be changed (A1 to A8 in the logic review), printing the
-  landscape sheet from the application window has not been tried on a printer, and the upgrade has
-  not been seen on the first hunt's real data)
+  confirmations and the hunt's printed sheets, as `v3.2.0`, 14, long lists, as `v3.2.1`, and 15,
+  hunting and trailing scores and the correction of the stake ranges after a hunt has started, as
+  `v3.3.0`. 4 is waiting on a second PC and 10 is partly done by decision. Open: the eight
+  assumptions of iteration 15 stand as built and can still be changed (A1 to A8 in the logic review),
+  the author's own use of the two new things at a hunt, printing the landscape sheet from the
+  application window has not been tried on a printer, and the upgrade has not been seen on the first
+  hunt's real data)
 
 ---
 
@@ -1215,6 +1215,31 @@ changed; they stand as built. The release is `v3.3.0`, the number proposed there
 score, a rule replaced (Q8) and schema version 5. A hunt file written by it shows without its
 hunting and trailing scores in 3.2.1 and earlier.
 
+Released as `v3.3.0` (2026-12-01):
+
+- The iteration is one commit, `c50388a`; Build and Test passed on it before the tag was pushed.
+- Build and Release published the installer `TrackHounds-3.3.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates in an installed copy
+  looks at. The installer is built with the same upgrade id as every one before it; installing it
+  over 3.2.1 was not tried here.
+- The released jar was downloaded and started on a data folder written by 3.2.1: it reports 3.3.0,
+  its page bundle holds the new page, the confirmation and the new sheet, and it answers the new
+  endpoints. The checks of the iteration had been made with a jar whose UI was built without
+  `npm ci`; this one came out of the whole build.
+
+Still open after the release:
+
+- **The author's own use of both** in the application window: a judge's card of hunting and
+  trailing scores typed at speed, and a correction of the ranges on a real hunt.
+- **The assumptions A1 to A8.** Any of them can be turned round; A8 (a stake changed by hand on Edit
+  dog does not score the dog's crosses again) is in the parking lot as the next step of the same work.
+- **The first start of 3.3.0 on a hunt** adds the table for the hunting and trailing scores and writes
+  `backups/trackhounds-before-upgrade-<stamp>.db` before it does. Nothing else in the hunt changes:
+  the standings of a hunt scored with 3.2.1 came back identical.
+- On the author's machine `docs/samples/sample-hunt.db` is still the file written by 3.2.0; the
+  sample with hunting and trailing scores is `sample-hunt-hunting-trailing.db` beside it, and
+  `dual-hunt.db` is the hunt for trying the correction of the ranges.
+
 ### 💡 Ideas / parking lot
 
 - Score a dog's crosses again when its stake is changed by hand on Edit dog (assumption A8 of iteration
@@ -1253,7 +1278,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.2.0 && git push origin v3.2.0       # CI builds and publishes the release (v3.2.0 was 2026-11-30)
+git tag v3.3.0 && git push origin v3.3.0       # CI builds and publishes the release (v3.3.0 was 2026-12-01)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
