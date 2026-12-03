@@ -11,10 +11,9 @@ note anything that was learned.
   hunting and trailing scores and the correction of the stake ranges after a hunt has started, as
   `v3.3.0`. 4 is waiting on a second PC and 10 is partly done by decision. 16, the two bench show
   awards and a hunt exported to a flash drive and imported on another computer in one step each, is
-  done: the author plugged in a flash drive, saw it detected, said everything looked good, and it
-  goes out as `v3.4.0`. Open: what of the path the author did not report on (the import on a second
-  computer, the file and Save windows of the application); the assumptions of iterations 15 and 16
-  stand as built (A1 to A12 in the logic review);
+  released as `v3.4.0`. Open: what of that path the author did not report on (the import on a
+  second computer, the file and Save windows of the application); the assumptions of iterations 15
+  and 16 stand as built (A1 to A12 in the logic review);
   printing the landscape sheet from the application window has not been tried on a printer, and the
   upgrade has not been seen on the first hunt's real data)
 
@@ -1351,6 +1350,27 @@ and Save windows) and that a word would commit, push and release it as `v3.4.0`,
 answered: "Everything looks good to me". The release is `v3.4.0`: new dialogs and buttons, no rule
 or data change (the schema version stays 5).
 
+Released as `v3.4.0` (2026-12-03):
+
+- The iteration is one commit, `c3b9b25`; Build and Test passed on it before the tag was pushed.
+- Build and Release published the installer `TrackHounds-3.4.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates looks at.
+- The released jar was downloaded and started on a hunt with a folder standing in for a flash
+  drive: it reports 3.4.0, its page bundle holds the two dialogs and the new award names, it lists
+  the drive and the hunt files on it, and an export through it wrote one plain file that it then
+  listed.
+
+Still open after the release:
+
+- **What the author did not report on**: importing on a second computer, and the application's own
+  file window (Choose a file) and Save window (Save somewhere else, with its "Saved to" message).
+  A flash drive being detected is confirmed.
+- **Both computers need 3.4.0 for the two dialogs**, and the importing one must not be older than the
+  exporting one. A computer on 3.3.0 or earlier still opens a file through its Restore from a file,
+  and has no way to refuse one written by a later version.
+- The assumptions A9 to A12 (import opens and replaces, newer files refused, where the export is
+  written, what counts as an older copy) and A1 to A8 of iteration 15.
+
 ### 💡 Ideas / parking lot
 
 - Score a dog's crosses again when its stake is changed by hand on Edit dog (assumption A8 of iteration
@@ -1390,7 +1410,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.3.0 && git push origin v3.3.0       # CI builds and publishes the release (v3.3.0 was 2026-12-01)
+git tag v3.4.0 && git push origin v3.4.0       # CI builds and publishes the release (v3.4.0 was 2026-12-03)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
