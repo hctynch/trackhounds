@@ -465,6 +465,8 @@ public final class JavaFxWindow {
                     throw new IOException("The server answered " + response.statusCode());
                 }
                 LOG.info("Saved {} to {}", url, target);
+                // The page cannot know where the file went or that it arrived; say so here.
+                Platform.runLater(() -> dialog(Alert.AlertType.INFORMATION, "Save file", "Saved to " + target));
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Could not save {} to {}", url, target, e);
                 Platform.runLater(() -> dialog(Alert.AlertType.ERROR, "Save file", "The file could not be saved: " + e.getMessage()));

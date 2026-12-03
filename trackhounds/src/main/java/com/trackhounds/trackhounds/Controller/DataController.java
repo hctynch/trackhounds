@@ -2,6 +2,7 @@ package com.trackhounds.trackhounds.Controller;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -11,6 +12,7 @@ import java.util.Map;
 
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -70,7 +72,8 @@ public class DataController {
     // The temp file disappears once the response has been streamed.
     InputStream stream = Files.newInputStream(snapshot, StandardOpenOption.READ, StandardOpenOption.DELETE_ON_CLOSE);
     return ResponseEntity.ok()
-        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dataService.downloadName() + "\"")
+        // The name holds the hunt's title: encoded so that any title arrives whole.
+        .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(dataService.downloadName(), StandardCharsets.UTF_8).build().toString())
         .contentType(MediaType.APPLICATION_OCTET_STREAM)
         .contentLength(Files.size(snapshot))
         .body(new InputStreamResource(stream));
@@ -120,6 +123,59 @@ public class DataController {
   @DeleteMapping("/hunts/{file}")
   public void delete(@PathVariable("file") String file) throws IOException {
     dataService.deleteHunt(file);
+  }
+
+  /**
+   * What the export and import dialogs show: the flash drives plugged in, the
+   * hunt files found on them, the hunt that is open and the name an exported
+   * file gets.
+   */
+  @GetMapping("/transfer")
+  public Map<String, Object> transfer() {
+    return dataService.transfer();
+  }
+
+  /**
+   * Save the current hunt onto a flash drive.
+   *
+   * @param drive the drive's id from {@code GET /data/transfer}
+   * @return the file that was written
+   */
+  @PostMapping("/transfer/export")
+  public Map<String, Object> exportTo(@RequestParam("drive") String drive) throws IOException, SQLException {
+    return dataService.exportTo(drive);
+  }
+
+  /** What an uploaded file holds, without doing anything with it. */
+  @PostMapping("/transfer/inspect")
+  public Map<String, Object> inspect(@RequestParam("file") MultipartFile file) throws IOException {
+    requireFile(file);
+    try (InputStream in = file.getInputStream()) {
+      return dataService.inspect(in, file.getOriginalFilename());
+    }
+  }
+
+  /**
+   * Make a hunt file the current hunt: an uploaded file, or one found on a
+   * flash drive ({@code path}, as listed by {@code GET /data/transfer}). The
+   * hunt that is open is saved to past hunts first.
+   */
+  @PostMapping("/transfer/open")
+  public Map<String, Object> openFile(@RequestParam(value = "file", required = false) MultipartFile file,
+      @RequestParam(value = "path", required = false) String path) throws IOException, SQLException {
+    if (path != null && !path.isBlank()) {
+      return dataService.openFromDrive(path);
+    }
+    requireFile(file);
+    try (InputStream in = file.getInputStream()) {
+      return dataService.openUpload(in, file.getOriginalFilename());
+    }
+  }
+
+  /** Add a hunt file found on a flash drive to past hunts without opening it. */
+  @PostMapping("/transfer/keep")
+  public Map<String, Object> keep(@RequestParam("path") String path) throws IOException, SQLException {
+    return dataService.importFromDrive(path);
   }
 
   private static void requireFile(MultipartFile file) {

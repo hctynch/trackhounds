@@ -120,8 +120,9 @@ standings as scores come in; a dog's hunting and trailing of the day are written
 
 ### 9. Enter the special awards
 
-**Awards** → **Add award**. Name the award (**Best Mouth** and **Classiest Hound** are offered; any
-other name can be typed) and enter the number of the dog that won it, with an optional note. The same
+**Awards** → **Add award**. Name the award and enter the number of the dog that won it, with an
+optional note. **Best Mouth**, **Classiest Hound** and, for after the bench shows, **Best in Show**
+and **Best Opposite Sex** are offered as one click each; any other name can be typed. The same
 award can go to more than one dog, for instance one per stake. Awards print on the **Special awards**
 sheet, on the hunt summary, under the placings on **Grand total points**, and beside the dog's name on
 **Overall speed and drive**. The report builder has an **Awards** column for custom dog sheets.
@@ -156,11 +157,38 @@ Every dog's days side by side. A scratched dog keeps its days and has 0 for its 
 
 ### 11. Keep a copy of the data
 
-**Backups** → **Save a backup** writes a copy to the backups folder inside the data folder; **Download a
-copy** saves one to a USB stick or another folder. Do this at the end of every day. A backup can be
-restored from the same page, and a safety copy of the current data is taken before any restore.
+**Backups** → **Save a backup** writes a copy to the backups folder inside the data folder. Do this at
+the end of every day. A backup can be restored from the same page, and a safety copy of the current
+data is taken before any restore. For a copy outside this computer, export the hunt to a flash drive
+(next step).
 
-### 12. Start the next hunt
+### 12. Take the hunt to another computer
+
+One person exports, the other imports. The hunt travels as one file.
+
+1. **On the computer that has the hunt**: plug in a flash drive and choose **Export hunt** on Home (or
+   **Export this hunt** on Backups). The drive is listed by its name. **Save to this drive** writes the
+   hunt into the drive's `TrackHounds` folder, named after the hunt and the time. **Save somewhere
+   else** opens the Save window instead, for an external hard disk or any other folder.
+2. Take the drive out with Safely Remove Hardware.
+3. **On the other computer**: plug the drive in and choose **Import a hunt**, on Home when no hunt is
+   open yet and otherwise on Backups. The hunt files on the drive are listed, newest first, each with
+   the hunt's name, its dogs and scores and when it was saved. **Choose** one, read what the dialog
+   says is in the file and what is open on this computer, then **Open this hunt**. The hunt that was
+   open is saved to past hunts first, so nothing is lost. **Choose a file** takes a file from
+   anywhere else.
+
+![Exporting a hunt to a flash drive](screenshots/export-hunt.png)
+
+![Importing a hunt](screenshots/import-hunt.png)
+
+- A drive that is plugged in while the dialog is open shows up by itself.
+- A file that holds fewer scores than the same hunt open on the computer is called an older copy
+  before it is opened. **Keep in past hunts only** files it away without opening it.
+- A file written by a newer version of TrackHounds is not opened: update the computer first
+  (**Docs and help → Check for updates**).
+
+### 13. Start the next hunt
 
 Home → **New hunt**. Leave **Save this hunt to past hunts first** checked: the finished hunt is kept
 on the Backups page under past hunts, where it can be opened again later. The new hunt then starts
@@ -180,6 +208,8 @@ empty (dogs, judges, scores, scratches and awards).
 | Wrong dog details      | **All dogs** → edit the dog (name, stake, owner, sire, dam).                                            |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
+| A hunt file will not open | **Import a hunt** says the file was written by a newer version: update TrackHounds on this computer (**Docs and help → Check for updates**) and import it again. |
+| Imported the wrong file | **Backups** → past hunts → **Open** the hunt that was open before; it was saved there when the file was opened. |
 
 Correcting a cross opens it on the score entry page, filled in as it was saved:
 

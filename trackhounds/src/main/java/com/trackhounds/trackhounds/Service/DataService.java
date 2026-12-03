@@ -2,10 +2,14 @@ package com.trackhounds.trackhounds.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.InvalidPathException;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -17,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +51,13 @@ import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
  * database written with {@code VACUUM INTO} while the application runs.
  * Restoring copies a file <em>into</em> the live database through SQLite's
  * online backup API, so the application never has to close its connection or
- * restart. Every restore first writes a safety copy to {@code backups/}.
+ * restart. Every restore first writes a safety copy of the hunt that is open
+ * to {@code backups/}.
+ * <p>
+ * Moving a hunt to another computer is the same file once more: <em>export</em>
+ * writes it onto a flash drive, <em>import</em> on the other computer finds it
+ * there and makes it the current hunt. A file written by a newer TrackHounds
+ * than this one is refused: it would open, but be shown by the older rules.
  *
  * Works on plain JDBC only: it must not share the single pooled connection
  * with an open Hibernate transaction.
@@ -60,14 +71,24 @@ public class DataService {
   static final String BACKUPS = "backups";
   static final String HUNTS = "hunts";
   static final String TEMP = "tmp";
+  /** The folder on a flash drive that exported hunts are written to. */
+  static final String EXPORT_FOLDER = "TrackHounds";
+  /** A hunt is a few megabytes at most; anything far bigger on a drive is not looked into. */
+  private static final long LARGEST_HUNT_FILE = 512L * 1024 * 1024;
+  /** How many files of one folder of a drive are looked at. */
+  private static final int FILES_PER_FOLDER = 40;
 
   private final DataSource dataSource;
   private final TrackhoundsProperties properties;
+  private final FlashDrives flashDrives;
   private final Path databaseFile;
+  /** What the files on the drives hold, by path, size and time, so a drive is read once and not on every look. */
+  private volatile Map<String, Map<String, Object>> seenOnDrives = Map.of();
 
-  public DataService(DataSource dataSource, TrackhoundsProperties properties, Environment environment) {
+  public DataService(DataSource dataSource, TrackhoundsProperties properties, Environment environment, FlashDrives flashDrives) {
     this.dataSource = dataSource;
     this.properties = properties;
+    this.flashDrives = flashDrives;
     String url = environment.getProperty("spring.datasource.url", "");
     this.databaseFile = url.startsWith("jdbc:sqlite:") ? Path.of(url.substring("jdbc:sqlite:".length())).toAbsolutePath() : null;
   }
@@ -135,11 +156,12 @@ public class DataService {
     return target;
   }
 
-  /** The file name a downloaded copy should get: the hunt's title plus the time. */
+  /**
+   * The file name a downloaded copy gets: the same as on a flash drive, the
+   * hunt's title and the time ("Piedmont Spring Trial 2026-12-03 14-05.db").
+   */
   public String downloadName() {
-    Map<String, Object> hunt = currentHunt();
-    String title = hunt == null ? null : (String) hunt.get("title");
-    return (title == null || title.isBlank() ? "trackhounds" : "trackhounds-" + slug(title)) + "-" + stamp() + ".db";
+    return exportName();
   }
 
   // --------------------------------------------------------------- restore
@@ -166,11 +188,28 @@ public class DataService {
    * copy first; the current database is backed up before it is overwritten.
    */
   public Map<String, Object> restore(Path source, String label) throws IOException, SQLException {
+    return replaceCurrent(source, label, false);
+  }
+
+  /**
+   * Replace the live database with a copy of {@code source}. The file is
+   * checked first, so a file that is refused leaves nothing behind.
+   *
+   * @param archiveCurrent whether the hunt that is open is saved to past hunts
+   *                       before it is replaced (opening a hunt), besides the
+   *                       safety copy in {@code backups/} that is always taken
+   */
+  private Map<String, Object> replaceCurrent(Path source, String label, boolean archiveCurrent) throws IOException, SQLException {
     Path prepared = tempDir().resolve("restore-" + stamp() + "-" + System.nanoTime() + ".db");
     try {
       Map<String, Object> hunt = prepare(source, prepared, label);
-      Path safety = unique(backupsDir().resolve("trackhounds-before-restore-" + stamp() + ".db"));
-      snapshot(safety);
+      // With no hunt open (a new installation) there is nothing to keep: no empty file is written.
+      boolean somethingOpen = currentHunt() != null;
+      Map<String, Object> archived = archiveCurrent && somethingOpen ? archiveCurrentHunt() : null;
+      Path safety = somethingOpen ? unique(backupsDir().resolve("trackhounds-before-restore-" + stamp() + ".db")) : null;
+      if (safety != null) {
+        snapshot(safety);
+      }
       try (Connection connection = dataSource.getConnection()) {
         org.sqlite.SQLiteConnection sqlite = connection.unwrap(org.sqlite.SQLiteConnection.class);
         int rc = sqlite.getDatabase().restore("main", prepared.toString(), null);
@@ -178,11 +217,14 @@ public class DataService {
           throw new SQLException("SQLite restore failed with code " + rc);
         }
       }
-      LOG.info("Database restored from {} (previous copy in {})", label, safety);
+      LOG.info("Database restored from {} (previous copy in {})", label, safety == null ? "none: no hunt was open" : safety);
       Map<String, Object> result = new LinkedHashMap<>();
       result.put("restoredFrom", label);
-      result.put("safetyBackup", safety.toString());
+      result.put("safetyBackup", safety == null ? null : safety.toString());
       result.put("hunt", hunt);
+      if (archiveCurrent) {
+        result.put("archivedCurrent", archived);
+      }
       return result;
     } finally {
       Files.deleteIfExists(prepared);
@@ -232,17 +274,258 @@ public class DataService {
    * to the library first so nothing is lost.
    */
   public Map<String, Object> openHunt(String fileName) throws IOException, SQLException {
-    Path file = huntFile(fileName);
-    Map<String, Object> archived = currentHunt() == null ? null : archiveCurrentHunt();
-    Map<String, Object> result = restore(file, fileName);
-    result.put("archivedCurrent", archived);
-    return result;
+    return replaceCurrent(huntFile(fileName), fileName, true);
   }
 
   /** Remove an archived hunt file. */
   public void deleteHunt(String fileName) throws IOException {
     Files.delete(huntFile(fileName));
     LOG.info("Archived hunt {} deleted", fileName);
+  }
+
+  // -------------------------------------------------------------- transfer
+
+  /**
+   * What the export and import dialogs show: the flash drives that are plugged
+   * in, the hunt files found on them (newest first), the hunt that is open,
+   * and the name an exported file gets.
+   */
+  public Map<String, Object> transfer() {
+    List<FlashDrives.Drive> drives = flashDrives.list();
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("drives", drives.stream().map(DataService::describeDrive).toList());
+    result.put("files", huntFilesOn(drives));
+    result.put("current", currentHunt());
+    result.put("exportName", exportName());
+    return result;
+  }
+
+  /**
+   * Save the current hunt onto a flash drive, in its {@code TrackHounds}
+   * folder, under a name that says which hunt it is and when it was saved.
+   *
+   * @param driveId the drive as {@link #transfer()} listed it
+   * @return the file written: name, path, size, the hunt in it, and the drive
+   */
+  public Map<String, Object> exportTo(String driveId) throws IOException, SQLException {
+    if (currentHunt() == null) {
+      throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "There is no hunt to export.",
+          Map.of("hunt", "Create a hunt or import one first."));
+    }
+    FlashDrives.Drive drive = flashDrives.list().stream().filter(candidate -> candidate.id().equals(driveId)).findFirst()
+        .orElseThrow(() -> new TrackHoundsAPIException(HttpStatus.NOT_FOUND, "That drive is no longer there.",
+            Map.of("drive", "Plug the drive in again and choose it from the list.")));
+    // Written on this computer first and copied over whole: the database is never held open on the drive.
+    Path local = tempDir().resolve("export-" + stamp() + "-" + System.nanoTime() + ".db");
+    try {
+      snapshot(local);
+      plainJournal(local);
+      Path target;
+      try {
+        Path folder = drive.root().resolve(EXPORT_FOLDER);
+        Files.createDirectories(folder);
+        target = unique(folder.resolve(exportName()));
+        Files.copy(local, target);
+        try (FileChannel written = FileChannel.open(target, StandardOpenOption.WRITE)) {
+          written.force(true);
+        }
+      } catch (IOException e) {
+        LOG.warn("The hunt could not be exported to {}", drive.root(), e);
+        throw new TrackHoundsAPIException(HttpStatus.INTERNAL_SERVER_ERROR,
+            String.format("The hunt could not be saved to %s. Is the drive full or write-protected?", drive.name()),
+            Map.of("drive", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+      }
+      LOG.info("Hunt exported to {}", target);
+      Map<String, Object> info = describe(target, "export");
+      info.put("drive", drive.name());
+      return info;
+    } finally {
+      Files.deleteIfExists(local);
+    }
+  }
+
+  /**
+   * What an uploaded file holds, without doing anything with it: the page
+   * shows this before a hunt is opened.
+   *
+   * @return as for a file of the library: the hunt in it, whether it is
+   *         readable, and whether it was written by a newer TrackHounds
+   */
+  public Map<String, Object> inspect(InputStream upload, String name) throws IOException {
+    String label = name == null || name.isBlank() ? "the chosen file" : name;
+    Path temp = tempDir().resolve("inspect-" + stamp() + "-" + System.nanoTime() + ".db");
+    try {
+      Files.copy(upload, temp, StandardCopyOption.REPLACE_EXISTING);
+      Map<String, Object> info = describe(temp, "upload");
+      if (!Boolean.TRUE.equals(info.get("readable"))) {
+        throw notADatabase(label);
+      }
+      info.put("file", label);
+      info.remove("path");
+      info.remove("savedAt");
+      return info;
+    } finally {
+      deleteWithJournals(temp);
+    }
+  }
+
+  /**
+   * Make an uploaded hunt file the current hunt. The hunt that is open, if
+   * any, is saved to past hunts first.
+   */
+  public Map<String, Object> openUpload(InputStream upload, String name) throws IOException, SQLException {
+    Path temp = tempDir().resolve("open-" + stamp() + "-" + System.nanoTime() + ".db");
+    try {
+      Files.copy(upload, temp, StandardCopyOption.REPLACE_EXISTING);
+      return replaceCurrent(temp, name == null || name.isBlank() ? "the chosen file" : name, true);
+    } finally {
+      Files.deleteIfExists(temp);
+    }
+  }
+
+  /**
+   * Make a hunt file found on a flash drive the current hunt. The hunt that is
+   * open, if any, is saved to past hunts first.
+   *
+   * @param path the file as {@link #transfer()} listed it
+   */
+  public Map<String, Object> openFromDrive(String path) throws IOException, SQLException {
+    Path file = driveFile(path);
+    return replaceCurrent(file, file.getFileName().toString(), true);
+  }
+
+  /** Add a hunt file found on a flash drive to past hunts without opening it. */
+  public Map<String, Object> importFromDrive(String path) throws IOException, SQLException {
+    Path file = driveFile(path);
+    try (InputStream in = Files.newInputStream(file)) {
+      return importHunt(in, file.getFileName().toString());
+    }
+  }
+
+  /** The name an exported hunt file gets: the hunt's title and the time, readable in a file list. */
+  String exportName() {
+    Map<String, Object> hunt = currentHunt();
+    String title = hunt == null || hunt.get("title") == null ? "" : (String) hunt.get("title");
+    String clean = title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", " ").replaceAll("\\s+", " ").trim().replaceAll("[. ]+$", "");
+    if (clean.length() > 60) {
+      clean = clean.substring(0, 60).trim();
+    }
+    if (clean.isEmpty()) {
+      clean = "TrackHounds hunt";
+    }
+    return clean + " " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm")) + ".db";
+  }
+
+  private static Map<String, Object> describeDrive(FlashDrives.Drive drive) {
+    Map<String, Object> info = new LinkedHashMap<>();
+    info.put("id", drive.id());
+    info.put("name", drive.name());
+    info.put("free", drive.freeBytes());
+    info.put("folder", drive.root().resolve(EXPORT_FOLDER).toString());
+    return info;
+  }
+
+  /** The TrackHounds hunt files on the drives, newest first. Files that are something else are left out. */
+  private List<Map<String, Object>> huntFilesOn(List<FlashDrives.Drive> drives) {
+    Map<String, Map<String, Object>> seen = new HashMap<>();
+    List<Map<String, Object>> files = new ArrayList<>();
+    for (FlashDrives.Drive drive : drives) {
+      for (Path file : candidates(drive.root())) {
+        Map<String, Object> info = describeOnDrive(file, seen);
+        if (info != null && Boolean.TRUE.equals(info.get("readable"))) {
+          Map<String, Object> row = new LinkedHashMap<>(info);
+          row.put("drive", drive.name());
+          files.add(row);
+        }
+      }
+    }
+    seenOnDrives = seen;
+    files.sort(Comparator.comparing((Map<String, Object> row) -> String.valueOf(row.get("savedAt"))).reversed());
+    return files;
+  }
+
+  /** The .db files a hunt could be in: the drive's TrackHounds folder and its top folder. */
+  private static List<Path> candidates(Path root) {
+    List<Path> found = new ArrayList<>();
+    for (Path folder : List.of(root.resolve(EXPORT_FOLDER), root)) {
+      if (!Files.isDirectory(folder)) {
+        continue;
+      }
+      try (Stream<Path> files = Files.list(folder)) {
+        files.filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".db") && Files.isRegularFile(path))
+            .limit(FILES_PER_FOLDER)
+            .forEach(found::add);
+      } catch (IOException | UncheckedIOException e) {
+        LOG.debug("{} could not be listed", folder, e);
+      }
+    }
+    return found;
+  }
+
+  /**
+   * What a file on a drive holds. The file is copied to this computer and read
+   * there, so nothing is opened, and no journal file is left, on the drive;
+   * the answer is remembered until the file changes.
+   */
+  private Map<String, Object> describeOnDrive(Path file, Map<String, Map<String, Object>> seen) {
+    try {
+      long size = Files.size(file);
+      if (size > LARGEST_HUNT_FILE) {
+        return null;
+      }
+      String key = file.toAbsolutePath() + "|" + size + "|" + Files.getLastModifiedTime(file).toMillis();
+      Map<String, Object> info = seenOnDrives.get(key);
+      if (info == null) {
+        Path copy = tempDir().resolve("look-" + stamp() + "-" + System.nanoTime() + ".db");
+        try {
+          Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+          info = describe(copy, "drive");
+        } finally {
+          deleteWithJournals(copy);
+        }
+        info.put("file", file.getFileName().toString());
+        info.put("path", file.toString());
+        info.put("size", size);
+        info.put("savedAt", Instant.ofEpochMilli(Files.getLastModifiedTime(file).toMillis()).toString());
+      }
+      seen.put(key, info);
+      return info;
+    } catch (IOException | RuntimeException e) {
+      LOG.debug("{} could not be read", file, e);
+      return null;
+    }
+  }
+
+  /** A file on a drive by the path the page was given; only files that were listed are accepted. */
+  private Path driveFile(String path) {
+    try {
+      Path wanted = Path.of(path == null ? "" : path).toAbsolutePath().normalize();
+      for (FlashDrives.Drive drive : flashDrives.list()) {
+        for (Path candidate : candidates(drive.root())) {
+          if (candidate.toAbsolutePath().normalize().equals(wanted)) {
+            return candidate;
+          }
+        }
+      }
+    } catch (InvalidPathException e) {
+      LOG.debug("Not a path: {}", path);
+    }
+    throw new TrackHoundsAPIException(HttpStatus.NOT_FOUND, "That file is no longer on the drive.",
+        Map.of("file", "Plug the drive in again, or choose the file yourself."));
+  }
+
+  /** Switch a database file that nothing has open to the rollback journal: one file, readable from any medium. */
+  private static void plainJournal(Path file) throws SQLException {
+    try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file); Statement statement = connection.createStatement()) {
+      statement.execute("pragma journal_mode=DELETE");
+    }
+  }
+
+  /** Delete a temporary database with the journal files SQLite may have put beside it. */
+  private static void deleteWithJournals(Path file) throws IOException {
+    Files.deleteIfExists(file);
+    Files.deleteIfExists(file.resolveSibling(file.getFileName() + "-wal"));
+    Files.deleteIfExists(file.resolveSibling(file.getFileName() + "-shm"));
   }
 
   // --------------------------------------------------------------- helpers
@@ -346,6 +629,9 @@ public class DataService {
         if (!LegacySchemaMigration.tableExists(connection, "hunt_entity") || !LegacySchemaMigration.tableExists(connection, "dogs")) {
           throw notADatabase(label);
         }
+        if (DatabaseMigration.isNewer(connection)) {
+          throw newerVersion(label);
+        }
       }
       // Legacy rewrite plus the versioned migrations, so a backup from any earlier version loads.
       DatabaseMigration.upgrade(url, null);
@@ -370,6 +656,12 @@ public class DataService {
   private static TrackHoundsAPIException notADatabase(String label) {
     return new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, String.format("%s is not a TrackHounds database.", label),
         Map.of("file", "Choose a backup or hunt file written by TrackHounds (a .db file)."));
+  }
+
+  private static TrackHoundsAPIException newerVersion(String label) {
+    return new TrackHoundsAPIException(HttpStatus.BAD_REQUEST,
+        String.format("%s was written by a newer version of TrackHounds. Update TrackHounds on this computer, then open the file again.", label),
+        Map.of("file", "Docs and help has Check for updates."));
   }
 
   /** The hunt in the live database, or null. */
@@ -430,7 +722,10 @@ public class DataService {
     return result;
   }
 
-  /** File facts plus the hunt inside it (read-only, tolerant of old layouts). */
+  /**
+   * File facts plus the hunt inside it (read-only, tolerant of old layouts),
+   * and whether the file comes from a newer TrackHounds than this one.
+   */
   private Map<String, Object> describe(Path file, String kind) throws IOException {
     Map<String, Object> info = new LinkedHashMap<>();
     info.put("file", file.getFileName().toString());
@@ -439,17 +734,21 @@ public class DataService {
     info.put("size", Files.size(file));
     info.put("savedAt", Instant.ofEpochMilli(Files.getLastModifiedTime(file).toMillis()).toString());
     Map<String, Object> hunt = null;
+    boolean newer = false;
     org.sqlite.SQLiteConfig config = new org.sqlite.SQLiteConfig();
     config.setReadOnly(true);
     try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file, config.toProperties())) {
       if (LegacySchemaMigration.tableExists(connection, "hunt_entity")) {
         hunt = readHunt(connection);
+        newer = DatabaseMigration.isNewer(connection);
       }
     } catch (SQLException e) {
       LOG.debug("Could not read {}", file, e);
     }
     info.put("hunt", hunt);
     info.put("readable", hunt != null);
+    // Written by a newer TrackHounds than this one: it cannot be opened here until this one is updated.
+    info.put("newer", newer);
     return info;
   }
 }

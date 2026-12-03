@@ -165,6 +165,20 @@ good and to release it, without a word on any single point. They stand as built,
 | A7 | A dog whose **number is below the first range** keeps its stake when the ranges change: the ranges say nothing about it. | `HuntEntity.stakeForNumber`. |
 | A8 | Changing **one dog's stake by hand** on Edit dog does not score its crosses again; only a change of the ranges or of the hunt's stake does. | `DogService.editDog`. See section 5. |
 
+From 2026-12-03 (bench show awards, and a hunt from one computer to another). The author asked for
+Best in Show and Best Opposite Sex beside the two awards already offered, and for the export made
+friendlier: one person saves the hunt straight to a flash drive, another imports it. How that works
+was left to the build; these are its choices. They were listed to the author with the summary of the
+work, who tried the export with a flash drive and said everything looked good, without a word on any
+single point. They stand as built.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A9 | **Importing opens the file** as the current hunt, after the dialog has shown what is in it; the hunt that was open goes to past hunts. A file can also be kept in past hunts without opening. Two computers are never merged: the file replaces what is open. | `DataService.replaceCurrent`, `ImportHuntDialog`. |
+| A10 | A hunt file written by a **newer TrackHounds is refused** until the computer is updated, rather than opened and shown by older rules. | `DatabaseMigration.isNewer`, `DataService.prepare`. |
+| A11 | Export writes to the folder **`TrackHounds` on the drive**, as `<hunt title> <date> <time>.db`, never over an earlier file. Only drives Windows calls **removable** are listed. | `DataService.exportTo`, `FlashDrives`. |
+| A12 | The same hunt with **fewer scores in the file** than are open is called an older copy. Only crosses are counted for this, so a file that differs in hunting and trailing scores alone is not noticed. | `ImportHuntDialog` (`olderCopy`). |
+
 ## 4. Fixed in iteration 6 so far
 
 | # | Defect | Fix |
@@ -202,6 +216,9 @@ good and to release it, without a word on any single point. They stand as built,
 | F31 | The number of dogs on a ranking sheet could not be left open: an emptied box fell back to 10. | Emptied, the sheet lists every dog; a sheet can also carry its own starting number (`defaults`). |
 | F32 | Hunting and trailing could not be entered; their columns read 0 (Q35). | `CategoryScore` with its own page, endpoints and sheet; the points are in the grand total (Q39, Q40). Schema version 5. |
 | F33 | A wrong number range could only be put right dog by dog on Edit dog, and the crosses those dogs were in kept the points of the wrong ladder: every one had to be opened and re-saved. | Changing the ranges moves the dogs and scores the crosses again (Q41, Q42), after showing what changes and saving a backup. |
+| F34 | Taking a hunt to another computer took a Save window that had to be steered to the drive and gave no word when it was done, and on the other side a choice between Restore from a file and Import a hunt file, the second needing an Open after it. | Export lists the flash drives and saves onto one; Import lists the hunt files on the drive, shows what is in the chosen one, and opens it (A9, A11). |
+| F35 | A hunt file written by a newer TrackHounds was opened without a warning and shown by the older rules. | Refused on import, open and restore, with a message to update (A10). Start-up on a newer database is still not caught. |
+| F36 | Opening a hunt archived the current one before the file was looked at, so a file that was refused left a needless copy in past hunts; and a restore on a new installation left a safety copy of the empty database, listed as an unreadable file. | The file is checked first; with no hunt open nothing is put away. |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 
@@ -254,8 +271,12 @@ good and to release it, without a word on any single point. They stand as built,
 - **Correcting the number ranges** (2026-12-01): done. Edit hunt shows which dogs move and which crosses are scored
   again before anything is saved, writes a backup, and afterwards lists the typed-in figures that were kept, with a
   link to each cross; the list stays until it is dismissed.
+- **A hunt from one computer to another** (2026-12-03): done. Export on Home and Backups saves the hunt onto a
+  plugged-in flash drive in one click; Import, on Home of a computer without a hunt and on Backups, lists the hunt
+  files on the drive, shows the chosen one beside what is open, and opens it with the open hunt kept in past hunts.
 - **Special awards**: done (2026-11-24). The Awards page takes the award's name and the dog's number; printed on
-  the Special awards sheet and the hunt summary.
+  the Special awards sheet and the hunt summary. Since 2026-12-03 four names are one click each: Best Mouth,
+  Classiest Hound and, for after the bench shows, Best in Show and Best Opposite Sex.
 - **Unknown dog in a cross**: now blocked (F3). If that is too strict at a real hunt (Q9), offer
   "register dog N now" inline.
 - **Scratch sheet**: no day (Q5); the reason is free text while hunts probably use a fixed set of

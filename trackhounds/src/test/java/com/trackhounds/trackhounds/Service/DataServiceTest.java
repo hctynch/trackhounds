@@ -24,9 +24,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.trackhounds.trackhounds.Config.DatabaseMigration;
 import com.trackhounds.trackhounds.Config.LegacySchemaMigrationTest;
+import com.trackhounds.trackhounds.Config.TrackhoundsProperties;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
 import com.trackhounds.trackhounds.Entity.DogEntity;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
@@ -58,12 +61,19 @@ class DataServiceTest {
   private JudgeRepository judgeRepository;
   @Autowired
   private DaysRepository daysRepository;
+  @Autowired
+  private TrackhoundsProperties properties;
+
+  /** The folder that stands in for a flash drive in the tests (application-test.properties). */
+  private Path drive;
 
   @BeforeEach
   void setUp() throws IOException {
+    drive = properties.getTransfer().getDrives().get(0);
     clearDatabase();
     deleteFiles(dataService.backupsDir());
     deleteFiles(dataService.huntsDir());
+    unplugDrive();
   }
 
   @AfterEach
@@ -71,6 +81,38 @@ class DataServiceTest {
     clearDatabase();
     deleteFiles(dataService.backupsDir());
     deleteFiles(dataService.huntsDir());
+    unplugDrive();
+  }
+
+  private void plugInDrive() throws IOException {
+    Files.createDirectories(drive);
+  }
+
+  private void unplugDrive() throws IOException {
+    deleteFiles(drive.resolve(DataService.EXPORT_FOLDER));
+    Files.deleteIfExists(drive.resolve(DataService.EXPORT_FOLDER));
+    deleteFiles(drive);
+    Files.deleteIfExists(drive);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<Map<String, Object>> list(Map<String, Object> answer, String key) {
+    return (List<Map<String, Object>>) answer.get(key);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static String titleIn(Map<String, Object> answer) {
+    return (String) ((Map<String, Object>) answer.get("hunt")).get("title");
+  }
+
+  /** A copy of a hunt file marked as written by a TrackHounds one schema version ahead of this one. */
+  private static Path fromANewerVersion(Path huntFile, Path target) throws Exception {
+    Files.copy(huntFile, target);
+    try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + target); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) "
+          + "select max(installed_rank) + 1, '" + (DatabaseMigration.latestVersion() + 1) + "', 'from a later version', 'SQL', 'V_later.sql', 0, 'test', installed_on, 0, 1 from flyway_schema_history");
+    }
+    return target;
   }
 
   private void clearDatabase() {
@@ -257,9 +299,172 @@ class DataServiceTest {
     hunt("Download me", "3");
     Path snapshot = dataService.snapshotForDownload();
     assertTrue(Files.size(snapshot) > 0);
-    assertTrue(dataService.downloadName().startsWith("trackhounds-download-me-"));
+    assertTrue(dataService.downloadName().matches("Download me \\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}\\.db"), dataService.downloadName());
     Files.delete(snapshot);
     assertFalse(Files.exists(snapshot));
+  }
+
+  @Test
+  void aHuntIsExportedStraightOntoAFlashDrive() throws Exception {
+    hunt("Spring: Trial / \"A\"?", "1", "2");
+    assertTrue(list(dataService.transfer(), "drives").isEmpty(), "no drive is plugged in");
+    assertEquals(HttpStatus.NOT_FOUND, assertThrows(TrackHoundsAPIException.class, () -> dataService.exportTo(drive.toString())).getStatus());
+
+    plugInDrive();
+    Map<String, Object> before = dataService.transfer();
+    Map<String, Object> listed = list(before, "drives").get(0);
+    String name = (String) before.get("exportName");
+    assertEquals("flash-drive", listed.get("name"));
+    assertTrue(((Number) listed.get("free")).longValue() > 0);
+    assertTrue(name.matches("Spring Trial A \\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}\\.db"), "a name Windows accepts, readable in a file list: " + name);
+    assertTrue(list(before, "files").isEmpty());
+    assertEquals(2, ((Map<?, ?>) before.get("current")).get("dogs"));
+
+    Map<String, Object> exported = dataService.exportTo((String) listed.get("id"));
+    Path file = Path.of((String) exported.get("path"));
+    assertEquals(drive.resolve("TrackHounds"), file.getParent(), "in the drive's TrackHounds folder");
+    assertTrue(file.getFileName().toString().startsWith("Spring Trial A "), file.toString());
+    assertEquals("flash-drive", exported.get("drive"));
+    assertEquals("Spring: Trial / \"A\"?", titleIn(exported));
+    byte[] header = Files.readAllBytes(file);
+    assertEquals(1, header[18], "one plain file: no write-ahead journal that would need a second file beside it");
+    assertEquals(1, header[19]);
+
+    // A second export within the minute does not overwrite the first.
+    Path second = Path.of((String) dataService.exportTo((String) listed.get("id")).get("path"));
+    assertFalse(second.equals(file));
+
+    // Looking at the drive finds both, names the hunt in them, and leaves nothing else on the drive.
+    Files.writeString(drive.resolve("notes.db"), "not a hunt");
+    List<Map<String, Object>> found = list(dataService.transfer(), "files");
+    assertEquals(2, found.size(), "the file that is no hunt is not listed");
+    assertEquals("Spring: Trial / \"A\"?", titleIn(found.get(0)));
+    assertEquals("flash-drive", found.get(0).get("drive"));
+    assertEquals(false, found.get(0).get("newer"));
+    try (Stream<Path> onDrive = Files.list(drive.resolve("TrackHounds"))) {
+      assertEquals(2, onDrive.count(), "no journal files beside the hunts");
+    }
+
+    clearDatabase();
+    assertEquals(HttpStatus.BAD_REQUEST, assertThrows(TrackHoundsAPIException.class, () -> dataService.exportTo(drive.toString())).getStatus(), "nothing to export");
+  }
+
+  @Test
+  void aHuntFileOnADriveIsOpenedAndTheHuntThatWasOpenIsKept() throws Exception {
+    // On the first computer.
+    hunt("Carried hunt", "1", "2");
+    plugInDrive();
+    String path = (String) dataService.exportTo(drive.toString()).get("path");
+
+    // On the second computer, which has a hunt of its own open.
+    clearDatabase();
+    deleteFiles(dataService.backupsDir());
+    hunt("Open here", "9");
+
+    Map<String, Object> kept = dataService.importFromDrive(path);
+    assertEquals("Carried hunt", titleIn(kept));
+    assertEquals("Open here", huntService.getHunt().getTitle(), "kept in past hunts without opening");
+    assertEquals(1, dataService.listHunts().size());
+
+    Map<String, Object> opened = dataService.openFromDrive(path);
+    assertEquals("Carried hunt", titleIn(opened));
+    assertEquals("Carried hunt", huntService.getHunt().getTitle());
+    assertEquals(List.of("1", "2"), dogService.getDogs().stream().map(DogEntity::getNumber).toList());
+    assertEquals(38.5, dogService.getDogByNumber("1").getPoints(), "the scores came with it");
+    @SuppressWarnings("unchecked")
+    Map<String, Object> archived = (Map<String, Object>) opened.get("archivedCurrent");
+    assertEquals("Open here", titleIn(archived), "the hunt that was open is in past hunts");
+    assertEquals(2, dataService.listHunts().size());
+    assertEquals(1, dataService.listBackups().size(), "and in a safety copy");
+
+    // Only files that were found on a drive can be named.
+    Path elsewhere = Path.of((String) dataService.backup().get("path"));
+    assertEquals(HttpStatus.NOT_FOUND, assertThrows(TrackHoundsAPIException.class, () -> dataService.openFromDrive(elsewhere.toString())).getStatus());
+    assertEquals(HttpStatus.NOT_FOUND, assertThrows(TrackHoundsAPIException.class, () -> dataService.openFromDrive("\u0000")).getStatus());
+    assertEquals(HttpStatus.NOT_FOUND, assertThrows(TrackHoundsAPIException.class, () -> dataService.importFromDrive(null)).getStatus());
+  }
+
+  @Test
+  void aChosenFileIsLookedAtBeforeItIsOpened() throws Exception {
+    hunt("In the file", "1", "2", "3");
+    byte[] bytes = Files.readAllBytes(Path.of((String) dataService.backup().get("path")));
+    clearDatabase();
+    deleteFiles(dataService.backupsDir());
+    hunt("Open here", "9");
+
+    Map<String, Object> looked = dataService.inspect(new ByteArrayInputStream(bytes), "from-the-stick.db");
+    assertEquals("In the file", titleIn(looked));
+    assertEquals("from-the-stick.db", looked.get("file"));
+    assertEquals(true, looked.get("readable"));
+    assertEquals(false, looked.get("newer"));
+    assertFalse(looked.containsKey("path"), "where the copy was looked at is nobody's business");
+    assertEquals("Open here", huntService.getHunt().getTitle(), "looking changes nothing");
+    assertTrue(dataService.listHunts().isEmpty());
+    assertTrue(dataService.listBackups().isEmpty());
+
+    TrackHoundsAPIException notAHunt = assertThrows(TrackHoundsAPIException.class,
+        () -> dataService.inspect(new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8)), "notes.db"));
+    assertEquals("notes.db is not a TrackHounds database.", notAHunt.getMessage());
+
+    // A file that is refused leaves nothing behind: no copy of the open hunt in past hunts or backups.
+    assertThrows(TrackHoundsAPIException.class, () -> dataService.openUpload(new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8)), "notes.db"));
+    assertEquals("Open here", huntService.getHunt().getTitle());
+    assertTrue(dataService.listHunts().isEmpty());
+    assertTrue(dataService.listBackups().isEmpty());
+
+    Map<String, Object> opened = dataService.openUpload(new ByteArrayInputStream(bytes), "from-the-stick.db");
+    assertEquals("In the file", titleIn(opened));
+    assertEquals("In the file", huntService.getHunt().getTitle());
+    assertEquals(3, dogService.getDogTotal());
+    assertEquals(1, dataService.listHunts().size(), "the hunt that was open went to past hunts");
+  }
+
+  @Test
+  void aHuntOpenedOnANewInstallationLeavesNoEmptyCopiesBehind() throws Exception {
+    hunt("First hunt on this computer", "1");
+    byte[] bytes = Files.readAllBytes(Path.of((String) dataService.backup().get("path")));
+    clearDatabase();
+    deleteFiles(dataService.backupsDir());
+
+    Map<String, Object> opened = dataService.openUpload(new ByteArrayInputStream(bytes), "first.db");
+    assertEquals("First hunt on this computer", titleIn(opened));
+    assertEquals("First hunt on this computer", huntService.getHunt().getTitle());
+    assertNull(opened.get("archivedCurrent"), "no hunt was open, so none went to past hunts");
+    assertNull(opened.get("safetyBackup"), "and there was nothing to make a safety copy of");
+    assertTrue(dataService.listHunts().isEmpty());
+    assertTrue(dataService.listBackups().isEmpty());
+  }
+
+  @Test
+  void aFileFromANewerTrackHoundsIsRefused() throws Exception {
+    hunt("From the future", "1");
+    Path current = Path.of((String) dataService.backup().get("path"));
+    plugInDrive();
+    Files.createDirectories(drive.resolve("TrackHounds"));
+    Path newer = fromANewerVersion(current, drive.resolve("TrackHounds").resolve("newer.db"));
+    byte[] bytes = Files.readAllBytes(newer);
+    clearDatabase();
+    deleteFiles(dataService.backupsDir());
+    hunt("Open here", "9");
+
+    Map<String, Object> onDrive = list(dataService.transfer(), "files").get(0);
+    assertEquals("From the future", titleIn(onDrive), "it is listed, so the page can say what is wrong with it");
+    assertEquals(true, onDrive.get("newer"));
+    assertEquals(true, dataService.inspect(new ByteArrayInputStream(bytes), "newer.db").get("newer"));
+
+    for (org.junit.jupiter.api.function.Executable attempt : List.<org.junit.jupiter.api.function.Executable>of(
+        () -> dataService.openFromDrive(newer.toString()),
+        () -> dataService.importFromDrive(newer.toString()),
+        () -> dataService.openUpload(new ByteArrayInputStream(bytes), "newer.db"),
+        () -> dataService.restoreUpload(new ByteArrayInputStream(bytes), "newer.db"),
+        () -> dataService.importHunt(new ByteArrayInputStream(bytes), "newer.db"))) {
+      TrackHoundsAPIException refused = assertThrows(TrackHoundsAPIException.class, attempt);
+      assertEquals(HttpStatus.BAD_REQUEST, refused.getStatus());
+      assertEquals("newer.db was written by a newer version of TrackHounds. Update TrackHounds on this computer, then open the file again.", refused.getMessage());
+    }
+    assertEquals("Open here", huntService.getHunt().getTitle(), "nothing was replaced");
+    assertTrue(dataService.listHunts().isEmpty(), "and nothing was put away for it");
+    assertTrue(dataService.listBackups().isEmpty());
   }
 
   @Test

@@ -71,8 +71,11 @@ export function ladderPreview(firstDogPoints, pointStep, lowest = 0, length = 8)
   return Array.from({ length }, (_, position) => ladderPoints(first, step, position, lowest)).join(', ');
 }
 
-/** Awards most hunts give, offered as one-click names on the Awards page. Any other name can be typed. */
-export const AWARD_SUGGESTIONS = ['Best Mouth', 'Classiest Hound'];
+/**
+ * Awards most hunts give, offered as one-click names on the Awards page: two from the field, and
+ * the two given out after the bench shows. Any other name can be typed.
+ */
+export const AWARD_SUGGESTIONS = ['Best Mouth', 'Classiest Hound', 'Best in Show', 'Best Opposite Sex'];
 
 /** Reasons offered on the scratch sheet; "Other" takes free text. */
 export const SCRATCH_REASONS = ['Injured', 'Withdrawn by owner', 'Not found', 'Disqualified', 'Other'];

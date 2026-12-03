@@ -51,7 +51,25 @@ class DatabaseMigrationTest {
       assertAll("current version recorded, text dog numbers",
           () -> assertEquals(CURRENT, query(connection, "select max(version) from flyway_schema_history where success = 1")),
           () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "number")));
+      assertAll("the application knows which version it writes and which a file is at",
+          () -> assertEquals(Integer.parseInt(CURRENT), DatabaseMigration.latestVersion()),
+          () -> assertEquals(Integer.parseInt(CURRENT), DatabaseMigration.versionOf(connection)),
+          () -> assertFalse(DatabaseMigration.isNewer(connection)));
+      // A file that a later TrackHounds has put a script of its own on.
+      try (Statement statement = connection.createStatement()) {
+        statement.executeUpdate("insert into flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) "
+            + "select max(installed_rank) + 1, '" + (Integer.parseInt(CURRENT) + 1) + "', 'from a later version', 'SQL', 'V_later.sql', 0, 'test', installed_on, 0, 1 from flyway_schema_history");
+      }
+      assertTrue(DatabaseMigration.isNewer(connection));
     }
+    try (Connection connection = DriverManager.getConnection(url(temp.resolve("before-versioning.db"))); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("create table dogs (number varchar(255))");
+      assertEquals(0, DatabaseMigration.versionOf(connection), "a file from before schema versioning");
+      assertFalse(DatabaseMigration.isNewer(connection));
+    }
+    // The file marked as newer is no longer needed; the rest of the test starts from a fresh one.
+    Files.delete(database);
+    assertTrue(DatabaseMigration.upgrade(url(database), backups));
     assertFalse(Files.isDirectory(backups), "an empty file has nothing to back up");
     assertFalse(DatabaseMigration.upgrade(url(database), backups), "a current database is left alone");
     assertFalse(Files.isDirectory(backups));

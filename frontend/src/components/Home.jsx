@@ -1,12 +1,13 @@
 import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
-import { LuCircle, LuCircleCheck, LuPencil, LuPlus, LuTrophy } from 'react-icons/lu';
+import { LuCircle, LuCircleCheck, LuFolderInput, LuPencil, LuPlus, LuTrophy, LuUsb } from 'react-icons/lu';
 import { Link, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { dayOptions, huntLocation, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
 import DataService from '../services/DataService';
 import DogService from '../services/DogService';
 import JudgeService from '../services/JudgeService';
+import { ExportHuntDialog, ImportHuntDialog } from './HuntTransfer';
 import { Badge, Button, DataTable, Dialog, EmptyState, PageHeader, Panel, PanelHeader, STAKE_LABELS, SegmentedControl, StakeBadge, useToast } from './ui';
 
 /** The top ten for one stake view: every dog, or one stake of a dual hunt. */
@@ -114,6 +115,8 @@ function Home() {
   const [confirmNewHunt, setConfirmNewHunt] = useState(false);
   const [archiveFirst, setArchiveFirst] = useState(true);
   const [archiving, setArchiving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const toast = useToast();
 
   const startNewHunt = async () => {
@@ -183,14 +186,20 @@ function Home() {
           <EmptyState
             icon={LuTrophy}
             title="No hunt yet"
-            description="Everything in TrackHounds belongs to one hunt at a time. Create the hunt first, then add dogs and judges."
+            description="Everything in TrackHounds belongs to one hunt at a time. Create the hunt first, then add dogs and judges. A hunt that was exported on another computer comes in with Import a hunt."
             action={
-              <Button variant="primary" icon={LuPlus} onClick={() => navigate('/hunt/create')}>
-                Create a hunt
-              </Button>
+              <span className="inline-flex flex-wrap justify-center gap-2">
+                <Button variant="primary" icon={LuPlus} onClick={() => navigate('/hunt/create')}>
+                  Create a hunt
+                </Button>
+                <Button icon={LuFolderInput} onClick={() => setImporting(true)}>
+                  Import a hunt
+                </Button>
+              </span>
             }
           />
         </Panel>
+        <ImportHuntDialog open={importing} onClose={() => setImporting(false)} />
       </>
     );
   }
@@ -256,6 +265,9 @@ function Home() {
         }
         actions={
           <>
+            <Button icon={LuUsb} onClick={() => setExporting(true)} title="Save the whole hunt as one file, onto a flash drive, to open it on another computer">
+              Export hunt
+            </Button>
             <Button icon={LuPencil} onClick={() => navigate('/hunt/edit')}>
               Edit hunt
             </Button>
@@ -293,6 +305,8 @@ function Home() {
           </span>
         </label>
       </Dialog>
+
+      <ExportHuntDialog open={exporting} onClose={() => setExporting(false)} />
 
       {(judgeTotal === 0 || dogTotal === 0 || !scored) && <SetupChecklist judges={judgeTotal} dogs={dogTotal} scored={scored} />}
 

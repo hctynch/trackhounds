@@ -130,13 +130,16 @@ function Docs() {
               </QuickStartPhase>
               <QuickStartPhase title="End of the hunt">
                 <li>
-                  <span className="font-medium">Enter the special awards</span> on the <Link to="/awards" className="font-medium text-pine-700 hover:underline">Awards</Link> page: the name of the award (Best Mouth, Classiest Hound, or your own) and the number of the dog that won it.
+                  <span className="font-medium">Enter the special awards</span> on the <Link to="/awards" className="font-medium text-pine-700 hover:underline">Awards</Link> page: the name of the award and the number of the dog that won it. Best Mouth, Classiest Hound and, from the bench show, Best in Show and Best Opposite Sex are one click each; any other name can be typed.
                 </li>
                 <li>
                   <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column for your own sheets.
                 </li>
                 <li>
-                  <span className="font-medium">Save a backup</span> on the <Link to="/data" className="font-medium text-pine-700 hover:underline">Backups</Link> page, or download a copy to another drive. The same page keeps finished hunts as past hunts, so a hunt can be opened again later.
+                  <span className="font-medium">Save a backup</span> on the <Link to="/data" className="font-medium text-pine-700 hover:underline">Backups</Link> page at the end of each day. The same page keeps finished hunts as past hunts, so a hunt can be opened again later.
+                </li>
+                <li>
+                  <span className="font-medium">Take the hunt to another computer</span> on a flash drive. Plug the drive in and choose Export hunt on Home (or Export this hunt on Backups): the drive is listed, and one click saves the whole hunt onto it as one file. On the other computer, plug the drive in and choose Import a hunt, on Home when no hunt is open yet and otherwise on Backups: the file is listed with what is in it, and one click opens it. The hunt that was open there is saved to past hunts first.
                 </li>
                 <li>
                   <span className="font-medium">Start the next hunt</span> with New hunt on Home. It clears the dogs, judges, scores and scratches of the current one, so print first.
@@ -163,6 +166,10 @@ function Docs() {
                 <dd className="text-ink-muted">Open the dog from All dogs and change its number. Its scores and scratches move with it.</dd>
                 <dt className="font-medium">Scratched by mistake</dt>
                 <dd className="text-ink-muted">Remove the scratch on the scratch sheet. The dog gets its totals and its place back, unless another scratch remains.</dd>
+                <dt className="font-medium">A hunt file that will not open</dt>
+                <dd className="text-ink-muted">
+                  When Import a hunt says the file was written by a newer version of TrackHounds, update this computer (Check for updates on this page) and import it again. A file that is called an older copy holds fewer scores than the same hunt open here: check which computer was scored on last before opening it. Whatever is replaced is in past hunts on the Backups page.
+                </dd>
                 <dt className="font-medium">Wrong number ranges</dt>
                 <dd className="text-ink-muted">
                   Edit hunt on Home and correct the ranges. Every registered dog takes the stake of its number, and in a dual stake the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named &quot;before stake change&quot; is written. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. The same happens when the stake of the hunt itself is changed.
@@ -253,7 +260,7 @@ function Docs() {
                 <div>
                   <p className="font-medium">Back up without closing TrackHounds</p>
                   <p className="mt-0.5">
-                    All hunt data lives in <Code>trackhounds.db</Code> inside the data folder. The <Link to="/data" className="font-medium underline">Backups</Link> page saves, downloads and restores copies while TrackHounds runs, and keeps past hunts.
+                    All hunt data lives in <Code>trackhounds.db</Code> inside the data folder. The <Link to="/data" className="font-medium underline">Backups</Link> page saves and restores copies while TrackHounds runs, exports a hunt to a flash drive, imports one from it, and keeps past hunts.
                   </p>
                 </div>
               </div>

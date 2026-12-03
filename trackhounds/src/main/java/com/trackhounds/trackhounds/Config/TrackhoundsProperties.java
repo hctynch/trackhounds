@@ -1,6 +1,8 @@
 package com.trackhounds.trackhounds.Config;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -32,6 +34,25 @@ public class TrackhoundsProperties {
 
     /** Database maintenance settings. */
     private Database database = new Database();
+
+    /** Settings for moving a hunt to another computer. */
+    private Transfer transfer = new Transfer();
+
+    /**
+     * Settings for exporting a hunt to a flash drive and importing one from it.
+     */
+    @Getter
+    @Setter
+    public static class Transfer {
+        /** Whether the flash drives plugged into the computer are looked for. Off in the tests. */
+        private boolean detectDrives = true;
+
+        /**
+         * Folders offered as if they were flash drives, for trying the export and
+         * import without a drive and for the tests.
+         */
+        private List<Path> drives = new ArrayList<>();
+    }
 
     /**
      * Settings for the database file and its schema migrations.

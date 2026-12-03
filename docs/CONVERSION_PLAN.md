@@ -6,14 +6,17 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-01 (iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
+- Last updated: 2026-12-03 (iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
   confirmations and the hunt's printed sheets, as `v3.2.0`, 14, long lists, as `v3.2.1`, and 15,
   hunting and trailing scores and the correction of the stake ranges after a hunt has started, as
-  `v3.3.0`. 4 is waiting on a second PC and 10 is partly done by decision. Open: the eight
-  assumptions of iteration 15 stand as built and can still be changed (A1 to A8 in the logic review),
-  the author's own use of the two new things at a hunt, printing the landscape sheet from the
-  application window has not been tried on a printer, and the upgrade has not been seen on the first
-  hunt's real data)
+  `v3.3.0`. 4 is waiting on a second PC and 10 is partly done by decision. 16, the two bench show
+  awards and a hunt exported to a flash drive and imported on another computer in one step each, is
+  done: the author plugged in a flash drive, saw it detected, said everything looked good, and it
+  goes out as `v3.4.0`. Open: what of the path the author did not report on (the import on a second
+  computer, the file and Save windows of the application); the assumptions of iterations 15 and 16
+  stand as built (A1 to A12 in the logic review);
+  printing the landscape sheet from the application window has not been tried on a printer, and the
+  upgrade has not been seen on the first hunt's real data)
 
 ---
 
@@ -1240,6 +1243,114 @@ Still open after the release:
   sample with hunting and trailing scores is `sample-hunt-hunting-trailing.db` beside it, and
   `dual-hunt.db` is the hunt for trying the correction of the ranges.
 
+### ✅ Iteration 16: bench show awards, and a hunt from one computer to another
+
+Context from the author (2026-12-03): "Two more things to work on." Two more default awards like
+Best Mouth and the other one, so they can be picked instead of typed: Best in Show and Best Opposite
+Sex, given out after the bench shows. And the backup or export feature made more streamlined, "so one
+person can export their hunt and save it directly to a flash drive and then another person can
+import this hunt. We already have the existing backup feature we just need to make it a little more
+user friendly."
+
+Done 2026-12-03, **awards**:
+
+- The Add award dialog offers four names as one click each: Best Mouth, Classiest Hound, Best in Show
+  and Best Opposite Sex (`AWARD_SUGGESTIONS` in `lib/hunt.js`). Any other name can still be typed,
+  and names a hunt has used are offered after the four, as before.
+
+Done 2026-12-03, **export and import**. What there was: Download a copy opened a Save window that had
+to be steered to the drive and said nothing when it was done; on the other computer there were two
+ways in, Restore from a file and Import a hunt file, of which the second still needed an Open. Now:
+
+- **Export**, on Home (Export hunt) and at the top of the Backups page (Export this hunt). The dialog
+  lists the flash drives that are plugged in, with the room left on each; **Save to this drive**
+  writes the hunt into the drive's `TrackHounds` folder as `<hunt title> <date> <time>.db` and then
+  says where it went, what is in the file and what to do on the other computer. A drive plugged in
+  while the dialog is open shows up by itself (the dialog looks every three seconds). **Save
+  somewhere else** opens the Save window for anything that is not a flash drive.
+- **Import**, on Home when no hunt is open yet (the first thing a second computer sees) and at the
+  top of the Backups page. The dialog lists the hunt files found on the plugged-in drives, newest
+  first, each with the hunt's name, dates, dogs and scores and when it was saved; **Choose a file**
+  takes one from anywhere else. Choosing a file changes nothing yet: the dialog shows what is in the
+  file beside what is open on this computer. **Open this hunt** then makes it the current hunt; the
+  hunt that was open is saved to past hunts first. **Keep in past hunts only** files it away
+  without opening it.
+- **An older copy is pointed out.** The same hunt with fewer scores in the file than are open here
+  gets a warning with both figures before it is opened.
+- **A file from a newer TrackHounds is refused**, in the dialog and by the server on every way in
+  (import, open, restore): it is listed with "Needs a newer TrackHounds" and cannot be opened until
+  this computer is updated. This was in the parking lot since a 3.2.0 file was shown by 3.1.0's rules
+  without a word; two computers exchanging files is where it would bite. It protects from this
+  version onwards; starting the application on a database that is already newer is still not caught.
+- **Three buttons are gone**, their jobs done by the two new ones: Download a copy (Export, Save
+  somewhere else), Restore from a file and Import a hunt file (Import, with its two buttons).
+- Smaller things on the way: a hunt opened on a new installation no longer leaves a safety copy of
+  the empty database behind ("Unreadable file" in the Backups list); a refused file leaves nothing
+  behind, where opening used to archive the current hunt before looking at the file; a downloaded
+  copy has the same readable name as on a flash drive in a browser too; and the Save window of the
+  application says "Saved to ..." when the file is written, where it said nothing.
+
+How it is built:
+
+- `FlashDrives` asks Windows which drive letters are removable (`volume:isRemovable` of the file
+  store, which is what USB sticks and memory cards are; an external hard disk is a fixed drive and
+  is not listed). All letters together get two seconds to answer and one that does not is left
+  alone for a minute, so a mapped network drive that is away cannot hold the dialog up.
+- The export is written on this computer and copied to the drive whole, in rollback-journal mode: one
+  file, with nothing beside it. To see what a file on a drive holds it is copied here and read here,
+  and the answer is remembered until the file changes: nothing is opened on the drive.
+- `GET /data/transfer` (drives, files on them, the hunt that is open, the name an export gets),
+  `POST /data/transfer/export`, `/inspect`, `/open`, `/keep`. Only files that were listed can be
+  named by path.
+- `trackhounds.transfer.drives=<folder>` makes a folder stand in for a flash drive, for trying this
+  without one and for the tests; `trackhounds.transfer.detect-drives=false` switches the real
+  drives off.
+
+Learned:
+
+- **A dialog that is opened again must not start from what it showed last time.** The first check
+  run chose a file within a moment of reopening the import dialog and got no older-copy warning: the
+  dialog still held the earlier opening's picture of the hunt that was open. Each opening now starts
+  from nothing.
+- A file name sent with a download is the server's, not the page's: the browser saved
+  `trackhounds-<slug>-<stamp>.db` whatever name the page asked for.
+
+Verification:
+
+- 191 backend tests pass, 6 of them new: export onto a drive (the folder, the name with characters
+  Windows refuses, one plain file, a second export not overwriting the first, a file that is no hunt
+  not listed), a file from a drive opened with the open hunt kept, a chosen file looked at before it
+  is opened and a refused file leaving nothing behind, a new installation left without empty copies,
+  a file from a newer version refused on all five ways in, and the endpoints as the pages use them.
+- From the built jar, two servers as two computers (the sample hunt on one, a new installation on
+  the other) sharing a folder as the flash drive, 55 browser checks: export from Home with the
+  drive plugged in while the dialog was open; import on the new installation; everything the hunt
+  holds identical on both (hunt, 48 dogs, 688 crosses, 169 hunting and trailing scores, scratches,
+  awards, judges, standings); scoring on the second, export, import back on the first with the open
+  hunt kept; the older-copy warning; keep without opening; a chosen file; a file that is no hunt; a
+  newer file; the drive taken out with the dialog open; and both new awards given through the page.
+  Four more for Save somewhere else in a browser: the file, its name and that it is a hunt.
+- The Backups page and Home were captured from the JavaFX window and render as in Edge.
+- `docs/screenshots/`: `export-hunt.png` and `import-hunt.png` are new; `backups.png`, `home.png`
+  and `awards.png` were retaken.
+
+Not verified:
+
+- **A real flash drive: answered by the author the same day.** This computer had none during the
+  checks (two fixed disks and a mapped drive, which the detection correctly leaves out), so the list
+  of drives was exercised with a folder standing in. The author then plugged one in: "It seems to
+  be working it detected the flash drive I plugged in." Whether the export onto it and an import on
+  another computer were also done was not said. If some other stick is not listed, Save somewhere
+  else and Choose a file do the job.
+- **The dialogs in the application window.** They were driven in Edge. The window's own parts of
+  the path, the file window behind Choose a file and the Save window with its new "Saved to"
+  message, need a try by hand.
+
+Told what was still untried by hand (the import on a second computer, the application's own file
+and Save windows) and that a word would commit, push and release it as `v3.4.0`, the author
+answered: "Everything looks good to me". The release is `v3.4.0`: new dialogs and buttons, no rule
+or data change (the schema version stays 5).
+
 ### 💡 Ideas / parking lot
 
 - Score a dog's crosses again when its stake is changed by hand on Edit dog (assumption A8 of iteration
@@ -1248,10 +1359,11 @@ Still open after the release:
   which is where Save and Cancel are on the long forms. Move the messages to the top right, or make
   them let clicks through.
 
-- Refuse a database that is newer than the application: at start-up and on restore or import, compare
-  the file's schema version with the highest script the application carries and say "this file was
-  written by a newer TrackHounds, update first" instead of opening it by the old rules (found
-  2026-11-30 with a 3.2.0 file in 3.1.0). It only protects versions from the one that adds it onwards.
+- Refuse a database that is newer than the application **at start-up** too. On import, open and
+  restore it is refused since iteration 16; an installed copy that is put back to an older version on
+  the same data folder still starts on the newer database and shows it by the old rules.
+- Two computers scoring the same hunt cannot be merged: an imported file replaces what is open. If
+  hunts are ever scored on two computers at once, that is its own piece of work.
 
 - The Maven build runs `npm ci` every time, which deletes `frontend/node_modules` before reinstalling
   it. On this Windows machine that fails now and then (`ENOTEMPTY`, most likely another program holding
@@ -1282,7 +1394,8 @@ git tag v3.3.0 && git push origin v3.3.0       # CI builds and publishes the rel
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
-`--trackhounds.desktop.enabled=false`, `--trackhounds.desktop.window=javafx|browser` (also as system
+`--trackhounds.desktop.enabled=false`, `--trackhounds.desktop.window=javafx|browser`,
+`--trackhounds.transfer.drives=<folder>` (a folder offered as if it were a flash drive) (also as system
 properties or `TRACKHOUNDS_*` environment variables); `-Dtrackhounds.desktop.capture=<dir>` saves a PNG of
 every page from the JavaFX window and quits.
 
@@ -1297,6 +1410,10 @@ every page from the JavaFX window and quits.
 - One writer at a time (SQLite): fine for a single operator; not designed for several scorers entering
   data at once from different computers.
 - Data from version 2 (Docker volume) is not migrated.
+- Export lists the drives Windows calls removable (USB sticks, memory cards). An external hard disk
+  is not listed; Save somewhere else reaches it.
+- Importing a hunt replaces the hunt that is open (which goes to past hunts). The scoring of two
+  computers is not merged.
 - A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
   earlier, which show it without those scores and without a warning. Update before loading it.
 - A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.

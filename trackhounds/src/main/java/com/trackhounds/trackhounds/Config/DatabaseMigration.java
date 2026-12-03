@@ -5,10 +5,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfoService;
@@ -19,6 +22,8 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.orm.jpa.EntityManagerFactoryDependsOnPostProcessor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 /**
@@ -136,6 +141,58 @@ public class DatabaseMigration implements InitializingBean {
   static void reset(String jdbcUrl) {
     Flyway.configure().dataSource(jdbcUrl, null, null).cleanDisabled(false).load().clean();
     LOG.info("Database reset: every table dropped before the migrations");
+  }
+
+  private static final Pattern SCRIPT_NAME = Pattern.compile("V(\\d+)__.*\\.sql");
+  private static volatile Integer latestVersion;
+
+  /**
+   * The schema version this application writes: the number of the newest
+   * script in {@code db/migration}. 0 when the scripts cannot be listed, which
+   * callers take as "do not know".
+   */
+  public static int latestVersion() {
+    Integer known = latestVersion;
+    if (known == null) {
+      int newest = 0;
+      try {
+        for (Resource script : new PathMatchingResourcePatternResolver().getResources(SCRIPTS + "/V*__*.sql")) {
+          Matcher name = SCRIPT_NAME.matcher(String.valueOf(script.getFilename()));
+          if (name.matches()) {
+            newest = Math.max(newest, Integer.parseInt(name.group(1)));
+          }
+        }
+      } catch (IOException | RuntimeException e) {
+        LOG.warn("The migration scripts could not be listed", e);
+      }
+      latestVersion = known = newest;
+    }
+    return known;
+  }
+
+  /**
+   * The schema version a database is at: the newest script that was applied to
+   * it. 0 for a file from before schema versioning (TrackHounds 3.0 and its
+   * release candidates), which every version can read.
+   */
+  public static int versionOf(Connection connection) throws SQLException {
+    if (!LegacySchemaMigration.tableExists(connection, "flyway_schema_history")) {
+      return 0;
+    }
+    try (Statement statement = connection.createStatement();
+        ResultSet row = statement.executeQuery("select max(cast(version as integer)) from flyway_schema_history where success = 1 and version is not null")) {
+      return row.next() ? row.getInt(1) : 0;
+    }
+  }
+
+  /**
+   * Whether a database was written by a newer TrackHounds than this one. Such
+   * a file opens, but this version would show it by its own, older rules and
+   * leave out what it does not know about, so it is refused instead.
+   */
+  public static boolean isNewer(Connection connection) throws SQLException {
+    int latest = latestVersion();
+    return latest > 0 && versionOf(connection) > latest;
   }
 
   /** A consistent copy of the database, written with {@code VACUUM INTO}. */

@@ -179,15 +179,22 @@ Dogs withdrawn from the hunt, with the time, the judge and the reason, and the f
 
 #### Awards
 
-Special awards given to a dog outside the scoring, such as Best Mouth or Classiest Hound: the name of the award, the
-dog that won it and an optional note. They print on the Special awards sheet, on the hunt summary and beside the dog
+Special awards given to a dog outside the scoring, such as Best Mouth or Classiest Hound, and Best in Show or Best
+Opposite Sex from the bench show (these four are one click each): the name of the award, the dog that won it and an
+optional note. They print on the Special awards sheet, on the hunt summary and beside the dog
 on the final standings; the report builder has an Awards column for custom sheets.
 
 #### Backups
 
-Backups, restores and past hunts, all while the application runs. `Save a backup` writes a copy to the backups folder,
-`Download a copy` saves one wherever you choose, and any backup or uploaded file can be restored (a safety copy is taken
-first). `Save current hunt` keeps a finished hunt in the past-hunts library, from where it can be opened again or deleted.
+Moving a hunt to another computer, backups and past hunts, all while the application runs.
+
+- **Export** (`Export this hunt` here, `Export hunt` on Home) lists the flash drives that are plugged in and saves the
+  whole hunt onto one as a single file; `Save somewhere else` opens the Save window for any other place.
+- **Import** (`Import a hunt` here, and on Home when no hunt is open yet) lists the hunt files found on the drive with
+  what is in them and opens the one you choose. The hunt that was open is saved to past hunts first. A file written by a
+  newer TrackHounds is refused with a message to update.
+- `Save a backup` writes a copy to the backups folder, and any backup can be restored (a safety copy is taken first).
+- `Save current hunt` keeps a finished hunt in the past-hunts library, from where it can be opened again or deleted.
 
 ![Backups and past hunts](docs/screenshots/backups.png)
 
