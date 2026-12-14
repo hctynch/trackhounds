@@ -11,7 +11,12 @@ import { ASK } from '../../lib/reports';
  *
  * Sheet options: `defaults` are the answers the asked controls start with; `showOfficials` prints
  * the President and Master of Hounds in the header; `appendAwards` and `appendJudges` list the
- * special awards and the judges under the table; `landscape` turns the page for a wide sheet.
+ * special awards and the judges under the table; `landscape` turns the page sideways. A landscape
+ * sheet is set in smaller type, for many narrow columns, unless it says `compact: false`.
+ *
+ * A dog entered as a One Day Option is marked beside its name on every sheet without being asked
+ * for (see toCells in lib/reports.js). The sheets that print a dog by its number alone have a
+ * One Day Option column instead, left out while no dog on the sheet is one.
  */
 const define = (id, group, definition) => ({ id, group, builtin: true, description: '', ...definition });
 
@@ -57,13 +62,15 @@ const builtinReports = [
   define('top-dogs-overall', 'Whole hunt', {
     name: 'Grand total points',
     description:
-      'The final placings by grand total points (GTP): every day of speed and drive plus endurance, and the hunting and trailing scores. Top 40 unless changed, with the special awards and the judges underneath. Scratched dogs are not placed.',
+      'The final placings by grand total points (GTP): every day of speed and drive plus endurance, and the hunting and trailing scores. Top 40 unless changed, with the special awards and the judges underneath. Registration numbers are printed when dogs have them. Scratched dogs are not placed. Prints landscape.',
     dataset: 'dogs',
     columns: [
       { key: 'place' },
       { key: 'number', label: 'Dog #' },
       { key: 'total', label: 'GTP', bold: true },
       { key: 'name' },
+      // The dog's number with another organization: printed once a dog on the sheet has one.
+      { key: 'registrationNumber', label: 'Reg. no.', whenFilled: true },
       { key: 'stake', auto: true },
       { key: 'sire' },
       { key: 'dam' },
@@ -77,6 +84,10 @@ const builtinReports = [
     showOfficials: true,
     appendAwards: true,
     appendJudges: true,
+    // Asked for on 2026-12-13: the page turned sideways, so names, sires, dams and owners have
+    // room on one line each. The type stays the size of the other sheets.
+    landscape: true,
+    compact: false,
   }),
   define('daily-score-sheet', 'Whole hunt', {
     name: 'Daily score sheet',
@@ -94,6 +105,7 @@ const builtinReports = [
       { key: 'enduranceDay*' },
       { key: 'endurance', label: 'Total', group: 'Endurance' },
       { key: 'total', label: 'Grand total', bold: true },
+      { key: 'oneDayOption', whenFilled: true },
       { key: 'scratch' },
     ],
     filters: { day: null, stake: ASK, limit: null, includeScratched: true, scoredOnly: false, splitByStake: false },
@@ -123,7 +135,7 @@ const builtinReports = [
     name: 'All dogs, all days',
     description: 'Speed and drive and endurance for every dog on every day, in dog number order, with the grand total. The Daily score sheet is the fuller version, with hunting and trailing.',
     dataset: 'dogs',
-    columns: [{ key: 'number' }, { key: 'sdDay*' }, { key: 'enduranceDay*' }, { key: 'total', bold: true }],
+    columns: [{ key: 'number' }, { key: 'sdDay*' }, { key: 'enduranceDay*' }, { key: 'total', bold: true }, { key: 'oneDayOption', whenFilled: true }],
     filters: { day: null, stake: 'ALL', limit: null, includeScratched: true, scoredOnly: false, splitByStake: false },
     sort: { key: 'number', direction: 'asc' },
     title: 'All dogs, all days',
@@ -148,7 +160,7 @@ const builtinReports = [
   }),
   define('judge-summary', 'Whole hunt', {
     name: 'Judge summary',
-    description: 'Crosses and dogs scored by every judge, per day, with the hunting and trailing scores they gave and the scratches they recorded.',
+    description: 'Crosses and dogs scored by every judge, per day, with the hunting and trailing scores they gave, the scratches they recorded, and how many dog numbers in their crosses are not registered.',
     dataset: 'judges',
     columns: [
       { key: 'number' },
@@ -159,10 +171,30 @@ const builtinReports = [
       { key: 'huntingScores' },
       { key: 'trailingScores' },
       { key: 'scratches' },
+      { key: 'unregisteredDogs', whenFilled: true },
     ],
     filters: { day: null, stake: 'ALL', limit: null },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Judge summary',
+  }),
+  define('unregistered-dogs', 'Details', {
+    name: 'Unregistered dogs in crosses',
+    description:
+      "Judge by judge, the crosses with a dog number that is not registered: the number, its place in the cross, and the cross as it was entered with that number in brackets. The list to go through with the judges; a cross drops off it when it is corrected.",
+    dataset: 'unregistered',
+    columns: [
+      { key: 'judgeNumber' },
+      { key: 'judgeName' },
+      { key: 'day' },
+      { key: 'time' },
+      { key: 'dogNumber', label: 'Dog #', bold: true },
+      { key: 'position' },
+      { key: 'crossDogs' },
+      { key: 'status' },
+    ],
+    filters: { day: ASK, dayAllowAll: true, limit: null, dogNumber: null, judgeNumber: null },
+    sort: { key: 'rank', direction: 'asc' },
+    title: 'Unregistered dogs in crosses, {day}',
   }),
   define('scores-for-one-dog', 'Details', {
     name: 'Scores for one dog',
@@ -190,6 +222,25 @@ const builtinReports = [
     filters: { day: ASK, dayAllowAll: true, stake: 'ALL', limit: null, dogNumber: null, judgeNumber: null, splitByStake: false },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Hunting and trailing scores, {day}',
+  }),
+  // The entries on their own, without a score on the page (asked for on 2026-12-13).
+  define('dog-list', 'Lists', {
+    name: 'Dog list',
+    description: 'Every dog entered, in number order: number, name, sire, dam and owner. No scores.',
+    dataset: 'dogs',
+    columns: [{ key: 'number', label: 'Dog #' }, { key: 'name' }, { key: 'sire' }, { key: 'dam' }, { key: 'owner' }],
+    filters: { day: null, stake: ASK, limit: null, includeScratched: true, scoredOnly: false, splitByStake: false },
+    sort: { key: 'number', direction: 'asc' },
+    title: 'Dog list, {stake}',
+  }),
+  define('judge-list', 'Lists', {
+    name: 'Judge list',
+    description: 'The judges of the hunt in number order: number and name, and the member PIN when one is entered. No scores.',
+    dataset: 'judges',
+    columns: [{ key: 'number', label: 'Judge #' }, { key: 'name' }, { key: 'memberPin', whenFilled: true }],
+    filters: { day: null, stake: 'ALL', limit: null },
+    sort: { key: 'rank', direction: 'asc' },
+    title: 'Judge list',
   }),
 ];
 

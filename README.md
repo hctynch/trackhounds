@@ -142,24 +142,37 @@ change before anything is saved, writes a backup first, and leaves points a judg
 
 #### Dogs
 
-- **All dogs**: every registered dog with its stake, owner, sire, dam and points. Edit or remove a dog from the row;
+- **All dogs**: every registered dog with its stake, owner, sire, dam and points, its registration number once
+  one dog has one, and a **One Day Option** tag beside the dogs entered that way. Edit or remove a dog from the row;
   removing asks for confirmation. Editing can change the dog's number; its scores and scratches move with it.
 - **Add dogs**: register several dogs at once. Arrow keys move between cells, and sire and dam suggest names already
   typed on the page. Dogs take their stake from the hunt's number ranges. `Import CSV` reads an entry list with the
-  columns `number, name, stake, sire, dam, owner, owner town, owner state` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
+  columns `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
+  The registration number is the dog's number with another organization: optional, letters and digits as typed. It
+  is printed on Grand total points when dogs have one and is a column the report builder offers.
+  The box at the end of a row marks the dog as a **One Day Option**: every sheet that prints the dog says so beside
+  it. It is a mark only and does not change the scoring.
 
 ![Registering dogs](docs/screenshots/add-dogs.png)
 
 #### Judges
 
 The judges of the hunt. Adding and editing happens in a small dialog; scores are recorded against the judge number.
+Beside each judge the page lists the crosses they reported with a **dog number that is not registered**: the number was
+skipped on score entry and has no points. Each line opens the cross, where the right number is typed over it, the dog
+is registered, or the row is emptied. The sheet **Unregistered dogs in crosses** prints the same list for the judges,
+and **Judge list** prints the judges on their own, without scores.
+
+![The judges, with the crosses to check](docs/screenshots/judges.png)
 
 #### Scores
 
 - **Enter scores**: one cross at a time. Pick the day, enter the start time (the first cross of the day sets it), the
   cross time and the judge, then the dogs in crossing order. Times can be typed without the colon (0600, 1300). Points
   fill in from the hunt's scoring (standard, or pack scoring with a minimum) and can be changed per dog. Enter moves to
-  the next box and the arrow keys move in every direction. The crosses typed in last are listed under the form.
+  the next box and the arrow keys move in every direction. The crosses typed in last are listed under the form. A dog
+  number that is not registered is registered on the spot or skipped; skipped, it is kept with the cross, without
+  points, and shown to its judge on the Judges page.
 - **Hunting and trailing**: single scores a judge gives one dog. Choose hunting or trailing and the day, then type the
   time, the judge, the dog and the points; Enter moves from box to box and saves. The scores of the day are listed
   beside the form, where each can be corrected or deleted. Every score counts in full and goes on the dog's grand total.
@@ -200,17 +213,20 @@ Moving a hunt to another computer, backups and past hunts, all while the applica
 
 #### Reports
 
-Printable sheets, grouped into daily, whole-hunt and detail reports: daily speed and drive (one day ranked by speed
+Printable sheets, grouped into daily, whole-hunt and detail reports and lists: daily speed and drive (one day ranked by speed
 and drive only), **Grand total points** (the final placings, top 40 unless changed, with the special awards and the
-judges underneath), the **Daily score sheet** (every dog with hunting, trailing, speed and drive and endurance for each
+judges underneath; landscape), the **Daily score sheet** (every dog with hunting, trailing, speed and drive and endurance for each
 day, the grand total and the scratch; landscape), overall speed and drive, a one-page hunt summary, scratches, special
-awards, a judge summary, the scores of one dog or one judge, and the hunting and trailing scores. Each report has a
+awards, a judge summary, the scores of one dog or one judge, the hunting and trailing scores, the unregistered dogs
+in crosses, judge by judge, and two lists without scores: the **Dog list** (number, name, sire, dam, owner) and the
+**Judge list**. Each report has a
 preview with its options and a `Print` button that uses the normal Windows print dialog. A scratched dog keeps its
-daily scores but has 0 for the totals of the hunt and is not placed.
+daily scores but has 0 for the totals of the hunt and is not placed. A dog entered as a One Day Option is marked
+beside its name on every sheet.
 
-`New report` opens the **report builder**: choose the rows (dogs, scores, hunting and trailing scores, scratches, judges or awards), tick the columns in
+`New report` opens the **report builder**: choose the rows (dogs, scores, hunting and trailing scores, scratches, judges, awards or unregistered dogs in crosses), tick the columns in
 print order, decide which filters are fixed and which are asked when the sheet is opened (day, stake, number of rows,
-a dog or a judge), a sort and a title, and watch the sheet in the live preview. Saved reports appear under
+a dog or a judge), a sort and a title, whether the page is turned sideways and whether the type is smaller, and watch the sheet in the live preview. Saved reports appear under
 `Custom reports` and survive a new hunt. Every built-in sheet has a `Customise` button that opens the builder with
 that sheet filled in.
 

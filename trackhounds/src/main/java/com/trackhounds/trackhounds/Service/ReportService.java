@@ -60,7 +60,8 @@ public class ReportService {
 
   /**
    * One row per judge: crosses and dogs scored per day, totals, the hunting
-   * and trailing scores the judge gave, and the scratches the judge recorded.
+   * and trailing scores the judge gave, the scratches the judge recorded, and
+   * how many dog numbers in the judge's crosses are not registered.
    * Judges without any entry are included so the sheet shows who did not score.
    */
   public List<Map<String, Object>> getJudgeSummary() {
@@ -70,6 +71,7 @@ public class ReportService {
     List<CategoryScore> categoryScores = categoryScoreRepository.findAll();
     List<JudgeEntity> judges = new ArrayList<>(judgeRepository.findAll());
     judges.sort(Comparator.comparingInt(JudgeEntity::getNumber));
+    List<Map<String, Object>> unregistered = dogService.getUnregisteredDogs();
 
     List<Map<String, Object>> rows = new ArrayList<>();
     for (JudgeEntity judge : judges) {
@@ -101,6 +103,7 @@ public class ReportService {
       row.put("huntingScores", countOf(categoryScores, ScoreCategory.HUNTING, judge.getNumber(), null));
       row.put("trailingScores", countOf(categoryScores, ScoreCategory.TRAILING, judge.getNumber(), null));
       row.put("scratches", (int) scratches.stream().filter(s -> s.getJudgeNumber() == judge.getNumber()).count());
+      row.put("unregisteredDogs", (int) unregistered.stream().filter(u -> Integer.valueOf(judge.getNumber()).equals(u.get("judgeNumber"))).count());
       rows.add(row);
     }
     return rows;
@@ -143,6 +146,7 @@ public class ReportService {
     counts.put("allAgeDogs", (int) dogs.stream().filter(d -> d.getStake() == StakeType.ALL_AGE).count());
     counts.put("derbyDogs", (int) dogs.stream().filter(d -> d.getStake() == StakeType.DERBY).count());
     counts.put("scratchedDogs", (int) dogs.stream().filter(DogEntity::isScratched).count());
+    counts.put("oneDayOptionDogs", (int) dogs.stream().filter(DogEntity::isOneDayOption).count());
     counts.put("judges", (int) judgeRepository.count());
     counts.put("crosses", countCrosses(scores));
     counts.put("scores", scores.size());
@@ -176,12 +180,19 @@ public class ReportService {
     }
     summary.put("placings", placings);
 
+    // The dogs entered as a One Day Option, so the scratches can say so beside the dog as the placings do.
+    Set<String> oneDayOption = new HashSet<>();
+    for (DogEntity dog : dogs) {
+      if (dog.isOneDayOption())
+        oneDayOption.add(dog.getNumber());
+    }
     List<Map<String, Object>> scratchRows = new ArrayList<>();
     for (Scratch scratch : scratches) {
       Map<String, Object> row = new LinkedHashMap<>();
       row.put("day", scratch.getDay());
       row.put("dogNumber", scratch.getDogNumber());
       row.put("dogName", scratch.getDogName());
+      row.put("oneDayOption", oneDayOption.contains(scratch.getDogNumber()));
       row.put("time", scratch.getTime());
       row.put("judgeNumber", scratch.getJudgeNumber());
       row.put("reason", scratch.getReason());
@@ -228,6 +239,7 @@ public class ReportService {
       row.put("owner", dog.get("owner"));
       row.put("totalPoints", points);
       row.put("scratched", dog.get("scratched"));
+      row.put("oneDayOption", dog.get("oneDayOption"));
       into.add(row);
     }
   }

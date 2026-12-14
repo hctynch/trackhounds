@@ -164,6 +164,18 @@ public class DogController {
   }
 
   /**
+   * The dog numbers that were skipped in a cross because they are not
+   * registered, judge by judge: what the Judges page lists beside each judge.
+   *
+   * @return one row per number: the cross (id, day, time, judge), the number,
+   *         its place in the cross, and whether it has been registered since
+   */
+  @GetMapping("/crosses/unregistered")
+  public List<Map<String, Object>> getUnregisteredDogs() {
+    return dogService.getUnregisteredDogs();
+  }
+
+  /**
    * One cross with its dogs in crossing order; 404 when it does not exist.
    *
    * @param id id of the cross

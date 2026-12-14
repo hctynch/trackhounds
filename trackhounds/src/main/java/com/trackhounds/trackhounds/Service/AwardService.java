@@ -139,12 +139,14 @@ public class AwardService {
     row.put("notes", award.getNotes());
     row.put("dogNumber", award.getDogNumber());
     row.put("dogName", dog == null ? null : dog.getName());
+    row.put("registrationNumber", dog == null ? null : dog.getRegistrationNumber());
     row.put("stake", dog == null ? null : dog.getStake());
     row.put("owner", dog == null ? null : dog.getOwner());
     row.put("ownerLocation", dog == null ? null : dog.ownerLocation());
     row.put("sire", dog == null ? null : dog.getSire());
     row.put("dam", dog == null ? null : dog.getDam());
     row.put("scratched", dog != null && dog.isScratched());
+    row.put("oneDayOption", dog != null && dog.isOneDayOption());
     return row;
   }
 }

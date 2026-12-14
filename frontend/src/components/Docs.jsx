@@ -101,10 +101,10 @@ function Docs() {
                   <span className="font-medium">Create the hunt</span> from Home: title, dates, city and state, president and Master of Hounds, number of days (1 to 4), scoring interval in minutes, first-dog points, point step, standard or pack scoring, and stake. In a dual stake hunt, number ranges give every dog its stake from its number.
                 </li>
                 <li>
-                  <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference.
+                  <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference. The Judge list under Reports prints the judges on their own.
                 </li>
                 <li>
-                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner, owner town, owner state</Code> (the last two are optional). Leading zeros count: 0 and 00 are different dogs.
+                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option</Code> (the last four are optional). Leading zeros count: 0 and 00 are different dogs. The registration number is the dog&apos;s number with another organization, letters and digits as that organization writes it; leave it empty when the hunt does not use them. Where dogs have one it is shown in the dog list and printed on the Grand total points sheet. Tick One Day Option, the box at the end of the row, for a dog entered that way: every sheet that prints the dog says so beside it, and the scoring is not changed by it. The Dog list under Reports prints the dogs entered with number, name, sire, dam and owner.
                 </li>
               </QuickStartPhase>
               <QuickStartPhase title="Each day">
@@ -112,7 +112,11 @@ function Docs() {
                   <span className="font-medium">Set the start time</span> with the first cross of the day on Enter scores. Every later cross that day is scored in intervals from it.
                 </li>
                 <li>
-                  <span className="font-medium">Enter each cross</span>: day, cross time, judge, then the dogs in crossing order. Times can be typed without the colon (<Code>0600</Code>, <Code>1300</Code>). Enter moves to the next box: from the time to the judge, then down the dog numbers; on an empty dog row it moves to Save cross, and Enter there saves. Points fill in from the hunt&apos;s scoring and can be typed over. An unregistered dog can be registered on the spot or skipped, and the other dogs keep their places. The crosses typed in last are listed under the form.
+                  <span className="font-medium">Enter each cross</span>: day, cross time, judge, then the dogs in crossing order. Times can be typed without the colon (<Code>0600</Code>, <Code>1300</Code>). Enter moves to the next box: from the time to the judge, then down the dog numbers; on an empty dog row it moves to Save cross, and Enter there saves. Points fill in from the hunt&apos;s scoring and can be typed over. A dog number that is not registered can be registered on the spot or skipped, and the other dogs keep their places. A skipped number gets no points, but it stays with the cross: the{' '}
+                  <Link to="/judges/all" className="font-medium text-pine-700 hover:underline">
+                    Judges
+                  </Link>{' '}
+                  page shows the cross next to its judge until it is corrected. The crosses typed in last are listed under the form.
                 </li>
                 <li>
                   <span className="font-medium">Enter the hunting and trailing scores</span> on{' '}
@@ -133,7 +137,7 @@ function Docs() {
                   <span className="font-medium">Enter the special awards</span> on the <Link to="/awards" className="font-medium text-pine-700 hover:underline">Awards</Link> page: the name of the award and the number of the dog that won it. Best Mouth, Classiest Hound and, from the bench show, Best in Show and Best Opposite Sex are one click each; any other name can be typed.
                 </li>
                 <li>
-                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column for your own sheets.
+                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath; it prints landscape), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column, a Registration no. column and a One Day Option column for your own sheets, and says for each sheet whether the page is turned sideways.
                 </li>
                 <li>
                   <span className="font-medium">Save a backup</span> on the <Link to="/data" className="font-medium text-pine-700 hover:underline">Backups</Link> page at the end of each day. The same page keeps finished hunts as past hunts, so a hunt can be opened again later.
@@ -155,6 +159,10 @@ function Docs() {
                 <dt className="font-medium">A wrong cross</dt>
                 <dd className="text-ink-muted">
                   View scores lists the crosses of one day with their dogs, 50 to a page, and opens on the latest day scored; choose the day, or type the dog or judge number, to find the cross. Choose Edit on the cross to correct its day, time, judge, dogs or points; to take one dog out, empty its row. Delete removes the whole cross. Every dog&apos;s points are recalculated.
+                </dd>
+                <dt className="font-medium">A dog number nobody knows</dt>
+                <dd className="text-ink-muted">
+                  A number in a cross that is not registered and was skipped has no points. The Judges page lists these crosses next to each judge, and Reports has the sheet Unregistered dogs in crosses to print and go through with them: the number, its place, and the cross as it was entered with that number in brackets. When the judge has said which dog it was, open the cross from the Judges page and type the right number over it, register the dog, or empty the row if no dog was there; then save. The dog gets the points of its place and the cross leaves the list. Registering the dog elsewhere does not score it: the cross has to be opened and saved once.
                 </dd>
                 <dt className="font-medium">A wrong hunting or trailing score</dt>
                 <dd className="text-ink-muted">

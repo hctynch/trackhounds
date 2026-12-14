@@ -148,7 +148,83 @@ How the correction of the stakes works, for reference:
 - After the points, each affected dog's day is counted again (which cross of an interval is the highest,
   the day's speed and drive, the points that break a tie) and its total is worked out again.
 
+### Registration numbers, and unregistered dogs shown to the judges, 2026-12-13
+
+Two requests from the author. A dog gets an optional **registration number**: "This number is used by
+other organizations but not all hunts use them, so it doesn't need to be required. It will be some
+string of letters and numbers. This number needs to show next to the dogs if entered and it should
+show on the GTP report if it is entered and be an option to add to reports." And the cross with a dog
+that is not registered, which so far only the score keeper was warned about, should also reach the
+judge: "They'd also like the cross to show next to the judges if it has a dog that isn't registered
+that way the judge can easily see it and correct it if possible. This would probably be easiest to
+show on the judges page and possibly a judge report with crosses that had dogs that weren't
+registered."
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q43 | A dog has an **optional registration number**, letters and digits. It is shown with the dog where it is entered, printed on the Grand total points sheet when dogs have one, and can be added to any sheet. | `DogEntity.registrationNumber` (schema version 6). Add dogs (last column), Edit dog, the register-on-the-spot dialog and the CSV import take it; the dog list shows it. A `registrationNumber` column in the datasets `dogs`, `scores`, `categoryScores`, `scratches` and `awards`; on the built-in Grand total points sheet with `whenFilled`. How it is stored and where else it shows: A13, A14. |
+| Q44 | A cross with a **dog number that is not registered is shown next to its judge**, on the Judges page and on a sheet for the judges. | Skip on the score entry page now keeps the number with the cross (`UnregisteredDog`, table `unregistered_dog`). `GET /dogs/crosses/unregistered` lists them judge by judge; the Judges page shows each judge's crosses with a link to correct them; the built-in sheet "Unregistered dogs in crosses" (dataset `unregistered`) prints the list, and the Judge summary counts them. What a kept number means and how it is settled: A15 to A19. |
+
+How a number that is not registered travels, for reference:
+
+- **Score entry.** A number without a dog stops the save, as before: register the dog on the spot, or
+  **Skip**. A skipped row is sent apart from the scored dogs, as `unregisteredNumbers` with
+  `unregisteredPositions` (its place among all the rows of the cross, from 0). The dogs behind it keep
+  their places and points (Q9), so nothing about anyone's score changes by keeping it.
+- **Stored** in `unregistered_dog` (cross, place, number). A cross answers with two lists: `scores` as
+  before, and `unregistered` (`id`, `position`, `dogNumber`, `registered`, `dogName`, `stake`).
+  `position` counts from 1 over both lists together, so the cross reads in crossing order whichever list
+  a row comes from (`crossEntries` in `lib/crosses.js`).
+- **Shown** on the Judges page beside the judge ("day 1, 07:10: dog 99 not registered", with the cross
+  as entered, the number in brackets), in View scores at its place in the cross, in the last crosses
+  entered, on the sheet and as a count on the Judge summary.
+- **Settled** on the Edit cross page, which opens with the number back in its row, still skipped: type
+  the right number over it, register the dog there, or empty the row; saving replaces the cross and its
+  kept numbers. Deleting the cross removes them too.
+
+### Lists without scores, Grand total points in landscape, and the One Day Option, 2026-12-13
+
+Four more requests from the author on the same day: "They want a default report to just print the judge
+lists without the scores just the judge information. There is also a request to have the GTP report print
+in Landscape instead of portrait. Add a report to just print all the dogs only the number, name, sire, dam,
+and owner. We also need a field to check beside a dog being entered that says they are a \"One Day Option\"
+if they are marked as a \"One Day Option\" it should show on the reports where that dog is printed."
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q45 | A built-in sheet prints **the judges on their own**: the judge information, no scores. | "Judge list" (`judge-list`, dataset `judges`): number, name, and the member PIN when one is entered. What it lists: A23. |
+| Q46 | **Grand total points prints landscape** instead of portrait. | `landscape: true` on the sheet; the page is turned by the browser's print rule and, in the application window, by the print bridge. The type keeps its size: A25. |
+| Q47 | A built-in sheet prints **all the dogs with only the number, name, sire, dam and owner**. | "Dog list" (`dog-list`, dataset `dogs`), in number order. What it lists: A24. |
+| Q48 | A dog can be ticked as a **"One Day Option"** where it is entered, and the sheets that print the dog show it. | `DogEntity.oneDayOption` (schema version 7). A box on Add dogs (last column), Edit dog, the register-on-the-spot dialog and a tenth CSV column; a tag in the dog list. Every sheet marks the dog "(One Day Option)" beside its name (`toCells` in `lib/reports.js`, `dogLabel` for the hunt summary); a `oneDayOption` column in the datasets `dogs`, `scores`, `categoryScores`, `scratches` and `awards`. What the mark means and how it prints: A20 to A22. |
+
 ## 3. Questions still open
+
+From 2026-12-13, the second set of requests (Q45 to Q48 above). As before, these are the choices of the
+build, **built on an assumption** and listed to the author with the summary of the work. A20 is the one
+that matters for the results; the others are about what a sheet shows.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A20 | The One Day Option is **a mark and nothing else**. The request asked for a box to tick and for the mark on the sheets; it did not say that such a dog is scored or placed differently, so it is not: its crosses count on every day they are entered, it has endurance, it is ranked and placed with the other dogs, and it is in every count. The program does not know which day is the dog's day and does not hold it to one. If a One Day Option dog must stay out of the final placings, or count on one day only, that is a rule to be given. | `DogEntity.oneDayOption` is read by no scoring code; `OneDayOptionTest.itDoesNotChangeWhatADogScores`. |
+| A21 | **How it prints**: "(One Day Option)" after the dog's name, on every built-in sheet and every custom one, without the sheet asking for it, as "(scratched)" is. A sheet without a name column marks the dog's number instead. The two built-in sheets that list dogs by number alone (Daily score sheet; All dogs, all days) have a One Day Option column that says Yes, and is left out while no dog on the sheet is one. A custom sheet that has the column is not marked on the name as well. The hunt summary marks the dog in its placings, awards and scratches and counts the One Day Option dogs when there are any. The words are printed in full; no abbreviation was given. | `lib/reports.js` (`toCells`, `appendixSections`), `Reports/format.js`, `builtin.js`, `HuntSummaryReport.jsx`. |
+| A22 | **Where it is ticked and seen on the screen**: the last box of a row on Add dogs (after the registration number, so a hunt that does not use it types a row as before), Edit dog, the dialog that registers a dog from a cross, and a tenth CSV column (`yes`, `y`, `x`, `1` or `true`; empty or `no` for the others; anything else is reported and the row skipped). The dog list shows a tag beside the name. The standings on Home, View scores, the scratch sheet and the Awards page do not show it: they are pages, not sheets. | `AddDogs.jsx`, `EditDog.jsx`, `ScoreEntry.jsx`, `Dogs.jsx`, `csv.js` (`normalizeYesNo`). |
+| A23 | The **Judge list** prints every judge in number order, whether they have recorded anything or not, with the **member PIN when at least one judge has one**. "Just the judge information" is the three things a judge has here: number, name, PIN. If the PIN should not be on paper, the column comes off the sheet. | `builtin.js` (`judge-list`). |
+| A24 | The **Dog list** has exactly the five columns that were named: no stake, no town, no registration number, no points. It lists every dog in number order, scratched dogs included and marked, and asks for the stake so that a dual hunt can print one list per stake (all dogs unless chosen). Both lists are in a group of their own, "Lists", under Daily on the Reports page. | `builtin.js` (`dog-list`), `Reports.jsx`. |
+| A25 | Grand total points in landscape **keeps the type size of the other sheets**. The Daily score sheet, the other landscape sheet, is set smaller because of its many number columns; the placings have room once the page is turned. The report builder therefore has two boxes where it had one ("Print landscape" and "Smaller type"); a custom sheet saved as a wide sheet before keeps both. A custom copy of Grand total points made before this change is a copy of the portrait sheet and stays portrait until the box is ticked. | `builtin.js` (`compact: false`), `ReportGenerator.jsx`, `ReportBuilder.jsx`. |
+
+From 2026-12-13 (registration numbers, and unregistered dogs shown to the judges; Q43 and Q44 above).
+The two requests said what was wanted and left the detail to the build. These are its choices, **built
+on an assumption** and listed to the author with the summary of the work. Each is easy to change.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A13 | The registration number is **free text, kept as typed** (no change of case, spaces around it dropped), **40 characters at most**, and **not checked against other dogs**: two dogs may carry the same one. It never identifies a dog here; the dog number does. | `DogEntity.tidyRegistrationNumber`, `REGISTRATION_NUMBER_LENGTH`; `DogService.createDogs`, `editDog`. |
+| A14 | **Where it shows without being asked for**: a column in the dog list once one dog has one, and the Grand total points sheet with its special awards underneath. The daily sheets, the Daily score sheet and View scores do not show it; the report builder offers the column for any sheet about dogs. In a CSV file it is a ninth column, or a header such as `registration number`, `reg no` or `registry`. The dog list is still searched by dog number only. | `Dogs.jsx`, `builtin.js` (`top-dogs-overall`), `reports.js` (`appendixSections`), `csv.js`. |
+| A15 | **Skip keeps the number.** Until now a skipped number was not saved anywhere; the cross was stored without it and nothing could be shown to anyone afterwards. It is now kept with the cross at its place, without points. Crosses saved before this version have nothing kept: they cannot be found again by the program. | `DogService.writeUnregistered`, `V6__registration_number_and_unregistered_dogs.sql`. |
+| A16 | A kept number is **settled by correcting its cross**, and by nothing else: the right number typed over it, the dog registered and the cross saved, the row emptied, or the cross deleted. **Registering the dog later does not score it by itself**: a dog registered on Add dogs has no points from that cross until the cross is opened and saved. Until then it is listed as "registered since, not scored"; opening the cross puts it back at its place with the points of that place, to be checked against the card. | `DogService.checkCross` (a registered number cannot be sent as skipped), `describeCross`, `ScoreEntry.jsx` (`registeredSince`). |
+| A17 | A cross may hold **nothing but numbers that are not registered** (a card with one dog on it, and the number unknown). It is saved, listed in View scores and counted in the Day list, and it sets the start time of its day like any first cross. The Judge summary and the hunt summary count crosses from their scores, so such a cross is not in those counts. | `DogService.checkCross`, `removeEmptyCrosses`, `removeScore`. |
+| A18 | On the **Judges page** the column is there only while a cross has a number to check, so a tidy hunt sees the page as it was. A cross of a judge who has been removed from the list is shown in the notice above the table. The **sheet** lists every judge unless a judge is asked for in a custom copy, in the order judge, day, time, and asks for the day with "all days" first. | `Judges.jsx`, `builtin.js` (`unregistered-dogs`), `ReportDatasetService.unregisteredDataset`. |
+| A19 | **Emptying the row** of a kept number, when the judge says no dog was there, moves the dogs behind it up one place and their proposed points with them; points that were typed in by hand stay. This is what emptying any row of a saved cross does. | `ScoreEntry.jsx`. |
 
 The four rule questions of 2026-12-01 are answered (Q39 to Q42). What follows was **built on an assumption**
 on the same day. The list was put to the author with the summary of the work; the answer was that it looked
@@ -219,6 +295,11 @@ single point. They stand as built.
 | F34 | Taking a hunt to another computer took a Save window that had to be steered to the drive and gave no word when it was done, and on the other side a choice between Restore from a file and Import a hunt file, the second needing an Open after it. | Export lists the flash drives and saves onto one; Import lists the hunt files on the drive, shows what is in the chosen one, and opens it (A9, A11). |
 | F35 | A hunt file written by a newer TrackHounds was opened without a warning and shown by the older rules. | Refused on import, open and restore, with a message to update (A10). Start-up on a newer database is still not caught. |
 | F36 | Opening a hunt archived the current one before the file was looked at, so a file that was refused left a needless copy in past hunts; and a restore on a new installation left a safety copy of the empty database, listed as an unreadable file. | The file is checked first; with no hunt open nothing is put away. |
+| F37 | A dog number that was skipped in a cross because it is not registered was **not saved anywhere**: the message "1 dog skipped" was the last anyone saw of it, and the judge could not be asked which cross or which place it was. | The number is kept with its cross and shown to the judge until the cross is corrected (Q44, A15, A16). Schema version 6. |
+| F38 | A dog could not carry the number another organization knows it by; it went into the name or was left out. | An optional registration number on the dog, on the Grand total points sheet and as a column for any sheet (Q43). |
+| F39 | A dog entered as a One Day Option could not be told from the others, on the screen or on paper. | A box to tick where the dog is entered, a tag in the dog list, and the mark beside the dog on every sheet (Q48, A20 to A22). Schema version 7. |
+| F40 | The judges and the dogs could only be printed with their scores (Judge summary; the standings sheets), or by building a custom sheet. | Two built-in sheets without scores, "Judge list" and "Dog list" (Q45, Q47). |
+| F41 | Grand total points printed portrait, where its nine or ten columns of names broke onto two lines. | The sheet prints landscape, in the type size it had (Q46, A25). |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 
@@ -243,6 +324,18 @@ single point. They stand as built.
 - `Score` still carries its own copy of the day, time and judge next to `crosses`. They are written together and cannot
   drift today, but one of the two should go.
 - `GET /dogs/{number}` answers `400` for an unknown dog; `404` would be the honest answer.
+- Scoring the crosses again after a change of the number ranges (`StakeChangeService`) does not know about
+  kept numbers that are not registered. In such a cross the dogs behind the number are compared with a
+  ladder that leaves it out, so their points look typed in: they are kept and listed for checking, which is
+  the safe side, but the list is longer than it need be.
+- A cross that holds only numbers that are not registered is not counted on the Judge summary or the hunt
+  summary, which count crosses from their scores (A17).
+- The registration number is not searched for on the dog list and not compared between dogs (A13, A14).
+- A One Day Option dog is not held to one day: scores entered for it on any day count, and nothing warns
+  when it is scored on a second day (A20). The mark is not shown on the Home standings or in View scores
+  (A22).
+- Landscape from the application window is set through the print dialog of the printer; it has not been
+  seen on paper from there (see the conversion plan, "Not verified").
 
 ## 6. User-flow notes (to smooth out)
 
@@ -278,7 +371,16 @@ single point. They stand as built.
   the Special awards sheet and the hunt summary. Since 2026-12-03 four names are one click each: Best Mouth,
   Classiest Hound and, for after the bench shows, Best in Show and Best Opposite Sex.
 - **Unknown dog in a cross**: now blocked (F3). If that is too strict at a real hunt (Q9), offer
-  "register dog N now" inline.
+  "register dog N now" inline. Done since: Register and Skip on the row (F13), and from 2026-12-13 a
+  skipped number is kept with its cross and shown to the judge (F37).
+- **A dog number nobody knows, shown to the judge** (2026-12-13): done. The Judges page lists, beside each
+  judge, the crosses that hold a number that is not registered, each a link that opens the cross with the
+  number back in its row; a notice above the table counts them and links to the sheet "Unregistered dogs
+  in crosses" for printing. The score keeper is told where the number went when the cross is saved, and
+  View scores marks the cross and the row.
+- **Registration numbers** (2026-12-13): done. One more box at the end of each row on Add dogs, on Edit dog
+  and in the register-on-the-spot dialog, never required; a ninth column in the CSV file. The dog list
+  gets the column once a dog has one.
 - **Scratch sheet**: no day (Q5); the reason is free text while hunts probably use a fixed set of
   reasons (injured, withdrawn, not found); the dog's name is copied at scratch time and not shown as
   scratched anywhere else in the UI.

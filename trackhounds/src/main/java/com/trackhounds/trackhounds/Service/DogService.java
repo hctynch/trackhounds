@@ -32,6 +32,7 @@ import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Entity.JudgeEntity;
 import com.trackhounds.trackhounds.Entity.Score;
 import com.trackhounds.trackhounds.Entity.Scratch;
+import com.trackhounds.trackhounds.Entity.UnregisteredDog;
 import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.AwardRepository;
@@ -44,6 +45,7 @@ import com.trackhounds.trackhounds.Repository.HuntRepository;
 import com.trackhounds.trackhounds.Repository.JudgeRepository;
 import com.trackhounds.trackhounds.Repository.ScoreRepository;
 import com.trackhounds.trackhounds.Repository.ScratchRepository;
+import com.trackhounds.trackhounds.Repository.UnregisteredDogRepository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -124,6 +126,13 @@ public class DogService {
   private CategoryScoreRepository categoryScoreRepository;
 
   /**
+   * The dog numbers of crosses that are not registered: skipped when the cross
+   * was entered, and kept with it for the judge to check.
+   */
+  @Autowired
+  private UnregisteredDogRepository unregisteredDogRepository;
+
+  /**
    * Entity manager, used where a change has to bypass the entity mapping
    * (renumbering a dog rewrites its primary key).
    */
@@ -164,11 +173,18 @@ public class DogService {
         errs.put(String.format("name%d", i + 1), "Name cannot be empty.");
       if (d.getStake() == null)
         errs.put(String.format("stake%d", i + 1), "Stake type cannot be null.");
+      // Optional: letters and digits as they stand on the dog's papers. Stored as typed.
+      d.setRegistrationNumber(DogEntity.tidyRegistrationNumber(d.getRegistrationNumber()));
+      if (d.getRegistrationNumber() != null && d.getRegistrationNumber().length() > DogEntity.REGISTRATION_NUMBER_LENGTH)
+        errs.put(String.format("registrationNumber%d", i + 1), REGISTRATION_NUMBER_TOO_LONG);
     }
     if (errs.size() > 0)
       throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid Fields", errs);
     dogRepository.saveAll(dogs);
   }
+
+  private static final String REGISTRATION_NUMBER_TOO_LONG = String.format("The registration number can have %d characters at most.",
+      DogEntity.REGISTRATION_NUMBER_LENGTH);
 
   /**
    * Delete a dog by number
@@ -178,17 +194,19 @@ public class DogService {
   public List<DogEntity> deleteDog(String number) {
     dogRepository.deleteById(number);
     // The dog's scores go with it; its awards, its hunting and trailing scores and any cross
-    // left without a dog go too.
+    // left without a dog go too. A cross that still holds a number that is not registered stays:
+    // the judge has not been asked about it yet.
     awardRepository.deleteAll(awardRepository.findByDogNumber(number));
     categoryScoreRepository.deleteAll(categoryScoreRepository.findByDogNumber(number));
     removeEmptyCrosses();
     return getDogs();
   }
 
-  /** Delete the crosses that no longer have a score (their last dog was removed). */
+  /** Delete the crosses that no longer have a dog: no score, and no number that is not registered. */
   private void removeEmptyCrosses() {
     entityManager.flush();
-    entityManager.createNativeQuery("delete from crosses where not exists (select 1 from score where score.cross_id = crosses.id)")
+    entityManager.createNativeQuery("delete from crosses where not exists (select 1 from score where score.cross_id = crosses.id)"
+        + " and not exists (select 1 from unregistered_dog where unregistered_dog.cross_id = crosses.id)")
         .executeUpdate();
   }
 
@@ -214,9 +232,15 @@ public class DogService {
       errs.put("name", "Name cannot be empty.");
     if (dog.getStake() == null)
       errs.put("stake", "Stake not specified.");
+    String registrationNumber = DogEntity.tidyRegistrationNumber(dog.getRegistrationNumber());
+    if (registrationNumber != null && registrationNumber.length() > DogEntity.REGISTRATION_NUMBER_LENGTH)
+      errs.put("registrationNumber", REGISTRATION_NUMBER_TOO_LONG);
     if (errs.size() > 0)
       throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid fields", errs);
     d.setName(dog.getName());
+    d.setRegistrationNumber(registrationNumber);
+    // The mark is part of what the page sends: left out, it is taken off.
+    d.setOneDayOption(dog.isOneDayOption());
     d.setOwner(dog.getOwner());
     d.setOwnerTown(dog.getOwnerTown());
     d.setOwnerState(dog.getOwnerState());
@@ -529,6 +553,7 @@ public class DogService {
     crossRepository.deleteAll();
     awardRepository.deleteAll();
     categoryScoreRepository.deleteAll();
+    unregisteredDogRepository.deleteAll();
   }
 
   /** {@code 06:05}, {@code 6:05} or {@code 06:05:00}. */
@@ -583,6 +608,7 @@ public class DogService {
     CheckedCross checked = checkCross(score);
     CrossEntity cross = crossRepository.save(new CrossEntity(score.getDay(), checked.crossTime(), score.getJudge()));
     writeScores(cross, score, checked);
+    writeUnregistered(cross, score);
   }
 
   /**
@@ -598,12 +624,18 @@ public class DogService {
       errs.put("judge", "Judge does not exist.");
     String[] dogNumbers = score.getDogNumbers() == null ? new String[0] : score.getDogNumbers();
     int[] points = score.getScores() == null ? new int[0] : score.getScores();
-    if (dogNumbers.length == 0)
+    String[] unregistered = score.getUnregisteredNumbers() == null ? new String[0] : score.getUnregisteredNumbers();
+    int[] unregisteredPlaces = score.getUnregisteredPositions() == null ? new int[0] : score.getUnregisteredPositions();
+    // A cross needs a dog: one that is scored, or at least a number that was skipped because it is
+    // not registered (the judge's card had nothing else on it).
+    if (dogNumbers.length == 0 && unregistered.length == 0)
       errs.put("dogNumbers", "Dog numbers cannot be empty.");
-    if (points.length == 0)
+    if (points.length == 0 && unregistered.length == 0)
       errs.put("scores", "Scores cannot be empty.");
     if (dogNumbers.length != points.length)
       errs.put("scores", "Scores and dog numbers do not match.");
+    if (unregistered.length != unregisteredPlaces.length)
+      errs.put("unregistered", "Every dog that is not registered needs its place in the cross.");
     for (int i = 0; i < points.length; i++) {
       if (points[i] < 0)
         errs.put(String.format("scores%d", i), "Score cannot be negative.");
@@ -620,6 +652,20 @@ public class DogService {
         errs.put(String.format("dogNumbers%d", i), String.format("Dog %s is listed twice in this cross.", dogNumbers[i]));
       else if (!dogRepository.existsById(dogNumbers[i]))
         errs.put(String.format("dogNumbers%d", i), String.format("Dog %s is not registered in this hunt.", dogNumbers[i]));
+    }
+    // The numbers that were skipped are kept with the cross for the judge. They are numbers like
+    // any other, appear once in the cross, and are really not registered: a registered dog is
+    // scored, not set aside.
+    for (int i = 0; i < unregistered.length; i++) {
+      if (unregistered[i] != null)
+        unregistered[i] = unregistered[i].trim();
+      String key = String.format("unregistered%d", i);
+      if (!DogEntity.isValidNumber(unregistered[i]))
+        errs.put(key, "Dog numbers are digits only.");
+      else if (!seen.add(unregistered[i]))
+        errs.put(key, String.format("Dog %s is listed twice in this cross.", unregistered[i]));
+      else if (dogRepository.existsById(unregistered[i]))
+        errs.put(key, String.format("Dog %s is registered in this hunt: give it its place in the cross instead of skipping it.", unregistered[i]));
     }
 
     // The day's start time is set by its first cross and is authoritative afterwards:
@@ -669,7 +715,9 @@ public class DogService {
     // The value sent with the cross is only used when no hunt exists (unit tests).
     List<HuntEntity> hunts = huntRepository.findAll();
     int scoringInterval = hunts.isEmpty() ? score.getInterval() : hunts.get(0).getHuntInterval();
-    for (int i = 0; i < score.getDogNumbers().length; i++) {
+    // A cross can hold nothing but a number that is not registered: then there is no dog to score.
+    int scored = score.getDogNumbers() == null ? 0 : score.getDogNumbers().length;
+    for (int i = 0; i < scored; i++) {
       Optional<DogEntity> dogRetrieval = dogRepository.findById(score.getDogNumbers()[i]);
       if (dogRetrieval.isEmpty())
         continue;
@@ -689,6 +737,21 @@ public class DogService {
       dailyScoreRepository.save(dailyScore);
       dog.setPoints(calculateTotalPoints(dog));
       dogRepository.save(dog);
+    }
+  }
+
+  /**
+   * Keep the numbers of a checked cross that are not registered, each at the
+   * place it had in the crossing order, in place of the ones stored before.
+   */
+  private void writeUnregistered(CrossEntity cross, ScoreDto score) {
+    unregisteredDogRepository.deleteAll(unregisteredDogRepository.findByCrossIdOrderByCrossPositionAscIdAsc(cross.getId()));
+    String[] numbers = score.getUnregisteredNumbers() == null ? new String[0] : score.getUnregisteredNumbers();
+    int[] places = score.getUnregisteredPositions() == null ? new int[0] : score.getUnregisteredPositions();
+    int dogs = (score.getDogNumbers() == null ? 0 : score.getDogNumbers().length) + numbers.length;
+    for (int i = 0; i < numbers.length; i++) {
+      int place = Math.max(0, Math.min(places[i], dogs - 1));
+      unregisteredDogRepository.save(new UnregisteredDog(cross.getId(), place, numbers[i]));
     }
   }
 
@@ -782,6 +845,21 @@ public class DogService {
     Map<Long, List<CrossScore>> scoresByCross = new HashMap<>();
     for (CrossScore score : scores)
       scoresByCross.computeIfAbsent(score.crossId(), id -> new ArrayList<>()).add(score);
+    // The numbers that are not registered: a handful in a whole hunt.
+    Map<Long, List<UnregisteredDog>> unregisteredByCross = new HashMap<>();
+    if (unregisteredDogRepository.count() > 0) {
+      List<UnregisteredDog> unregistered;
+      if (everyCross) {
+        unregistered = unregisteredDogRepository.findAll();
+      } else {
+        unregistered = new ArrayList<>();
+        List<Long> ids = crosses.stream().map(CrossEntity::getId).toList();
+        for (int from = 0; from < ids.size(); from += CROSS_ID_BATCH)
+          unregistered.addAll(unregisteredDogRepository.findByCrossIdIn(ids.subList(from, Math.min(ids.size(), from + CROSS_ID_BATCH))));
+      }
+      for (UnregisteredDog dog : unregistered)
+        unregisteredByCross.computeIfAbsent(dog.getCrossId(), id -> new ArrayList<>()).add(dog);
+    }
     Map<String, DogSummary> dogs = new HashMap<>();
     for (DogSummary dog : dogRepository.findSummaries())
       dogs.put(dog.number(), dog);
@@ -791,7 +869,8 @@ public class DogService {
 
     List<Map<String, Object>> rows = new ArrayList<>();
     for (CrossEntity cross : crosses)
-      rows.add(describeCross(cross, scoresByCross.getOrDefault(cross.getId(), List.of()), dogs, judges));
+      rows.add(describeCross(cross, scoresByCross.getOrDefault(cross.getId(), List.of()),
+          unregisteredByCross.getOrDefault(cross.getId(), List.of()), dogs, judges));
     return rows;
   }
 
@@ -811,7 +890,13 @@ public class DogService {
             Map.of("cross", "This cross no longer exists. It may have been deleted.")));
   }
 
-  private static Map<String, Object> describeCross(CrossEntity cross, List<CrossScore> scores,
+  /**
+   * A cross as a row: its scores in crossing order under {@code scores}, and
+   * under {@code unregistered} the numbers that were skipped because they are
+   * not registered. Both carry {@code position}, the place in the crossing
+   * order counted from 1 over all of them, so the two lists read as one.
+   */
+  private static Map<String, Object> describeCross(CrossEntity cross, List<CrossScore> scores, List<UnregisteredDog> unregistered,
       Map<String, DogSummary> dogs, Map<Integer, JudgeEntity> judges) {
     JudgeEntity judge = judges.get(cross.getJudgeNumber());
     Map<String, Object> row = new LinkedHashMap<>();
@@ -822,12 +907,39 @@ public class DogService {
     row.put("judgeName", judge == null ? null : judge.getName());
     List<CrossScore> ordered = new ArrayList<>(scores);
     ordered.sort(Comparator.comparingInt(CrossScore::crossPosition).thenComparing(CrossScore::id));
+    // The crossing order: the scored dogs in their order, and each number that is not registered
+    // put back at the place it had among all of them.
+    List<Object> crossingOrder = new ArrayList<>(ordered);
+    List<UnregisteredDog> skipped = new ArrayList<>(unregistered);
+    skipped.sort(Comparator.comparingInt(UnregisteredDog::getCrossPosition).thenComparing(UnregisteredDog::getId));
+    int after = 0;
+    for (UnregisteredDog dog : skipped) {
+      int at = Math.min(Math.max(dog.getCrossPosition(), after), crossingOrder.size());
+      crossingOrder.add(at, dog);
+      after = at + 1;
+    }
     List<Map<String, Object>> entries = new ArrayList<>();
-    for (CrossScore score : ordered) {
+    List<Map<String, Object>> notRegistered = new ArrayList<>();
+    for (int place = 0; place < crossingOrder.size(); place++) {
+      if (crossingOrder.get(place) instanceof UnregisteredDog unknown) {
+        // It may have been registered since: then it is a dog of the hunt that still has no
+        // score from this cross.
+        DogSummary dog = dogs.get(unknown.getDogNumber());
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("id", unknown.getId());
+        entry.put("position", place + 1);
+        entry.put("dogNumber", unknown.getDogNumber());
+        entry.put("registered", dog != null);
+        entry.put("dogName", dog == null ? null : dog.name());
+        entry.put("stake", dog == null ? null : dog.stake());
+        notRegistered.add(entry);
+        continue;
+      }
+      CrossScore score = (CrossScore) crossingOrder.get(place);
       DogSummary dog = dogs.get(score.dogNumber());
       Map<String, Object> entry = new LinkedHashMap<>();
       entry.put("id", score.id());
-      entry.put("position", entries.size() + 1);
+      entry.put("position", place + 1);
       entry.put("dogNumber", score.dogNumber());
       entry.put("dogName", dog == null ? null : dog.name());
       entry.put("stake", dog == null ? null : dog.stake());
@@ -838,7 +950,60 @@ public class DogService {
       entries.add(entry);
     }
     row.put("scores", entries);
+    row.put("unregistered", notRegistered);
     return row;
+  }
+
+  /**
+   * Every dog number that was skipped in a cross because it is not registered,
+   * judge by judge: what the judges are asked about. A number that has been
+   * registered since is still listed, marked as registered, until its cross is
+   * corrected: the dog has no score from that cross yet.
+   *
+   * @return one row per number, by judge, then day, cross time and place in
+   *         the cross: id, crossId, day, time, judgeNumber, judgeName,
+   *         dogNumber, position (from 1), dogsInCross, crossDogs (every dog of
+   *         the cross in crossing order, the skipped ones in brackets),
+   *         registered, dogName
+   */
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> getUnregisteredDogs() {
+    List<Long> crossIds = unregisteredDogRepository.findAll().stream().map(UnregisteredDog::getCrossId).distinct().toList();
+    if (crossIds.isEmpty()) {
+      return List.of();
+    }
+    List<CrossEntity> crosses = new ArrayList<>();
+    for (int from = 0; from < crossIds.size(); from += CROSS_ID_BATCH)
+      crosses.addAll(crossRepository.findAllById(crossIds.subList(from, Math.min(crossIds.size(), from + CROSS_ID_BATCH))));
+    crosses.sort(Comparator.comparingInt(CrossEntity::getJudgeNumber).thenComparingInt(CrossEntity::getDay)
+        .thenComparing(CrossEntity::getTime, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(CrossEntity::getId));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Map<String, Object> cross : describeCrosses(crosses, false)) {
+      List<Map<String, Object>> scores = (List<Map<String, Object>>) cross.get("scores");
+      List<Map<String, Object>> unregistered = (List<Map<String, Object>>) cross.get("unregistered");
+      String[] line = new String[scores.size() + unregistered.size()];
+      for (Map<String, Object> score : scores)
+        line[(Integer) score.get("position") - 1] = String.valueOf(score.get("dogNumber"));
+      for (Map<String, Object> unknown : unregistered)
+        line[(Integer) unknown.get("position") - 1] = "[" + unknown.get("dogNumber") + "]";
+      for (Map<String, Object> unknown : unregistered) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", unknown.get("id"));
+        row.put("crossId", cross.get("id"));
+        row.put("day", cross.get("day"));
+        row.put("time", cross.get("time"));
+        row.put("judgeNumber", cross.get("judgeNumber"));
+        row.put("judgeName", cross.get("judgeName"));
+        row.put("dogNumber", unknown.get("dogNumber"));
+        row.put("position", unknown.get("position"));
+        row.put("dogsInCross", line.length);
+        row.put("crossDogs", String.join(", ", line));
+        row.put("registered", unknown.get("registered"));
+        row.put("dogName", unknown.get("dogName"));
+        rows.add(row);
+      }
+    }
+    return rows;
   }
 
   /**
@@ -865,6 +1030,7 @@ public class DogService {
     cross.setJudgeNumber(score.getJudge());
     crossRepository.save(cross);
     writeScores(cross, score, checked);
+    writeUnregistered(cross, score);
     return getCross(crossId);
   }
 
@@ -879,6 +1045,7 @@ public class DogService {
     for (Score score : scoreRepository.findByCrossIdOrderByCrossPositionAscIdAsc(crossId)) {
       removeFromItsDay(score);
     }
+    unregisteredDogRepository.deleteAll(unregisteredDogRepository.findByCrossIdOrderByCrossPositionAscIdAsc(crossId));
     crossRepository.delete(cross);
   }
 
@@ -933,7 +1100,7 @@ public class DogService {
     Long crossId = score.getCrossId();
     if (crossId != null) {
       entityManager.flush();
-      if (scoreRepository.countByCrossId(crossId) == 0)
+      if (scoreRepository.countByCrossId(crossId) == 0 && unregisteredDogRepository.countByCrossId(crossId) == 0)
         crossRepository.findById(crossId).ifPresent(crossRepository::delete);
     }
   }
@@ -1070,6 +1237,7 @@ public class DogService {
       dogScore.put("dogNumber", dog.getNumber());
       dogScore.put("dogName", dog.getName());
       dogScore.put("scratched", dog.isScratched());
+      dogScore.put("oneDayOption", dog.isOneDayOption());
       dogScore.put("owner", dog.getOwner());
       dogScore.put("sire", dog.getSire()); // Add sire
       dogScore.put("dam", dog.getDam()); // Add dam
@@ -1189,6 +1357,7 @@ public class DogService {
       dogScore.put("dogNumber", dog.getNumber());
       dogScore.put("dogName", dog.getName());
       dogScore.put("scratched", dog.isScratched());
+      dogScore.put("oneDayOption", dog.isOneDayOption());
       dogScore.put("sire", dog.getSire());
       dogScore.put("dam", dog.getDam());
       dogScore.put("owner", dog.getOwner());

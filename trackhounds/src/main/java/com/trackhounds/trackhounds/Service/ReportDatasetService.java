@@ -48,7 +48,7 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class ReportDatasetService {
 
-  public static final Set<String> DATASETS = Set.of("dogs", "scores", "categoryScores", "scratches", "judges", "awards");
+  public static final Set<String> DATASETS = Set.of("dogs", "scores", "categoryScores", "scratches", "judges", "awards", "unregistered");
 
   private final HuntRepository huntRepository;
   private final DogRepository dogRepository;
@@ -64,17 +64,18 @@ public class ReportDatasetService {
    * One dataset, filtered.
    *
    * @param name   {@code dogs}, {@code scores}, {@code categoryScores} (hunting and trailing),
-   *               {@code scratches}, {@code judges} or {@code awards}
+   *               {@code scratches}, {@code judges}, {@code awards} or {@code unregistered}
+   *               (dog numbers skipped in a cross because they are not registered)
    * @param day    a day of the hunt, or null for the whole hunt
    * @param stake  {@code ALL_AGE} or {@code DERBY}, or null for every dog
    * @param limit  at most this many rows (after ranking), or null
-   * @param dog    only this dog's rows (scores, hunting and trailing), or null
-   * @param judge  only this judge's rows (scores, hunting and trailing, scratches), or null
+   * @param dog    only this dog's rows (scores, hunting and trailing, unregistered), or null
+   * @param judge  only this judge's rows (scores, hunting and trailing, scratches, unregistered), or null
    */
   public Map<String, Object> dataset(String name, Integer day, StakeType stake, Integer limit, String dog, Integer judge) {
     if (name == null || !DATASETS.contains(name)) {
       throw new TrackHoundsAPIException(HttpStatus.NOT_FOUND, "There is no dataset called " + name + ".",
-          Map.of("dataset", "One of: dogs, scores, categoryScores, scratches, judges, awards."));
+          Map.of("dataset", "One of: dogs, scores, categoryScores, scratches, judges, awards, unregistered."));
     }
     HuntEntity hunt = huntRepository.findAll().stream().findFirst().orElse(null);
     int dayCount = hunt == null ? HuntService.MAX_DAYS : hunt.getHuntDays();
@@ -104,6 +105,10 @@ public class ReportDatasetService {
         columns = awardColumns();
         rows = awardRows(stake);
       }
+      case "unregistered" -> {
+        columns = unregisteredColumns();
+        rows = unregisteredRows(day, dog, judge);
+      }
       default -> {
         columns = judgeColumns(dayCount);
         rows = judgeRows();
@@ -131,6 +136,8 @@ public class ReportDatasetService {
     columns.add(column("place", "Place", true, null));
     columns.add(column("number", "Dog", true, null));
     columns.add(column("name", "Name", false, null));
+    columns.add(column("registrationNumber", REGISTRATION_LABEL, false, null));
+    columns.add(column("oneDayOption", ONE_DAY_OPTION_LABEL, false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
     columns.add(column("ownerLocation", "Owner town, state", false, null));
@@ -225,6 +232,10 @@ public class ReportDatasetService {
       row.put("place", place);
       row.put("number", dog.getNumber());
       row.put("name", dog.getName());
+      // Nothing for a dog without one, so a sheet can leave the column out when no dog has any.
+      row.put("registrationNumber", dog.getRegistrationNumber());
+      // True for a dog entered as a One Day Option: a sheet marks the dog, or says so in a column of its own.
+      row.put("oneDayOption", dog.isOneDayOption());
       row.put("stake", dog.getStake());
       row.put("owner", dog.getOwner());
       row.put("ownerLocation", dog.ownerLocation());
@@ -312,6 +323,8 @@ public class ReportDatasetService {
     columns.add(column("judgeName", "Judge name", false, null));
     columns.add(column("dogNumber", "Dog", true, null));
     columns.add(column("dogName", "Name", false, null));
+    columns.add(column("registrationNumber", REGISTRATION_LABEL, false, null));
+    columns.add(column("oneDayOption", ONE_DAY_OPTION_LABEL, false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
     columns.add(column("scratched", "Scratched", false, null));
@@ -343,6 +356,8 @@ public class ReportDatasetService {
       row.put("judgeName", judgeEntity == null ? null : judgeEntity.getName());
       row.put("dogNumber", score.getDogNumber());
       row.put("dogName", owner == null ? null : owner.getName());
+      row.put("registrationNumber", owner == null ? null : owner.getRegistrationNumber());
+      row.put("oneDayOption", owner != null && owner.isOneDayOption());
       row.put("stake", owner == null ? null : owner.getStake());
       row.put("owner", owner == null ? null : owner.getOwner());
       row.put("scratched", owner != null && owner.isScratched());
@@ -365,6 +380,8 @@ public class ReportDatasetService {
     columns.add(column("judgeName", "Judge name", false, null));
     columns.add(column("dogNumber", "Dog", true, null));
     columns.add(column("dogName", "Name", false, null));
+    columns.add(column("registrationNumber", REGISTRATION_LABEL, false, null));
+    columns.add(column("oneDayOption", ONE_DAY_OPTION_LABEL, false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
     columns.add(column("scratched", "Scratched", false, null));
@@ -396,6 +413,8 @@ public class ReportDatasetService {
       row.put("judgeName", judgeEntity == null ? null : judgeEntity.getName());
       row.put("dogNumber", score.getDogNumber());
       row.put("dogName", owner == null ? null : owner.getName());
+      row.put("registrationNumber", owner == null ? null : owner.getRegistrationNumber());
+      row.put("oneDayOption", owner != null && owner.isOneDayOption());
       row.put("stake", owner == null ? null : owner.getStake());
       row.put("owner", owner == null ? null : owner.getOwner());
       row.put("scratched", owner != null && owner.isScratched());
@@ -412,6 +431,8 @@ public class ReportDatasetService {
     columns.add(column("day", "Day", true, null));
     columns.add(column("dogNumber", "Dog", true, null));
     columns.add(column("dogName", "Name", false, null));
+    columns.add(column("registrationNumber", REGISTRATION_LABEL, false, null));
+    columns.add(column("oneDayOption", ONE_DAY_OPTION_LABEL, false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
     columns.add(column("time", "Time", false, null));
@@ -442,6 +463,8 @@ public class ReportDatasetService {
       row.put("day", scratch.getDay());
       row.put("dogNumber", scratch.getDogNumber());
       row.put("dogName", scratch.getDogName() != null ? scratch.getDogName() : dog == null ? null : dog.getName());
+      row.put("registrationNumber", dog == null ? null : dog.getRegistrationNumber());
+      row.put("oneDayOption", dog != null && dog.isOneDayOption());
       row.put("stake", dog == null ? null : dog.getStake());
       row.put("owner", dog == null ? null : dog.getOwner());
       row.put("time", scratch.getTime());
@@ -471,6 +494,7 @@ public class ReportDatasetService {
     columns.add(column("huntingScores", "Hunting scores", true, null));
     columns.add(column("trailingScores", "Trailing scores", true, null));
     columns.add(column("scratches", "Scratches", true, null));
+    columns.add(column("unregisteredDogs", "Unregistered dogs", true, null));
     return columns;
   }
 
@@ -492,6 +516,9 @@ public class ReportDatasetService {
       row.put("huntingScores", summary.get("huntingScores"));
       row.put("trailingScores", summary.get("trailingScores"));
       row.put("scratches", summary.get("scratches"));
+      // Nothing rather than 0, so the sheet leaves the column out while every cross is in order.
+      Object unregistered = summary.get("unregisteredDogs");
+      row.put("unregisteredDogs", unregistered instanceof Integer count && count > 0 ? count : null);
       rows.add(row);
     }
     return rows;
@@ -504,6 +531,8 @@ public class ReportDatasetService {
     columns.add(column("title", "Award", false, null));
     columns.add(column("dogNumber", "Dog", true, null));
     columns.add(column("dogName", "Name", false, null));
+    columns.add(column("registrationNumber", REGISTRATION_LABEL, false, null));
+    columns.add(column("oneDayOption", ONE_DAY_OPTION_LABEL, false, null));
     columns.add(column("stake", "Stake", false, null));
     columns.add(column("owner", "Owner", false, null));
     columns.add(column("ownerLocation", "Owner town, state", false, null));
@@ -527,7 +556,61 @@ public class ReportDatasetService {
     return rows;
   }
 
+  // ---------------------------------------------- unregistered dogs in crosses
+
+  private static List<Map<String, Object>> unregisteredColumns() {
+    List<Map<String, Object>> columns = new ArrayList<>();
+    columns.add(column("judgeNumber", "Judge", true, null));
+    columns.add(column("judgeName", "Judge name", false, null));
+    columns.add(column("day", "Day", true, null));
+    columns.add(column("time", "Time", false, null));
+    columns.add(column("dogNumber", "Dog", true, null));
+    columns.add(column("position", "Place in cross", true, null));
+    columns.add(column("dogsInCross", "Dogs in cross", true, null));
+    columns.add(column("crossDogs", "Cross as entered", false, null));
+    columns.add(column("status", "Status", false, null));
+    return columns;
+  }
+
+  /**
+   * One row per dog number that was skipped in a cross because it is not
+   * registered, judge by judge, then by day and cross time: the list to go
+   * through with the judges.
+   */
+  private List<Map<String, Object>> unregisteredRows(Integer day, String dog, Integer judge) {
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Map<String, Object> unknown : dogService.getUnregisteredDogs()) {
+      if (day != null && !day.equals(unknown.get("day")))
+        continue;
+      if (dog != null && !dog.isBlank() && !dog.trim().equals(unknown.get("dogNumber")))
+        continue;
+      if (judge != null && !judge.equals(unknown.get("judgeNumber")))
+        continue;
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("judgeNumber", unknown.get("judgeNumber"));
+      row.put("judgeName", unknown.get("judgeName"));
+      row.put("day", unknown.get("day"));
+      row.put("time", unknown.get("time"));
+      row.put("dogNumber", unknown.get("dogNumber"));
+      row.put("position", unknown.get("position"));
+      row.put("dogsInCross", unknown.get("dogsInCross"));
+      row.put("crossDogs", unknown.get("crossDogs"));
+      row.put("status", Boolean.TRUE.equals(unknown.get("registered")) ? "Registered since, not scored in this cross" : "Not registered");
+      rows.add(row);
+    }
+    return rows;
+  }
+
   // --------------------------------------------------------------- helpers
+
+  /** Heading of the column that holds a dog's registration number, wherever a dataset offers it. */
+  private static final String REGISTRATION_LABEL = "Registration no.";
+
+  /**
+   * Heading of the column that says a dog was entered as a One Day Option. A
+   * sheet without this column marks the dog beside its name instead.
+   */
+  private static final String ONE_DAY_OPTION_LABEL = "One Day Option";
 
   private Map<String, DogEntity> dogsByNumber() {
     Map<String, DogEntity> map = new HashMap<>();

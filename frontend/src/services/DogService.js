@@ -128,6 +128,22 @@ class DogService {
   }
 
   /**
+   * The dog numbers that were skipped in a cross because they are not registered, one row each,
+   * judge by judge and then by day and cross time: crossId, day, time, judgeNumber, judgeName,
+   * dogNumber, position (its place in the cross, from 1), dogsInCross, crossDogs (the cross as it
+   * was entered, the number in brackets), registered (a dog has that number by now) and dogName.
+   * @returns {Promise<Array|Object>} the rows, or an error body
+   */
+  async getUnregisteredDogs() {
+    try {
+      const response = await this.api.get('/crosses/unregistered');
+      return response.data;
+    } catch (error) {
+      return error.response?.data || { message: 'The unregistered dogs could not be loaded.' };
+    }
+  }
+
+  /**
    * How many crosses each day has, in day order; days without crosses are left out.
    * @returns {Promise<Array<{day: number, crosses: number}>|Object>} the days, or an error body
    */

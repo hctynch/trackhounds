@@ -15,6 +15,8 @@ function EditDog() {
   const [values, setValues] = useState({
     number: dog?.number || '',
     name: dog?.name || '',
+    registrationNumber: dog?.registrationNumber || '',
+    oneDayOption: Boolean(dog?.oneDayOption),
     stake: dog?.stake || 'ALL_AGE',
     owner: dog?.owner || '',
     ownerTown: dog?.ownerTown || '',
@@ -53,7 +55,14 @@ function EditDog() {
         return;
       }
     }
-    const data = await DogService.editDog({ ...values, number, ownerTown: values.ownerTown.trim(), ownerState: values.ownerState.trim(), points: dog.points });
+    const data = await DogService.editDog({
+      ...values,
+      number,
+      registrationNumber: values.registrationNumber.trim(),
+      ownerTown: values.ownerTown.trim(),
+      ownerState: values.ownerState.trim(),
+      points: dog.points,
+    });
     setSaving(false);
     if (data instanceof Error) {
       setErrors(data.response?.data?.fields || { name: 'The changes could not be saved.' });
@@ -83,6 +92,14 @@ function EditDog() {
             <Field label="Name" required error={errors.name} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.name} onChange={set('name')} autoFocus />}
             </Field>
+            <Field
+              label="Registration number"
+              error={errors.registrationNumber}
+              hint="Optional. The dog's number with another organization, as it is written there. Printed on the Grand total points sheet when it is filled in."
+              className="sm:col-span-2"
+            >
+              {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.registrationNumber} onChange={set('registrationNumber')} maxLength={40} autoComplete="off" />}
+            </Field>
             <Field label="Stake" className="sm:col-span-2">
               <SegmentedControl
                 label="Stake"
@@ -92,6 +109,18 @@ function EditDog() {
                 className="self-start"
               />
             </Field>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label className="flex items-center gap-2 text-body font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={values.oneDayOption}
+                  onChange={(event) => setValues((current) => ({ ...current, oneDayOption: event.target.checked }))}
+                  className="size-4 cursor-pointer accent-pine-700"
+                />
+                One Day Option
+              </label>
+              <p className="text-small text-ink-muted">Printed beside the dog on every sheet it is on. The scores are not changed by it.</p>
+            </div>
             <Field label="Owner" required error={errors.owner} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.owner} onChange={set('owner')} />}
             </Field>

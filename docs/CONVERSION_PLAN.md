@@ -6,7 +6,12 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-03 (iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
+- Last updated: 2026-12-13 (iterations 17 and 18 are built and checked and go out together as
+  `v3.5.0` on the author's word: 17, an optional registration number on the
+  dogs and the crosses with an unregistered dog shown to their judges, schema version 6, assumptions
+  A13 to A19 in the logic review; 18, a Judge list and a Dog list without scores, Grand total points
+  in landscape and the One Day Option mark on dogs, schema version 7, assumptions A20 to A25.
+  Before that: iterations 1-3, 5-9 and 11-15 done; 12 is released as `v3.1.0`, 13, rule
   confirmations and the hunt's printed sheets, as `v3.2.0`, 14, long lists, as `v3.2.1`, and 15,
   hunting and trailing scores and the correction of the stake ranges after a hunt has started, as
   `v3.3.0`. 4 is waiting on a second PC and 10 is partly done by decision. 16, the two bench show
@@ -1371,7 +1376,227 @@ Still open after the release:
 - The assumptions A9 to A12 (import opens and replaces, newer files refused, where the export is
   written, what counts as an older copy) and A1 to A8 of iteration 15.
 
+### ✅ Iteration 17: registration numbers, and unregistered dogs shown to the judges
+
+Context from the author (2026-12-13): "We need to make a few updates." A registration number on the
+dogs, optional, because other organizations use one and not every hunt does: "some string of letters
+and numbers", to "show next to the dogs if entered", "show on the GTP report if it is entered and be
+an option to add to reports". And the warning the score entry person gets for a dog that is not
+registered should reach the judge too: "They'd also like the cross to show next to the judges if it
+has a dog that isn't registered that way the judge can easily see it and correct it if possible.
+This would probably be easiest to show on the judges page and possibly a judge report with crosses
+that had dogs that weren't registered."
+
+Done 2026-12-13, **registration number**:
+
+- One more box for each dog, never required: the last column on Add dogs (so a hunt that does not
+  use it tabs through a row as before), a field on Edit dog and in the register-on-the-spot dialog
+  of the score entry page, and a ninth column in the CSV file (or a header such as
+  `registration number`, `reg no` or `registry`). The template that downloads has the column.
+- Kept as typed, without the spaces around it, 40 characters at most. Two dogs may carry the same
+  one; the dog number stays what identifies a dog.
+- **Shown with the dogs**: the dog list gets a Registration no. column once one dog has one.
+- **On Grand total points** after the name, as "Reg. no.", when a dog on the sheet has one, and in
+  the special awards underneath when an award dog has one. A hunt without them prints as before.
+- **For any sheet**: a Registration no. column in the report builder for dogs, scores, hunting and
+  trailing scores, scratches and awards.
+
+Done 2026-12-13, **unregistered dogs shown to the judges**. What there was: a number without a dog
+stopped the save; the score keeper registered the dog on the spot or pressed Skip, and a skipped
+number was then gone: saved nowhere, shown to nobody. Now:
+
+- **Skip keeps the number with the cross**, at its place, without points. The dogs behind it keep
+  their places and points, as they did. The message that confirms the save says where the number
+  went: "Dog 99 is not registered: it is kept with the cross, without points, and listed for judge
+  3 on the Judges page."
+- **The Judges page** shows, beside each judge, the crosses they reported with such a number: the
+  day, the time, the number, and the cross as it was entered with the number in brackets
+  ("43, [99], 66"). A notice above the table counts them and links to the sheet. The column and the
+  notice are only there while something is to check.
+- **Each line opens the cross** on the Edit cross page with the number back in its row, still
+  skipped, and the way back leading to the Judges page. The right number typed over it, the dog
+  registered from the row, or the row emptied, and Save: the dog has the points of its place and
+  the cross has left the list.
+- **A sheet for the judges**, "Unregistered dogs in crosses" under Details: judge, name, day, time,
+  the number, its place, the cross as entered and the status, for one day or all of them. The
+  **Judge summary** gets a count per judge when there is one.
+- **View scores** marks the cross ("1 not registered") and lists the number at its place with the
+  reason it has no points; the dog search finds it. **Last crosses entered** shows it too.
+- **A dog registered afterwards** (on Add dogs, or by correcting another dog's number) is not scored
+  by that alone: the cross is listed as "registered since, not scored" until it is opened and saved.
+  Opening it puts the dog back at its place with the points of that place, under a notice that says
+  so.
+- **A cross of nothing but such a number** can be saved: a card with one dog on it and the number
+  unknown no longer has to be left out.
+- Crosses saved before this version kept nothing, so nothing about them can be shown.
+
+How it is built:
+
+- Schema version 6 (`V6__registration_number_and_unregistered_dogs.sql`):
+  `dogs.registration_number`, and the table `unregistered_dog` (cross, place among all the dogs of
+  the cross from 0, number). No data is changed by the upgrade.
+- The cross that the page sends has two more lists, `unregisteredNumbers` and
+  `unregisteredPositions`, beside the scored dogs. The server checks them like dog numbers (digits,
+  once in the cross) and refuses one that is registered: a registered dog is scored, not set aside.
+- A cross answers with `scores` as before and `unregistered` beside it; `position` runs over both.
+  Everything that read `scores` keeps working without knowing about the second list.
+- `GET /dogs/crosses/unregistered` is the list of the Judges page; the dataset `unregistered` is
+  the sheet; `unregisteredDogs` is the count on the judge summary.
+- A cross is deleted with its last score only when it holds no kept number either
+  (`removeEmptyCrosses`, `removeScore`).
+- On the way: the sheets print times as 07:10, where the detail sheets (scores of a dog or a judge,
+  hunting and trailing, scratches) printed 07:10:00; the message that stopped a save for an
+  unknown number goes when the number is skipped, where it stayed until the next save; and a stake
+  badge ("All age") no longer breaks in two when a table gets narrow.
+- A rough edge: with the Registration no. column, the dog list at the default window width (1440)
+  has less room, and an owner with town and state, or a long sire or dam, takes two lines where it
+  took one. A wider window puts them back on one. Hunts without registration numbers see no change.
+
+Verification:
+
+- 208 backend tests pass, 17 of them new: the registration number stored as typed, optional, too
+  long refused, changed and removed, in the dog list and in the five datasets; a skipped number kept
+  at its place with nobody's points changed; the list judge by judge; correcting, registering later,
+  a cross of only such a number, a place beyond the cross, deleting the cross or the last scored
+  dog, a new hunt; what is refused (a registered number, a number twice, not a number, no place);
+  the count on the judge summary; the endpoints as the pages use them; and the upgrade to version 6
+  of a file with a dog and a score in it.
+- From the built jar, on the sample hunt (48 dogs, 688 crosses) in a copy put back to schema version
+  5 and upgraded at start-up (backup written, nothing lost), 73 browser checks: the registration
+  number through Edit dog, Add dogs, the CSV file with and without a header and the register
+  dialog, in the dog list and on Grand total points with its awards, absent from a daily sheet and
+  offered in the builder; three crosses with unknown numbers typed and skipped (one of them holding
+  nothing else, one holding two); the Judges page, View scores, the sheet and the judge summary;
+  and each cross settled a different way from the Judges page: the right number typed over it, the
+  dog registered elsewhere and the cross saved, the dog registered from the row and the other row
+  emptied. Afterwards the page and the sheet were empty again and no other dog's points had moved.
+  All 73 were run again on the last build.
+- `docs/screenshots/`: `judges.png` and `report-unregistered-dogs.png` are new; `add-dogs.png` and
+  `dogs.png` were retaken with the registration number. They come from a smaller demo hunt than the
+  older pictures (the same 14 dogs, fewer crosses), so the points in `dogs.png` are lower than on
+  the Home picture. `report-grand-total-points.png` was left as it was, a hunt without registration
+  numbers (iteration 18 retook it).
+
+Not verified:
+
+- **A file written by the released 3.4.0.** The schema-5 file of the check was made from a current
+  one by taking version 6 back out of it. The upgrade script only adds a column and a table.
+- **The pages in the application window.** They were driven in Edge. The new parts use nothing the
+  window has not shown before (a table column, a notice, links).
+- **The sheet on paper**, and a GTP sheet with long registration numbers on a printer: 40
+  characters are allowed, and a column that wide takes its room from the names.
+
+Not committed at the end of the iteration: the author had the summary with the assumptions (A13 to
+A19 in the logic review), and iteration 18 followed before a word on it, in the same working tree.
+The two go out together (see there).
+
+### ✅ Iteration 18: lists without scores, Grand total points in landscape, the One Day Option
+
+Context from the author (2026-12-13, after the summary of iteration 17): "Ok a few other things. They
+want a default report to just print the judge lists without the scores just the judge information.
+There is also a request to have the GTP report print in Landscape instead of portrait. Add a report
+to just print all the dogs only the number, name, sire, dam, and owner. We also need a field to
+check beside a dog being entered that says they are a "One Day Option" if they are marked as a "One
+Day Option" it should show on the reports where that dog is printed."
+
+Done 2026-12-13:
+
+- **Judge list**, a built-in sheet: the judges in number order with number and name, and the member
+  PIN in a third column once one judge has one. Every judge is on it, whether they have recorded
+  anything or not. Nothing to choose before printing.
+- **Dog list**, a built-in sheet: every dog in number order with exactly Dog #, Name, Sire, Dam and
+  Owner. Scratched dogs are on it and marked. It asks for the stake, so a dual hunt can print one
+  list for each.
+- Both stand in a new group **Lists** on the Reports page, under Daily, so the page keeps its four
+  columns.
+- **Grand total points prints landscape.** The page is turned; the type keeps the size of the other
+  sheets (the Daily score sheet, the other landscape sheet, keeps its smaller type). The page of the
+  sheet says "Prints landscape". Measured on the sample hunt at Letter width: in portrait 35 of the
+  40 rows broke onto two lines, in landscape 10.
+- The report builder has two boxes where it had one, **Print landscape** and **Smaller type**, since
+  the two are no longer the same thing. A custom sheet saved as wide before this keeps both.
+- **One Day Option**, a box to tick for each dog: the last column on Add dogs (reached with the arrow
+  keys, ticked with the space bar), a box on Edit dog and in the register-on-the-spot dialog of the
+  score entry page, and a tenth column in the CSV file (`yes`, `y`, `x`, `1`, `true`; empty or `no`
+  for the others; anything else is reported with its line and the row is not imported). The
+  template that downloads has the column. The dog list shows a tag beside the name.
+- **On the sheets**: "(One Day Option)" after the dog's name, on every built-in sheet and every
+  custom one that prints the dog, without the sheet asking for it, the way "(scratched)" is. The two
+  sheets that list dogs by number alone (Daily score sheet; All dogs, all days) get a One Day Option
+  column instead, there only when a dog on the sheet is one. "Scores for one dog", which names its
+  dog only in the title, carries the mark there. The hunt summary counts them among its facts and
+  marks them in the placings, the awards and the scratches. The builder offers the column; a sheet
+  that has it is not marked on the name a second time.
+- **It is a mark and nothing else** (assumption A20): the dog is scored and placed like any other,
+  and nothing holds it to one day.
+
+How it is built:
+
+- Schema version 7 (`V7__one_day_option.sql`): `dogs.one_day_option`, not null, 0 for every dog
+  there is. A script of its own and not a line added to version 6, so that a working copy the build
+  of iteration 17 has opened still starts.
+- The standings, the awards, the hunt summary and the five datasets with dogs in them (`dogs`,
+  `scores`, `categoryScores`, `scratches`, `awards`) carry `oneDayOption`; the mark is put on by the
+  sheet runner (`toCells` in `lib/reports.js`) and by `dogLabel` in `Reports/format.js`, in one place
+  each.
+- A sheet definition has `landscape` and `compact` apart. `compact` left out means what `landscape`
+  says, which is what every sheet saved before this meant.
+- The two lists are definitions in `Reports/builtin.js` over datasets that were there; no server
+  code is theirs.
+- Add dogs gave a little width of the number, town and state boxes to the new column: the table
+  still fits the default window (1440) without scrolling sideways.
+- Rough edges: in the dog list at the default width, with the Registration no. column shown, the tag
+  stands under the name and not beside it. The mark is not shown on Home, View scores, the scratch
+  sheet page or the Awards page: the request named the entry and the reports.
+
+Verification:
+
+- 214 backend tests pass, 6 of them new: the box ticked at entry, changed later and kept through a
+  change of number; two dogs with the same crosses, one marked, with the same points and places; the
+  column in every dataset with dogs and not in the judges'; the count and the marks of the hunt
+  summary; the endpoints as the pages use them; and the upgrade to version 7 of a file with dogs in
+  it, none of them marked afterwards.
+- From the built jar, on the sample hunt (48 dogs, 688 crosses) in a copy put back to schema version
+  5 and upgraded at start-up through 6 to 7 (backup written, nothing lost), 70 browser checks: the
+  two lists and their group; Grand total points landscape in the usual type with the placings as
+  before, the Daily score sheet as it was, the Dog list portrait; the builder's two boxes for the
+  three cases; the box on Add dogs with the keys, on Edit dog, in the register dialog and through
+  the CSV file with and without a header and with a cell that is neither yes nor no; the tag in the
+  dog list; every placing and every total of the hunt identical before and after dogs were marked;
+  and the mark on ten sheets, the hunt summary and a custom sheet.
+- Printing: the document that Print sends for Grand total points carries
+  `@page { size: landscape }`, and a PDF printed from it by Edge has a page wider than it is tall.
+  The Dog list prints portrait.
+- The 73 checks of iteration 17 were run again on this build and pass: 143 in all.
+- `docs/screenshots/`: `report-dog-list.png` is new; `add-dogs.png`, `dogs.png`, `reports.png`,
+  `judges.png`, `report-unregistered-dogs.png` and `report-grand-total-points.png` were retaken from
+  the 14-dog demo hunt, the last of them now landscape with registration numbers and two One Day
+  Option dogs.
+
+Not verified:
+
+- **A file written by the released 3.4.0** (as in iteration 17: the schema-5 file of the check was
+  made from a current one). Version 7 adds one column.
+- **The application window.** The pages and the landscape print were driven in Edge. In the window
+  the page is turned by the print bridge, from the same attribute of the sheet that turns the Daily
+  score sheet; Grand total points was not printed from the window.
+- **The sheets on paper.**
+
+Told what was built, what was not tried (the application window, paper, a file written by the
+released 3.4.0) and the assumptions (A20 to A25 in the logic review, after A13 to A19 of iteration
+17), the author answered: "Lets push it out and make the release". Iterations 17 and 18 go out
+together as `v3.5.0`: new fields, pages and sheets; schema version 7. The assumptions stand as
+built.
+
 ### 💡 Ideas / parking lot
+
+- One Day Option, if the author says more about it: a rule for such a dog (the day it runs; left out
+  of the placings of the whole hunt, or placed apart) and the mark on Home, View scores and the
+  Awards page. A choice of which judges go on the Judge list, should one be wanted for a day.
+
+- Let the scoring-again of a stake change (`StakeChangeService`) know the kept numbers of a cross, so
+  the dogs behind one are not listed as typed in. Count a cross that holds only kept numbers on the
+  judge summary and the hunt summary. Find a dog by its registration number on the dog list.
 
 - Score a dog's crosses again when its stake is changed by hand on Edit dog (assumption A8 of iteration
   15): the same code as for the ranges, with the same question first.
@@ -1436,6 +1661,12 @@ every page from the JavaFX window and quits.
   computers is not merged.
 - A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
   earlier, which show it without those scores and without a warning. Update before loading it.
+- A hunt file this version has opened (schema version 7) is refused by 3.4.0 until that computer is
+  updated. 3.3.0 and earlier open it without a warning and show it without the registration numbers,
+  without the One Day Option marks and without the kept numbers of crosses; a cross that holds only
+  such a number is an empty cross there.
+- A One Day Option is a mark on the dog. Nothing is scored differently for it and nothing holds the
+  dog to one day.
 - A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.
   Not tried, but by the code the old version would still start and the crosses it saves would have no
   row in `crosses`, so they would be missing from View scores afterwards.

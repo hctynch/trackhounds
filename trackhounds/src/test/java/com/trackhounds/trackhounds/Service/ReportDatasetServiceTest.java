@@ -243,7 +243,7 @@ class ReportDatasetServiceTest {
     awardService.createAward(new com.trackhounds.trackhounds.Entity.Award("Best Mouth", "102", null));
 
     Map<String, Object> dataset = datasets.dataset("awards", null, null, null, null, null);
-    assertEquals(List.of("title", "dogNumber", "dogName", "stake", "owner", "ownerLocation", "sire", "dam", "scratched", "notes"), columnKeys(dataset));
+    assertEquals(List.of("title", "dogNumber", "dogName", "registrationNumber", "oneDayOption", "stake", "owner", "ownerLocation", "sire", "dam", "scratched", "notes"), columnKeys(dataset));
     List<Map<String, Object>> rows = rows(dataset);
     assertEquals(List.of("Best Mouth 2", "Best Mouth 102", "Classiest Hound 101"), rows.stream().map(r -> r.get("title") + " " + r.get("dogNumber")).toList());
     assertEquals("Bravo", rows.get(0).get("dogName"));

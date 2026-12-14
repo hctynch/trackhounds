@@ -83,18 +83,23 @@ function Dogs() {
     }
   };
 
+  // Not every hunt uses registration numbers: the column is there once one dog has one.
+  const hasRegistrationNumbers = useMemo(() => dogs.some((dog) => dog.registrationNumber), [dogs]);
+
   const columns = [
     { key: 'number', header: 'Dog', numeric: true, width: '4.5rem', cellClassName: 'font-semibold' },
     {
       key: 'name',
       header: 'Name',
       render: (dog) => (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium">{dog.name}</span>
+          {dog.oneDayOption && <Badge tone="brass">One Day Option</Badge>}
           {dog.scratched && <Badge tone="warning">Scratched</Badge>}
         </span>
       ),
     },
+    ...(hasRegistrationNumbers ? [{ key: 'registrationNumber', header: 'Registration no.', cellClassName: 'tabular whitespace-nowrap', render: (dog) => dog.registrationNumber || '' }] : []),
     { key: 'stake', header: 'Stake', render: (dog) => <StakeBadge stake={dog.stake} /> },
     { key: 'owner', header: 'Owner', render: (dog) => [dog.owner, [dog.ownerTown, dog.ownerState].filter(Boolean).join(', ')].filter(Boolean).join(' · ') },
     { key: 'sire', header: 'Sire', cellClassName: 'text-ink-muted' },

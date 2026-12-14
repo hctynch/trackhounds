@@ -115,11 +115,12 @@ FactGrid.propTypes = {
  * followed by sections (the placings, then the special awards and the judges), optionally preceded
  * by a grid of facts. A section is a table or, with `items`, a plain list in columns.
  *
- * `officials` adds the hunt's President and Master of Hounds to the header. `landscape` is for
- * wide sheets: the page is turned and the tables are set in smaller type. See the print rules in
- * index.css.
+ * `officials` adds the hunt's President and Master of Hounds to the header. `landscape` turns the
+ * page sideways; `compact` sets the tables in smaller type, for a sheet with many narrow columns
+ * (it follows `landscape` unless it is given). See the print rules in index.css.
  */
-function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldColumns, data = [], facts, sections, options, actions, description, officials = false, landscape = false }) {
+function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldColumns, data = [], facts, sections, options, actions, description, officials = false, landscape = false, compact }) {
+  const smallType = compact ?? landscape;
   const contentRef = useRef(null);
   const [startTime, setStartTime] = useState('');
 
@@ -159,7 +160,7 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
     <Panel>
       <PanelHeader
         title={title}
-        description={description || (options ? undefined : landscape ? 'Preview of the printed sheet. It is wide, so it prints on a page turned sideways (landscape).' : 'Preview of the printed sheet')}
+        description={description || (options ? undefined : landscape ? 'Preview of the printed sheet. It prints on a page turned sideways (landscape).' : 'Preview of the printed sheet')}
         actions={
           <>
             {actions}
@@ -225,7 +226,7 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
                 {hasFacts && <FactGrid facts={facts} />}
                 {hasTable && (
                   <div className={hasSections ? 'mb-5' : ''}>
-                    <SheetTable columns={columns} columnGroups={columnGroups} boldColumns={boldColumns} data={data} compact={landscape} />
+                    <SheetTable columns={columns} columnGroups={columnGroups} boldColumns={boldColumns} data={data} compact={smallType} />
                   </div>
                 )}
                 {hasSections &&
@@ -250,7 +251,7 @@ function ReportGenerator({ hunt, day, title, columns = [], columnGroups, boldCol
                         ) : rows.length === 0 ? (
                           <p className="text-small text-ink-muted">{section.emptyText || 'None.'}</p>
                         ) : (
-                          <SheetTable columns={section.columns} columnGroups={section.columnGroups} boldColumns={section.boldColumns} data={rows} compact={landscape} />
+                          <SheetTable columns={section.columns} columnGroups={section.columnGroups} boldColumns={section.boldColumns} data={rows} compact={smallType} />
                         )}
                       </section>
                     );
@@ -296,6 +297,7 @@ ReportGenerator.propTypes = {
   actions: PropTypes.node,
   officials: PropTypes.bool,
   landscape: PropTypes.bool,
+  compact: PropTypes.bool,
 };
 
 export default ReportGenerator;

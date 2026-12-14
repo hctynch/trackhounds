@@ -14,7 +14,7 @@ import com.trackhounds.trackhounds.Entity.DogEntity;
 public interface DogRepository extends JpaRepository<DogEntity, String> {
 
   /** Every dog without its scores, for lists and for naming the dogs of a cross. */
-  @Query("select new com.trackhounds.trackhounds.Dto.DogSummary(d.number, d.name, d.stake, d.owner, d.ownerTown, "
-      + "d.ownerState, d.sire, d.dam, d.scratched, d.points) from DogEntity d")
+  @Query("select new com.trackhounds.trackhounds.Dto.DogSummary(d.number, d.name, d.registrationNumber, d.stake, d.owner, "
+      + "d.ownerTown, d.ownerState, d.sire, d.dam, d.scratched, d.oneDayOption, d.points) from DogEntity d")
   List<DogSummary> findSummaries();
 }

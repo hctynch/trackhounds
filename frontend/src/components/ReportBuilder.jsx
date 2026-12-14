@@ -328,6 +328,7 @@ function ReportBuilder() {
               </div>
               )}
 
+              {allowed.stake && (
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
                 <Field label="Stake">
                   {({ id: fieldId }) => <ModeSelect id={fieldId} value={stakeMode} fixedLabel="Fixed" onChange={(mode) => updateFilters({ stake: mode === ASK ? ASK : 'ALL' })} />}
@@ -344,6 +345,7 @@ function ReportBuilder() {
                   </Field>
                 )}
               </div>
+              )}
 
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
                 <Field label="Number of rows">
@@ -410,7 +412,11 @@ function ReportBuilder() {
                 )}
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={Boolean(definition.landscape)} onChange={(event) => update({ landscape: event.target.checked || undefined })} />
-                  Wide sheet: print landscape, in smaller type
+                  Print landscape: the page turned sideways
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={definition.compact ?? Boolean(definition.landscape)} onChange={(event) => update({ compact: event.target.checked })} />
+                  Smaller type, for a sheet with many columns
                 </label>
               </div>
 
@@ -419,7 +425,7 @@ function ReportBuilder() {
                   {({ id: fieldId }) => (
                     <Select id={fieldId} value={definition.sort?.key || 'rank'} onChange={(event) => update({ sort: { key: event.target.value, direction: definition.sort?.direction || 'asc' } })}>
                       <option value="rank">
-                        {definition.dataset === 'dogs' ? 'Ranking (points, then the tie-break)' : definition.dataset === 'awards' ? 'Natural order (award, then dog number)' : 'Natural order (day, then time)'}
+                        {definition.dataset === 'dogs' ? 'Ranking (points, then the tie-break)' : definition.dataset === 'awards' ? 'Natural order (award, then dog number)' : definition.dataset === 'unregistered' ? 'Natural order (judge, then day and time)' : 'Natural order (day, then time)'}
                       </option>
                       {catalogue.map((column) => (
                         <option key={column.key} value={column.key}>
@@ -543,6 +549,7 @@ function ReportBuilder() {
             options={<DefinitionOptions definition={definition} answers={answers} onChange={setAnswers} />}
             officials={Boolean(definition.showOfficials)}
             landscape={Boolean(definition.landscape)}
+            compact={definition.compact ?? Boolean(definition.landscape)}
           />
         ) : (
           <Panel>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuPencil, LuPlus, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
+import { crossEntries, listNumbers } from '../lib/crosses';
 import { dayOptions, ladderPoints, lowestCrossPoints, showsStake, stakeForNumber } from '../lib/hunt';
 import { TIME_HELP, formatTime, parseTime } from '../lib/time';
 import DogService from '../services/DogService';
@@ -37,27 +38,42 @@ const filled = (count, value) => Array.from({ length: count }, () => value);
 const padded = (values, count, value) => [...values, ...filled(Math.max(0, count - values.length), value)];
 const numberIn = (value) => String(value ?? '').trim();
 
-/** The dogs of a cross on one line: number, stake tag where it says something, and points. */
+/**
+ * The dogs of a cross on one line: number, stake tag where it says something, and points. A number
+ * that was skipped because it is not registered stands at its place, marked, without points.
+ */
 function CrossDogs({ cross, hunt }) {
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 tabular">
-      {cross.scores.map((score) => (
-        <span
-          key={score.id}
-          className={`inline-flex items-center gap-1 ${score.counted ? '' : 'text-ink-faint'}`}
-          title={`${score.dogName ? `${score.dogName}. ` : ''}${score.counted ? 'Counted' : 'Not counted: a higher cross in the same interval'}`}
-        >
-          {score.dogNumber}
-          {showsStake(hunt, score.stake) && <StakeBadge stake={score.stake} />}
-          <span className="text-ink-muted">({score.points})</span>
-        </span>
-      ))}
+      {crossEntries(cross).map((entry) =>
+        entry.unregistered ? (
+          <span
+            key={entry.key}
+            className="inline-flex items-center gap-1 text-warning-700"
+            title={entry.registered ? `${entry.dogName ? `${entry.dogName}. ` : ''}Registered after this cross was entered: it has no score in it` : 'Not registered: kept with the cross for the judge to check, not scored'}
+          >
+            <LuTriangleAlert size={13} aria-hidden />
+            {entry.dogNumber}
+            <span>({entry.registered ? 'not scored' : 'not registered'})</span>
+          </span>
+        ) : (
+          <span
+            key={entry.key}
+            className={`inline-flex items-center gap-1 ${entry.counted ? '' : 'text-ink-faint'}`}
+            title={`${entry.dogName ? `${entry.dogName}. ` : ''}${entry.counted ? 'Counted' : 'Not counted: a higher cross in the same interval'}`}
+          >
+            {entry.dogNumber}
+            {showsStake(hunt, entry.stake) && <StakeBadge stake={entry.stake} />}
+            <span className="text-ink-muted">({entry.points})</span>
+          </span>
+        ),
+      )}
     </span>
   );
 }
 
 CrossDogs.propTypes = {
-  cross: PropTypes.shape({ scores: PropTypes.array.isRequired }).isRequired,
+  cross: PropTypes.shape({ scores: PropTypes.array.isRequired, unregistered: PropTypes.array }).isRequired,
   hunt: PropTypes.object,
 };
 
@@ -66,6 +82,11 @@ CrossDogs.propTypes = {
  * order they crossed. Everything is reachable from the keyboard (Enter and Tab move forward, the
  * arrow keys move in every direction), the points for each dog are proposed as numbers are typed,
  * and a dog that is not registered can be registered on the spot or skipped.
+ *
+ * A skipped number gets no points, but it is saved with the cross at its place, so the Judges page
+ * and the "Unregistered dogs in crosses" sheet can show the judge which cross to look at again.
+ * It is settled here, by correcting the cross: the right number typed over it, the dog registered,
+ * or the row emptied.
  *
  * With `crossId` the page corrects a cross that was already saved instead of entering a new one.
  */
@@ -80,6 +101,7 @@ function ScoreEntry({ crossId }) {
   const lowest = lowestCrossPoints(hunt);
   const editing = Boolean(crossId);
   const backTo = location.state?.from || '/score-entry/view';
+  const backLabel = location.state?.fromLabel || 'Back to the scores';
 
   const [selectedDay, setSelectedDay] = useState(1);
   const [rows, setRows] = useState(MIN_ROWS);
@@ -108,10 +130,12 @@ function ScoreEntry({ crossId }) {
   const [loadError, setLoadError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Numbers the cross was saved with as "not registered" that have a dog by now.
+  const [registeredSince, setRegisteredSince] = useState([]);
 
   // Register-on-the-spot dialog
   const [registering, setRegistering] = useState(null); // row index
-  const [registerValues, setRegisterValues] = useState({ name: '', owner: '', sire: '', dam: '', stake: 'ALL_AGE' });
+  const [registerValues, setRegisterValues] = useState({ name: '', owner: '', sire: '', dam: '', registrationNumber: '', oneDayOption: false, stake: 'ALL_AGE' });
   const [registerErrors, setRegisterErrors] = useState({});
   const [registerSaving, setRegisterSaving] = useState(false);
 
@@ -185,18 +209,23 @@ function ScoreEntry({ crossId }) {
         setLoadError(cross?.fields?.cross || cross?.message || 'That cross could not be loaded.');
         return;
       }
-      const count = Math.max(MIN_ROWS, cross.scores.length + 1);
+      // The rows as they were typed: the scored dogs, and the skipped numbers back at their places.
+      // A number that has a dog by now is no longer skipped: it gets the points of its place, and
+      // saving the cross scores it.
+      const entries = crossEntries(cross);
+      const count = Math.max(MIN_ROWS, entries.length + 1);
       setOriginal(cross);
       setSelectedDay(cross.day);
       setCrossTime(formatTime(cross.time));
       setJudge(String(cross.judgeNumber));
       setRows(count);
-      setDogs(padded(cross.scores.map((score) => String(score.dogNumber)), count, ''));
-      setCustomPoints(padded(cross.scores.map((score) => score.points), count, null));
+      setDogs(padded(entries.map((entry) => String(entry.dogNumber)), count, ''));
+      setCustomPoints(padded(entries.map((entry) => (entry.unregistered ? null : entry.points)), count, null));
       setAutoPoints(filled(count, null));
       setDogErrors(filled(count, false));
       setDogStakes(filled(count, null));
-      setSkipped(filled(count, false));
+      setSkipped(padded(entries.map((entry) => entry.unregistered && !entry.registered), count, false));
+      setRegisteredSince(entries.filter((entry) => entry.unregistered && entry.registered).map((entry) => String(entry.dogNumber)));
       reconcileRef.current = true;
     });
     return () => {
@@ -234,6 +263,9 @@ function ScoreEntry({ crossId }) {
       setAutoPoints(nextAuto);
       setDogErrors(nextErrors);
       setDogStakes(nextStakes);
+      // Only a number without a dog can be skipped; one that has been registered meanwhile is scored.
+      const hasDog = (index) => typeof nextAuto[index] === 'number';
+      setSkipped((current) => (current.some((value, index) => value && hasDog(index)) ? current.map((value, index) => value && !hasDog(index)) : current));
       if (reconcileRef.current) {
         reconcileRef.current = false;
         setCustomPoints((current) => current.map((value, index) => (value !== null && value === nextAuto[index] ? null : value)));
@@ -270,6 +302,12 @@ function ScoreEntry({ crossId }) {
       setPointsAt(index, null);
       setStakeAt(index, null);
     }
+  };
+
+  // Skipping answers the message that stopped the save, so the message goes with it.
+  const skipRow = (index) => {
+    setSkippedAt(index, true);
+    setError((current) => ({ ...current, general: undefined }));
   };
 
   // An emptied points box goes back to the proposed points.
@@ -429,7 +467,15 @@ function ScoreEntry({ crossId }) {
     );
     const fresh = Array.isArray(proposal) && proposal.length === entered.length ? proposal : null;
     const isUnknown = (entry, position) => (fresh ? Boolean(fresh[position]?.error) : Boolean(dogErrors[entry.index]));
-    const unknown = entered.filter((entry, position) => isUnknown(entry, position) && !skipped[entry.index]);
+    // Every row that holds a number, with its place in the cross (counted from 0).
+    const placed = entered.map((entry, position) => ({ ...entry, position, unknown: isUnknown(entry, position) }));
+    if (placed.length === 0) {
+      setError({ general: 'Enter at least one dog number.' });
+      setSaving(false);
+      focusField('dog-0');
+      return;
+    }
+    const unknown = placed.filter((entry) => entry.unknown && !skipped[entry.index]);
     if (unknown.length > 0) {
       setDogErrors((current) => current.map((value, index) => (unknown.some((entry) => entry.index === index) ? `Dog ${numberIn(dogs[index])} is not registered in this hunt.` : value)));
       setError({ general: `Dog ${unknown[0].number} is not registered. Register it or skip it before saving.` });
@@ -437,13 +483,21 @@ function ScoreEntry({ crossId }) {
       focusField(`dog-${unknown[0].index}`);
       return;
     }
-    const included = entered.map((entry, position) => ({ ...entry, position })).filter((entry) => !skipped[entry.index]);
-    if (included.length === 0) {
-      setError({ general: 'Enter at least one dog number.' });
+    // A skipped number that has been registered in the meantime is a dog of the cross again. The
+    // save stops once, so its points are seen before they are stored.
+    const registeredNow = placed.filter((entry) => !entry.unknown && skipped[entry.index]);
+    if (registeredNow.length > 0) {
+      setSkipped((current) => current.map((value, index) => (registeredNow.some((entry) => entry.index === index) ? false : value)));
+      setError({
+        general: `${registeredNow.length === 1 ? `Dog ${registeredNow[0].number} is` : `Dogs ${listNumbers(registeredNow.map((entry) => entry.number))} are`} registered now and back in the cross. Check the points, then save again.`,
+      });
       setSaving(false);
-      focusField('dog-0');
+      setRefreshTick((tick) => tick + 1);
       return;
     }
+    const included = placed.filter((entry) => !skipped[entry.index]);
+    // Not registered and skipped: no points, but kept with the cross for the judge to check.
+    const setAside = placed.filter((entry) => skipped[entry.index]);
     const pointsOf = (entry) => {
       if (customPoints[entry.index] !== null) return customPoints[entry.index];
       if (fresh && typeof fresh[entry.position]?.points === 'number') return fresh[entry.position].points;
@@ -456,6 +510,8 @@ function ScoreEntry({ crossId }) {
       crossTime: time,
       dogNumbers: included.map((entry) => entry.number),
       scores: included.map(pointsOf),
+      unregisteredNumbers: setAside.map((entry) => entry.number),
+      unregisteredPositions: setAside.map((entry) => entry.position),
       // Buckets use the hunt's scoring interval; the server reads it from the hunt.
       interval: scoringInterval,
     };
@@ -468,7 +524,9 @@ function ScoreEntry({ crossId }) {
       const general = [];
       Object.entries(result.fields || {}).forEach(([key, message]) => {
         const perRow = /^(dogNumbers|scores)(\d+)$/.exec(key);
+        const aside = /^unregistered(\d+)$/.exec(key);
         if (perRow && included[Number(perRow[2])]) shown[`${perRow[1]}${included[Number(perRow[2])].index}`] = message;
+        else if (aside && setAside[Number(aside[1])]) shown[`dogNumbers${setAside[Number(aside[1])].index}`] = message;
         else if (['startTime', 'crossTime', 'judge'].includes(key)) shown[key] = message;
         else general.push(message);
       });
@@ -476,14 +534,18 @@ function ScoreEntry({ crossId }) {
       setError(shown);
       return;
     }
-    const skippedCount = skipped.filter((entry, index) => entry && numberIn(dogs[index])).length;
-    const skippedNote = skippedCount ? `, ${skippedCount} ${skippedCount === 1 ? 'dog' : 'dogs'} skipped` : '';
+    const asideNote =
+      setAside.length === 0
+        ? ''
+        : ` ${setAside.length === 1 ? `Dog ${setAside[0].number} is not registered: it is` : `Dogs ${listNumbers(setAside.map((entry) => entry.number))} are not registered: they are`} kept with the cross, without points, and listed for judge ${Number(judge)} on the Judges page.`;
+    // A cross with a number to check stays on screen longer: it is the one thing to pass on.
+    const notice = setAside.length > 0 ? { duration: 9000 } : undefined;
     if (editing) {
-      toast.success(`Cross at ${time} on day ${selectedDay} updated${skippedNote}. Standings are recalculated.`);
+      toast.success(`Cross at ${time} on day ${selectedDay} updated. Standings are recalculated.${asideNote}`, notice);
       navigate(backTo);
       return;
     }
-    toast.success(`Cross at ${time} saved for day ${selectedDay}${skippedNote}.`);
+    toast.success(`Cross at ${time} saved for day ${selectedDay}.${asideNote}`, notice);
     setRefreshTick((tick) => tick + 1);
     resetForm();
   };
@@ -503,7 +565,7 @@ function ScoreEntry({ crossId }) {
   // Register a dog straight from the cross.
   const openRegister = (index) => {
     const number = parseInt(dogs[index], 10);
-    setRegisterValues({ name: '', owner: '', sire: '', dam: '', stake: stakeForNumber(hunt, number) || 'ALL_AGE' });
+    setRegisterValues({ name: '', owner: '', sire: '', dam: '', registrationNumber: '', oneDayOption: false, stake: stakeForNumber(hunt, number) || 'ALL_AGE' });
     setRegisterErrors({});
     setRegistering(index);
   };
@@ -517,7 +579,9 @@ function ScoreEntry({ crossId }) {
     if (Object.keys(found).length > 0) return;
     const number = dogs[registering].trim();
     setRegisterSaving(true);
-    const result = await DogService.createDogs([{ number, ...registerValues, name: registerValues.name.trim(), owner: registerValues.owner.trim() }]);
+    const result = await DogService.createDogs([
+      { number, ...registerValues, name: registerValues.name.trim(), owner: registerValues.owner.trim(), registrationNumber: registerValues.registrationNumber.trim() },
+    ]);
     setRegisterSaving(false);
     if (result && result.fields) {
       setRegisterErrors({ name: Object.values(result.fields).join(' ') });
@@ -567,7 +631,7 @@ function ScoreEntry({ crossId }) {
   if (editing && loadError) {
     return (
       <>
-        <PageHeader backTo={backTo} backLabel="Back to the scores" title="Edit cross" />
+        <PageHeader backTo={backTo} backLabel={backLabel} title="Edit cross" />
         <Alert tone="danger" title="That cross could not be opened">
           {loadError}
         </Alert>
@@ -590,7 +654,7 @@ function ScoreEntry({ crossId }) {
       {editing ? (
         <PageHeader
           backTo={backTo}
-          backLabel="Back to the scores"
+          backLabel={backLabel}
           title="Edit cross"
           description={
             original
@@ -618,6 +682,17 @@ function ScoreEntry({ crossId }) {
       {error.general && (
         <Alert tone="danger" className="mb-6">
           {error.general}
+        </Alert>
+      )}
+      {editing && registeredSince.length > 0 && (
+        <Alert
+          tone="info"
+          title={`${registeredSince.length === 1 ? `Dog ${registeredSince[0]} has` : `Dogs ${listNumbers(registeredSince)} have`} been registered since this cross was entered`}
+          className="mb-6"
+        >
+          {registeredSince.length === 1 ? 'It was skipped then and has no score in this cross. It is' : 'They were skipped then and have no score in this cross. They are'} back at{' '}
+          {registeredSince.length === 1 ? 'its place' : 'their places'} below with the points of that place: check them against the judge&apos;s card and save to score{' '}
+          {registeredSince.length === 1 ? 'the dog' : 'the dogs'}, or empty the row if the judge meant another dog.
         </Alert>
       )}
 
@@ -706,7 +781,7 @@ function ScoreEntry({ crossId }) {
         <Panel className="self-start">
           <PanelHeader
             title="Dogs in the cross"
-            description="In crossing order. Points fill in automatically and can be changed. Enter moves to the next dog; on an empty row it moves to Save."
+            description="In crossing order. Points fill in automatically and can be changed. Enter moves to the next dog; on an empty row it moves to Save. A number that is not registered can be skipped: it is kept with the cross, without points, and shown to its judge on the Judges page."
             actions={
               <Button size="sm" icon={LuPlus} onClick={addRow}>
                 Add dog
@@ -740,7 +815,7 @@ function ScoreEntry({ crossId }) {
                         onChange={(e) => handleDogChange(index, e.target.value)}
                         onKeyDown={(e) => handleKeyDown(e, `dog-${index}`)}
                         ref={setRef(`dog-${index}`)}
-                        className={`tabular ${isSkipped ? 'line-through text-ink-faint' : ''}`}
+                        className={`tabular ${isSkipped ? 'text-ink-muted' : ''}`}
                       />
                     </td>
                     <td className="px-3 py-1.5">
@@ -761,11 +836,23 @@ function ScoreEntry({ crossId }) {
                     </td>
                     <td className="px-3 py-1.5 text-small">
                       {isSkipped ? (
-                        <span className="inline-flex flex-wrap items-center gap-2 text-ink-muted">
-                          Skipped, not scored
-                          <button type="button" onClick={() => setSkippedAt(index, false)} className="font-medium text-pine-700 hover:underline">
-                            Include
-                          </button>
+                        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-muted">
+                          {serverError ? (
+                            <span className="inline-flex items-center gap-1.5 text-warning-700">
+                              <LuTriangleAlert size={14} aria-hidden />
+                              {serverError}
+                            </span>
+                          ) : (
+                            <span>Not registered. Skipped: kept with the cross for the judge, no points</span>
+                          )}
+                          <span className="inline-flex items-center gap-3">
+                            <button type="button" onClick={() => openRegister(index)} className="font-medium text-pine-700 hover:underline">
+                              Register dog {dogs[index]}
+                            </button>
+                            <button type="button" onClick={() => setSkippedAt(index, false)} className="font-medium text-pine-700 hover:underline">
+                              Undo skip
+                            </button>
+                          </span>
                         </span>
                       ) : unknown || serverError ? (
                         <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-warning-700">
@@ -778,7 +865,7 @@ function ScoreEntry({ crossId }) {
                               <Button size="sm" variant="primary" onClick={() => openRegister(index)}>
                                 Register dog {dogs[index]}
                               </Button>
-                              <Button size="sm" onClick={() => setSkippedAt(index, true)}>
+                              <Button size="sm" onClick={() => skipRow(index)} title="Save the cross without points for this number. It is kept with the cross and shown to the judge on the Judges page.">
                                 Skip
                               </Button>
                             </span>
@@ -869,7 +956,9 @@ function ScoreEntry({ crossId }) {
         title="Delete this cross?"
         description={
           original
-            ? `Day ${original.day}, ${formatTime(original.time)}, judge ${original.judgeNumber}, ${original.scores.length} ${original.scores.length === 1 ? 'dog' : 'dogs'}. Every score in it is removed and the standings are recalculated.`
+            ? `Day ${original.day}, ${formatTime(original.time)}, judge ${original.judgeNumber}, ${original.scores.length} ${original.scores.length === 1 ? 'dog' : 'dogs'} scored${
+                original.unregistered?.length ? ` and ${original.unregistered.length} not registered` : ''
+              }. Every score in it is removed and the standings are recalculated.`
             : ''
         }
         confirmLabel="Delete cross"
@@ -913,6 +1002,18 @@ function ScoreEntry({ crossId }) {
               <Field label="Sire">{({ id }) => <Input id={id} value={registerValues.sire} onChange={setRegisterValue('sire')} />}</Field>
               <Field label="Dam">{({ id }) => <Input id={id} value={registerValues.dam} onChange={setRegisterValue('dam')} />}</Field>
             </div>
+            <Field label="Registration number" hint="Optional. The dog's number with another organization.">
+              {({ id }) => <Input id={id} value={registerValues.registrationNumber} onChange={setRegisterValue('registrationNumber')} maxLength={40} autoComplete="off" />}
+            </Field>
+            <label className="flex items-center gap-2 text-body text-ink">
+              <input
+                type="checkbox"
+                checked={Boolean(registerValues.oneDayOption)}
+                onChange={(event) => setRegisterValues((current) => ({ ...current, oneDayOption: event.target.checked }))}
+                className="size-4 cursor-pointer accent-pine-700"
+              />
+              One Day Option
+            </label>
           </form>
         )}
       </Dialog>

@@ -51,7 +51,12 @@ const HEADER_NAMES = {
   owner: ['owner', 'ownerkennel', 'kennel', 'handler'],
   ownerTown: ['ownertown', 'town', 'city', 'ownercity'],
   ownerState: ['ownerstate', 'state', 'st'],
+  registrationNumber: ['registrationnumber', 'registrationno', 'registration', 'regnumber', 'regno', 'reg', 'registrynumber', 'registry'],
+  oneDayOption: ['onedayoption', 'oneday', 'odo', 'option'],
 };
+
+/** The same limit the server keeps (DogEntity.REGISTRATION_NUMBER_LENGTH). */
+const REGISTRATION_NUMBER_LENGTH = 40;
 
 const normalizeHeader = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
 
@@ -76,12 +81,24 @@ export function normalizeStake(value) {
 }
 
 /**
+ * Whether a cell of the One Day Option column says yes. Empty and "no" mean no; "yes", "y", "x",
+ * "1", "true" and the words themselves mean yes. Returns null for anything else.
+ */
+export function normalizeYesNo(value) {
+  const key = String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (['', 'no', 'n', 'false', 'f', '0'].includes(key)) return false;
+  if (['yes', 'y', 'true', 't', '1', 'x', 'odo', 'oneday', 'onedayoption'].includes(key)) return true;
+  return null;
+}
+
+/**
  * Turn CSV text into dog rows for the Add dogs page.
  *
  * A header row naming at least "number" and "name" decides the columns; without one the columns are
- * number, name, stake, sire, dam, owner, owner town, owner state in that order (the last two may be
- * missing). Rows without a number or name, with a number
- * that is not digits, or with an unrecognised stake are skipped and reported.
+ * number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option
+ * in that order (the last four may be missing). Rows without a number or name, with a number that is
+ * not digits, with an unrecognised stake, with a registration number that is too long or with a One
+ * Day Option cell that is neither yes nor no are skipped and reported.
  */
 export function dogsFromCsv(text, hunt) {
   const rows = parseCsv(text);
@@ -89,7 +106,7 @@ export function dogsFromCsv(text, hunt) {
   let positions = detectHeader(rows[0]);
   let start = 1;
   if (!positions) {
-    positions = { number: 0, name: 1, stake: 2, sire: 3, dam: 4, owner: 5, ownerTown: 6, ownerState: 7 };
+    positions = { number: 0, name: 1, stake: 2, sire: 3, dam: 4, owner: 5, ownerTown: 6, ownerState: 7, registrationNumber: 8, oneDayOption: 9 };
     start = 0;
   }
   const at = (cells, field) => (positions[field] === undefined ? '' : String(cells[positions[field]] ?? '').trim());
@@ -122,10 +139,20 @@ export function dogsFromCsv(text, hunt) {
       continue;
     }
     if (stake === '') stake = stakeForNumber(hunt, parseInt(number, 10)) || 'ALL_AGE';
+    const registrationNumber = at(cells, 'registrationNumber');
+    if (registrationNumber.length > REGISTRATION_NUMBER_LENGTH) {
+      skipped.push({ line, reason: `Line ${line}: the registration number "${registrationNumber}" is longer than ${REGISTRATION_NUMBER_LENGTH} characters.` });
+      continue;
+    }
+    const oneDayOption = normalizeYesNo(at(cells, 'oneDayOption'));
+    if (oneDayOption === null) {
+      skipped.push({ line, reason: `Line ${line}: "${at(cells, 'oneDayOption')}" in the One Day Option column is not yes or no.` });
+      continue;
+    }
     const owner = at(cells, 'owner');
     if (owner) hasOwner = true;
     seen.add(number);
-    dogs.push({ number, name, stake, sire: at(cells, 'sire'), dam: at(cells, 'dam'), owner, ownerTown: at(cells, 'ownerTown'), ownerState: at(cells, 'ownerState') });
+    dogs.push({ number, name, stake, sire: at(cells, 'sire'), dam: at(cells, 'dam'), owner, ownerTown: at(cells, 'ownerTown'), ownerState: at(cells, 'ownerState'), registrationNumber, oneDayOption });
   }
   return { dogs, skipped, hasOwner };
 }

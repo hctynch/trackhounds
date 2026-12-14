@@ -10,7 +10,12 @@ import HuntSummaryReport from './Reports/HuntSummaryReport';
 import builtinReports from './Reports/builtin';
 import { Button, ConfirmDialog, PageHeader, Panel, PanelHeader, useToast } from './ui';
 
-const GROUPS = ['Daily', 'Whole hunt', 'Details', 'Custom'];
+/** The catalogue, column by column: the groups of a column are stacked. */
+const GROUP_COLUMNS = [['Daily', 'Lists'], ['Whole hunt'], ['Details'], ['Custom']];
+const GROUP_NOTES = {
+  Lists: 'The dogs and the judges entered, without scores.',
+  Custom: 'Sheets you built. Saved with the application, not the hunt.',
+};
 
 /** The one hand-written sheet keeps the old module shape (fetchData). */
 const huntSummary = { ...HuntSummaryReport, id: 'hunt-summary', name: HuntSummaryReport.title, group: 'Whole hunt', builtin: true };
@@ -154,6 +159,7 @@ function Reports() {
             options={definitionBased && askedFilters(selectedReport).length > 0 ? <DefinitionOptions definition={selectedReport} answers={answers} onChange={setAnswers} /> : null}
             officials={Boolean(selectedReport.showOfficials)}
             landscape={Boolean(selectedReport.landscape)}
+            compact={selectedReport.compact ?? Boolean(selectedReport.landscape)}
             actions={actions}
           />
         )}
@@ -182,38 +188,42 @@ function Reports() {
         }
       />
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
-        {GROUPS.map((group) => {
-          const items = allReports.filter((report) => report.group === group);
-          return (
-            <Panel key={group} className="self-start">
-              <PanelHeader title={group === 'Custom' ? 'Custom reports' : group} description={group === 'Custom' ? 'Sheets you built. Saved with the application, not the hunt.' : undefined} />
-              {items.length === 0 ? (
-                <div className="px-5 py-6 text-small text-ink-muted">
-                  {customLoaded ? 'No custom reports yet. Open any sheet and choose Customise, or start from New report.' : 'Loading'}
-                </div>
-              ) : (
-                <ul className="divide-y divide-line">
-                  {items.map((report) => (
-                    <li key={report.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/reports/${report.id}`)}
-                        className="group flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-pine-50 focus-visible:outline-offset-[-2px]"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-ink group-hover:text-pine-800">{report.name}</p>
-                          {report.description && <p className="mt-0.5 text-small text-ink-muted">{report.description}</p>}
-                        </div>
-                        {hasOptions(report) && <LuSettings2 size={16} className="mt-1 shrink-0 text-ink-faint" aria-label="Has options" />}
-                        <LuChevronRight size={16} className="mt-1 shrink-0 text-ink-faint group-hover:text-pine-700" aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          );
-        })}
+        {GROUP_COLUMNS.map((groups) => (
+          <div key={groups.join()} className="flex flex-col gap-6 self-start">
+            {groups.map((group) => {
+              const items = allReports.filter((report) => report.group === group);
+              return (
+                <Panel key={group}>
+                  <PanelHeader title={group === 'Custom' ? 'Custom reports' : group} description={GROUP_NOTES[group]} />
+                  {items.length === 0 ? (
+                    <div className="px-5 py-6 text-small text-ink-muted">
+                      {customLoaded ? 'No custom reports yet. Open any sheet and choose Customise, or start from New report.' : 'Loading'}
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-line">
+                      {items.map((report) => (
+                        <li key={report.id}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/reports/${report.id}`)}
+                            className="group flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-pine-50 focus-visible:outline-offset-[-2px]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-ink group-hover:text-pine-800">{report.name}</p>
+                              {report.description && <p className="mt-0.5 text-small text-ink-muted">{report.description}</p>}
+                            </div>
+                            {hasOptions(report) && <LuSettings2 size={16} className="mt-1 shrink-0 text-ink-faint" aria-label="Has options" />}
+                            <LuChevronRight size={16} className="mt-1 shrink-0 text-ink-faint group-hover:text-pine-700" aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Panel>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </>
   );

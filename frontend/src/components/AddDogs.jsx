@@ -8,14 +8,21 @@ import { stakeForNumber } from '../lib/hunt';
 import DogService from '../services/DogService';
 import { Alert, Button, CellInput, Field, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, STAKE_LABELS, useToast } from './ui';
 
-const FIELDS = ['number', 'name', 'stake', 'sire', 'dam', 'owner', 'ownerTown', 'ownerState'];
-const emptyRow = () => ({ number: '', name: '', stake: 'ALL_AGE', sire: '', dam: '', owner: '', ownerTown: '', ownerState: '' });
-const isBlank = (dog) => !dog.number && !dog.name && !dog.sire && !dog.dam && !dog.owner && !dog.ownerTown && !dog.ownerState;
+// The registration number and the One Day Option box come last: a hunt that does not use them
+// tabs through the row as before.
+const FIELDS = ['number', 'name', 'stake', 'sire', 'dam', 'owner', 'ownerTown', 'ownerState', 'registrationNumber', 'oneDayOption'];
+const emptyRow = () => ({ number: '', name: '', stake: 'ALL_AGE', sire: '', dam: '', owner: '', ownerTown: '', ownerState: '', registrationNumber: '', oneDayOption: false });
+const isBlank = (dog) => !dog.number && !dog.name && !dog.sire && !dog.dam && !dog.owner && !dog.ownerTown && !dog.ownerState && !dog.registrationNumber && !dog.oneDayOption;
+/** The same limit the server keeps (DogEntity.REGISTRATION_NUMBER_LENGTH). */
+const REGISTRATION_NUMBER_LENGTH = 40;
+const CSV_COLUMNS = 'number, name, stake, sire, dam, owner, owner town, owner state, registration number and one day option';
 
 /**
  * Register several dogs at once. Arrow keys move between cells; sire and dam offer the names
  * already typed in other rows so litters can be entered quickly. A CSV file (number, name, stake,
- * sire, dam, owner, owner town, owner state) fills the rows in one go.
+ * sire, dam, owner, owner town, owner state, registration number, one day option) fills the rows
+ * in one go. The registration number is the one another organization knows the dog by; it is never
+ * required. The last box of a row marks the dog as a One Day Option, which the sheets print beside it.
  */
 function AddDogs() {
   const navigate = useNavigate();
@@ -49,7 +56,7 @@ function AddDogs() {
     }
     setSubmitted(false);
     setErrors({});
-    setDogs((current) => [...current.filter((dog) => !isBlank(dog)), ...imported]);
+    setDogs((current) => [...current.filter((dog) => !isBlank(dog)), ...imported.map((dog) => ({ ...emptyRow(), ...dog }))]);
     const skippedNote = skipped.length > 0 ? ` ${skipped.length} ${skipped.length === 1 ? 'row was' : 'rows were'} skipped.` : '';
     toast.success(`${imported.length} ${imported.length === 1 ? 'dog' : 'dogs'} read from ${file.name}.${skippedNote}`);
   };
@@ -175,6 +182,8 @@ function AddDogs() {
         owner: dog.owner || owner,
         ownerTown: (dog.ownerTown || (usesTopOwner ? ownerTown : '')).trim(),
         ownerState: (dog.ownerState || (usesTopOwner ? ownerState : '')).trim(),
+        registrationNumber: (dog.registrationNumber || '').trim(),
+        oneDayOption: Boolean(dog.oneDayOption),
       };
     });
     setSubmitted(true);
@@ -251,15 +260,15 @@ function AddDogs() {
         <Panel>
           <PanelHeader
             title="Dogs"
-            description="Numbers are digits and leading zeros count: 0 and 00 are different dogs. Numbers outside the hunt's ranges keep the stake you choose."
+            description="Numbers are digits and leading zeros count: 0 and 00 are different dogs. Numbers outside the hunt's ranges keep the stake you choose. The registration number is the dog's number with another organization: leave it empty when the hunt does not use them. Tick One Day Option for a dog entered that way: the sheets say so beside the dog."
             actions={
               <>
                 <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" className="sr-only" tabIndex={-1} aria-hidden onChange={importCsv} />
                 {/* The template ships with the app (frontend/public), so it downloads without an internet connection. */}
-                <Button size="sm" icon={LuFileDown} onClick={() => downloadFile('dogs-template.csv', 'dogs-template.csv')} title="Download an example CSV with the columns number, name, stake, sire, dam, owner, owner town and owner state">
+                <Button size="sm" icon={LuFileDown} onClick={() => downloadFile('dogs-template.csv', 'dogs-template.csv')} title={`Download an example CSV with the columns ${CSV_COLUMNS}`}>
                   Download template
                 </Button>
-                <Button size="sm" icon={LuFileUp} onClick={() => fileRef.current?.click()} title="Read dogs from a CSV file with the columns number, name, stake, sire, dam, owner, owner town and owner state">
+                <Button size="sm" icon={LuFileUp} onClick={() => fileRef.current?.click()} title={`Read dogs from a CSV file with the columns ${CSV_COLUMNS}`}>
                   Import CSV
                 </Button>
                 <Button size="sm" icon={LuPlus} onClick={() => setDogs((current) => [...current, emptyRow()])}>
@@ -273,14 +282,18 @@ function AddDogs() {
               <thead>
                 <tr className="border-b border-line-strong text-small font-medium text-ink-muted">
                   <th className="w-10 px-3 py-2 text-right font-medium"></th>
-                  <th className="w-24 px-2 py-2 text-left font-medium">Number</th>
+                  <th className="w-20 px-2 py-2 text-left font-medium">Number</th>
                   <th className="px-2 py-2 text-left font-medium">Name</th>
-                  <th className="w-36 px-2 py-2 text-left font-medium">Stake</th>
+                  <th className="w-28 px-2 py-2 text-left font-medium">Stake</th>
                   <th className="px-2 py-2 text-left font-medium">Sire</th>
                   <th className="px-2 py-2 text-left font-medium">Dam</th>
                   <th className="px-2 py-2 text-left font-medium">Owner</th>
-                  <th className="w-36 px-2 py-2 text-left font-medium">Town</th>
-                  <th className="w-20 px-2 py-2 text-left font-medium">State</th>
+                  <th className="w-28 px-2 py-2 text-left font-medium">Town</th>
+                  <th className="w-16 px-2 py-2 text-left font-medium">State</th>
+                  <th className="w-36 px-2 py-2 text-left font-medium">
+                    Registration no. <span className="font-normal text-ink-faint">optional</span>
+                  </th>
+                  <th className="w-[4.5rem] px-2 py-2 text-center font-medium leading-tight">One Day Option</th>
                 </tr>
               </thead>
               <tbody>
@@ -401,6 +414,36 @@ function AddDogs() {
                         value={dog.ownerState}
                         onChange={(event) => handleChange(index, 'ownerState', event.target.value)}
                         onKeyDown={(event) => handleKeyDown(event, index, 'ownerState')}
+                      />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <CellInput
+                        name="registrationNumber"
+                        aria-label={`Row ${index + 1} registration number`}
+                        autoComplete="off"
+                        maxLength={REGISTRATION_NUMBER_LENGTH}
+                        ref={(el) => {
+                          inputRefs.current[`registrationNumber-${index}`] = el;
+                        }}
+                        invalid={Boolean(allErrors[`registrationNumber${index + 1}`])}
+                        value={dog.registrationNumber}
+                        onChange={(event) => handleChange(index, 'registrationNumber', event.target.value)}
+                        onKeyDown={(event) => handleKeyDown(event, index, 'registrationNumber')}
+                      />
+                    </td>
+                    <td className="px-2 py-1.5 text-center">
+                      {/* A box to tick, reached with the arrow keys like the cells; the space bar ticks it. */}
+                      <input
+                        type="checkbox"
+                        name="oneDayOption"
+                        aria-label={`Row ${index + 1} One Day Option`}
+                        ref={(el) => {
+                          inputRefs.current[`oneDayOption-${index}`] = el;
+                        }}
+                        checked={Boolean(dog.oneDayOption)}
+                        onChange={(event) => handleChange(index, 'oneDayOption', event.target.checked)}
+                        onKeyDown={(event) => handleKeyDown(event, index, 'oneDayOption')}
+                        className="size-4 cursor-pointer align-middle accent-pine-700"
                       />
                     </td>
                   </tr>

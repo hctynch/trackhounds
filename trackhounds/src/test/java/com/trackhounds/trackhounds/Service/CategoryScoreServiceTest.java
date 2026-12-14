@@ -371,7 +371,7 @@ class CategoryScoreServiceTest {
     List<Map<String, Object>> rows = (List<Map<String, Object>>) dataset.get("rows");
     List<String> keys = ((List<Map<String, Object>>) dataset.get("columns")).stream().map(column -> (String) column.get("key")).toList();
     assertAll("one row per score, by day and time",
-        () -> assertEquals(List.of("day", "time", "category", "judgeNumber", "judgeName", "dogNumber", "dogName", "stake", "owner", "scratched", "points"), keys),
+        () -> assertEquals(List.of("day", "time", "category", "judgeNumber", "judgeName", "dogNumber", "dogName", "registrationNumber", "oneDayOption", "stake", "owner", "scratched", "points"), keys),
         () -> assertEquals(3, rows.size()),
         () -> assertEquals("Trailing", rows.get(0).get("category")),
         () -> assertEquals(LocalTime.of(7, 20), rows.get(0).get("time")),

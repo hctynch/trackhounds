@@ -1,5 +1,7 @@
 import ReportService from '../services/ReportService';
+import { ONE_DAY_OPTION_MARK } from '../components/Reports/format';
 import { STAKE_LABELS } from '../components/ui/Badge';
+import { formatTime } from './time';
 
 /**
  * Report definitions: what a sheet is made of, without code. A definition names a dataset (the
@@ -14,6 +16,7 @@ export const DATASETS = [
   { value: 'scratches', label: 'Scratches', description: 'One row per scratch.' },
   { value: 'judges', label: 'Judges', description: 'One row per judge with what they recorded.' },
   { value: 'awards', label: 'Special awards', description: 'One row per award given to a dog, such as Best Mouth.' },
+  { value: 'unregistered', label: 'Unregistered dogs in crosses', description: 'One row per dog number that was skipped in a cross because it is not registered, judge by judge.' },
 ];
 
 export const ASK = 'ask';
@@ -32,13 +35,14 @@ export function initialAnswers(definition) {
 export function filtersFor(dataset) {
   return {
     day: dataset !== 'awards',
-    stake: true,
+    // A number without a dog has no stake to choose by.
+    stake: dataset !== 'unregistered',
     limit: true,
-    dogNumber: dataset === 'scores' || dataset === 'categoryScores',
-    judgeNumber: dataset === 'scores' || dataset === 'categoryScores' || dataset === 'scratches',
+    dogNumber: dataset === 'scores' || dataset === 'categoryScores' || dataset === 'unregistered',
+    judgeNumber: dataset === 'scores' || dataset === 'categoryScores' || dataset === 'scratches' || dataset === 'unregistered',
     includeScratched: dataset === 'dogs',
     scoredOnly: dataset === 'dogs',
-    splitByStake: dataset !== 'judges' && dataset !== 'awards',
+    splitByStake: dataset !== 'judges' && dataset !== 'awards' && dataset !== 'unregistered',
   };
 }
 
@@ -158,20 +162,26 @@ const formatValue = (column, value) => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'Yes' : '';
   if (column.key === 'stake') return STAKE_LABELS[value] || String(value);
+  // The server sends "07:10:00"; a sheet reads 07:10, as the pages do.
+  if (column.key === 'time') return formatTime(value);
   return String(value);
 };
 
 /**
- * Rows to printable cells. The scratched mark goes on the name, or on the number without a name;
- * a sheet with a Scratch column says it there instead.
+ * Rows to printable cells. A dog entered as a One Day Option and a scratched dog are marked on the
+ * name, or on the number without a name: "Belle (One Day Option)". A sheet with a One Day Option
+ * column, or a Scratch column, says it there instead.
  */
 function toCells(rows, columns) {
   const nameIndex = columns.findIndex((column) => column.key === 'name' || column.key === 'dogName');
   const numberIndex = columns.findIndex((column) => column.key === 'number' || column.key === 'dogNumber');
-  const markIndex = columns.some((column) => column.key === 'scratch') ? -1 : nameIndex >= 0 ? nameIndex : numberIndex;
+  const dogIndex = nameIndex >= 0 ? nameIndex : numberIndex;
+  const optionIndex = columns.some((column) => column.key === 'oneDayOption') ? -1 : dogIndex;
+  const scratchIndex = columns.some((column) => column.key === 'scratch') ? -1 : dogIndex;
   return rows.map((row) => {
     const cells = columns.map((column) => formatValue(column, row[column.key]));
-    if (row.scratched && markIndex >= 0) cells[markIndex] = `${cells[markIndex]} (scratched)`.trim();
+    if (row.oneDayOption && optionIndex >= 0) cells[optionIndex] = `${cells[optionIndex]} ${ONE_DAY_OPTION_MARK}`.trim();
+    if (row.scratched && scratchIndex >= 0) cells[scratchIndex] = `${cells[scratchIndex]} (scratched)`.trim();
     return cells;
   });
 }
@@ -228,7 +238,11 @@ async function runOnce(definition, filters, stake) {
   rows = sortRows(rows, definition.sort, catalogue);
   if (filters.limit) rows = rows.slice(0, filters.limit);
   const columns = dropEmptyColumns(expandColumns(definition.columns, catalogue, { dual: dataset.dual, stake }), rows);
+  // A sheet about one dog that has no column for the dog ("Scores for one dog") names it in its
+  // title only, so that is where a One Day Option dog is marked.
+  const printsDog = columns.some((column) => ['name', 'dogName', 'number', 'dogNumber', 'oneDayOption'].includes(column.key));
   return {
+    markedDog: !printsDog && Boolean(filters.dogNumber) && rows.length > 0 && rows.every((row) => row.oneDayOption),
     dual: Boolean(dataset.dual),
     columns: columns.map((column) => column.label),
     columnGroups: groupsOf(columns),
@@ -249,13 +263,16 @@ async function appendixSections(definition, filters, dual) {
     const rows = Array.isArray(awards?.rows) ? awards.rows : [];
     const withStake = dual && filters.stake === 'ALL';
     const withTown = rows.some((row) => row.ownerLocation);
+    // As on the sheet above: the registration number is printed once a dog has one.
+    const withRegistration = rows.some((row) => row.registrationNumber);
     sections.push({
       title: 'Special awards',
-      columns: ['Award', 'Dog #', 'Name', ...(withStake ? ['Stake'] : []), 'Sire', 'Dam', 'Owner', ...(withTown ? ['Owner town, state'] : [])],
+      columns: ['Award', 'Dog #', 'Name', ...(withRegistration ? ['Reg. no.'] : []), ...(withStake ? ['Stake'] : []), 'Sire', 'Dam', 'Owner', ...(withTown ? ['Owner town, state'] : [])],
       data: rows.map((row) => [
         row.title || '',
         String(row.dogNumber ?? ''),
-        `${row.dogName || ''}${row.scratched ? ' (scratched)' : ''}`.trim(),
+[row.dogName || '', row.oneDayOption ? ONE_DAY_OPTION_MARK : '', row.scratched ? '(scratched)' : ''].filter(Boolean).join(' '),
+        ...(withRegistration ? [row.registrationNumber || ''] : []),
         ...(withStake ? [STAKE_LABELS[row.stake] || ''] : []),
         row.sire || '',
         row.dam || '',
@@ -289,12 +306,13 @@ export async function runDefinition(definition, answers = {}, hunt = null) {
     return { title: formatTitle(definition.title, { ...filters, name: definition.name, hunt: hunt?.title }), day: filters.day, columns: [], data: [] };
   }
   const titleValues = { ...filters, name: definition.name, hunt: hunt?.title };
+  const withMark = (values, marked) => (marked ? { ...values, dogNumber: `${values.dogNumber} ${ONE_DAY_OPTION_MARK}` } : values);
   const dual = hunt?.stake === 'DUAL';
   if (filters.splitByStake && dual && filters.stake === 'ALL') {
     const [allAge, derby] = await Promise.all([runOnce(definition, filters, 'ALL_AGE'), runOnce(definition, filters, 'DERBY')]);
     const appendix = allAge.data.length + derby.data.length > 0 ? await appendixSections(definition, filters, dual) : [];
     return {
-      title: formatTitle(definition.title, { ...titleValues, stake: 'ALL' }),
+      title: formatTitle(definition.title, withMark({ ...titleValues, stake: 'ALL' }, allAge.markedDog || derby.markedDog)),
       day: filters.day,
       sections: [
         { title: 'All age', columns: allAge.columns, columnGroups: allAge.columnGroups, boldColumns: allAge.boldColumns, data: allAge.data, emptyText: 'No all age rows.' },
@@ -304,8 +322,8 @@ export async function runDefinition(definition, answers = {}, hunt = null) {
       data: [],
     };
   }
-  const result = await runOnce(definition, filters, filters.stake);
+  const { markedDog, ...result } = await runOnce(definition, filters, filters.stake);
   // Nothing is appended to an empty sheet: it shows "nothing to print yet" as a whole.
   const appendix = result.data.length > 0 ? await appendixSections(definition, filters, dual) : [];
-  return { title: formatTitle(definition.title, titleValues), day: filters.day, ...result, ...(appendix.length > 0 ? { sections: appendix } : {}) };
+  return { title: formatTitle(definition.title, withMark(titleValues, markedDog)), day: filters.day, ...result, ...(appendix.length > 0 ? { sections: appendix } : {}) };
 }

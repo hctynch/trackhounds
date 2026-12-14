@@ -25,10 +25,10 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class DatabaseMigrationTest {
 
-  static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score");
+  static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score", "unregistered_dog");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "5";
+  static final String CURRENT = "7";
 
   @TempDir
   Path temp;
@@ -246,6 +246,57 @@ class DatabaseMigrationTest {
           () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "owner_town")),
           () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "owner_state")),
           () -> assertEquals(null, query(connection, "select owner_town from dogs where number = '5'")));
+    }
+  }
+
+  @Test
+  void version6GivesDogsARegistrationNumberAndCrossesTheirUnregisteredDogs() throws Exception {
+    // A hunt from before either existed: a dog with a score, entered by 3.0.
+    Path database = temp.resolve("before-registration-numbers.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (1, 'Earlier', 5)");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('5', 'Five', 'Owner Five', 35, 0, 0)");
+      statement.executeUpdate("insert into score (id, counted, day, dog_number, judge_number, points, time, time_bucket) values (10, 1, 1, '5', 1, 35, 25800000, 2)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database))) {
+      assertAll("the dogs are as they were, with a registration number nobody has filled in yet",
+          () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "registration_number")),
+          () -> assertEquals("Five|Owner Five", query(connection, "select name || '|' || owner from dogs where number = '5'")),
+          () -> assertEquals(null, query(connection, "select registration_number from dogs where number = '5'")));
+      assertAll("no cross has a number to check, because none was ever kept",
+          () -> assertTrue(LegacySchemaMigration.tableExists(connection, "unregistered_dog")),
+          () -> assertEquals("0", query(connection, "select count(*) from unregistered_dog")),
+          () -> assertEquals("1", query(connection, "select count(*) from crosses")),
+          () -> assertEquals("1|0", query(connection, "select cross_id || '|' || cross_position from score where id = 10")));
+    }
+  }
+
+  @Test
+  void version7LeavesEveryDogWithoutTheOneDayOptionMark() throws Exception {
+    // Dogs entered before the mark existed, one of them scratched.
+    Path database = temp.resolve("before-one-day-option.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (1, 'Earlier', 5)");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('5', 'Five', 'Owner Five', 35, 0, 0)");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('6', 'Six', 'Owner Six', 0, 1, 0)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      assertAll("the dogs are as they were, and none is a One Day Option until somebody ticks it",
+          () -> assertEquals("boolean", LegacySchemaMigration.columnType(connection, "dogs", "one_day_option")),
+          () -> assertEquals("Five|Owner Five|0|0", query(connection, "select name || '|' || owner || '|' || scratched || '|' || one_day_option from dogs where number = '5'")),
+          () -> assertEquals("Six|1|0", query(connection, "select name || '|' || scratched || '|' || one_day_option from dogs where number = '6'")),
+          () -> assertEquals("0", query(connection, "select count(*) from dogs where one_day_option <> 0")));
+      // A dog written without the column, as an older page or script would, is not marked either.
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('7', 'Seven', 'Owner Seven', 0, 0, 0)");
+      assertEquals("0", query(connection, "select one_day_option from dogs where number = '7'"));
     }
   }
 

@@ -45,6 +45,13 @@ public class DogEntity {
 
   private String name;
 
+  /**
+   * The number another organization knows the dog by: letters and digits as
+   * they stand on its papers. Optional, because not every hunt uses them; it
+   * is never used to identify the dog here (the {@link #number} does that).
+   */
+  private String registrationNumber;
+
   private StakeType stake;
 
   private String owner;
@@ -60,6 +67,14 @@ public class DogEntity {
   private String dam;
 
   private boolean scratched = false;
+
+  /**
+   * Entered as a "One Day Option". A mark only: it is ticked when the dog is
+   * entered and printed beside the dog on every sheet, and the scoring never
+   * reads it.
+   */
+  @org.hibernate.annotations.ColumnDefault("0")
+  private boolean oneDayOption = false;
 
   @OneToMany(mappedBy = "dog", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
   @OrderColumn(name = "score_order")
@@ -88,6 +103,21 @@ public class DogEntity {
 
   public DogEntity(int number, String name, StakeType stake, String owner, String sire, String dam) {
     this(String.valueOf(number), name, stake, owner, sire, dam);
+  }
+
+  /** The longest registration number that is stored: longer than any registry's, short enough to print in a column. */
+  public static final int REGISTRATION_NUMBER_LENGTH = 40;
+
+  /**
+   * A registration number as it is stored: without the spaces around it, and
+   * nothing at all when it was left empty.
+   */
+  public static String tidyRegistrationNumber(String value) {
+    if (value == null) {
+      return null;
+    }
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? null : trimmed;
   }
 
   /** Whether a string is an acceptable dog number (digits only, at most six). */

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LuClipboardList, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuClipboardList, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
+import { crossEntries } from '../lib/crosses';
 import { huntDays, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
 import { pageCount, pageOf } from '../lib/paging';
 import { formatTime } from '../lib/time';
@@ -64,6 +65,8 @@ function writeView({ day, judge, search, stakeView, order, page }) {
 /**
  * The crosses of a day with their dogs grouped under them, the way the judge's card reads, a page
  * at a time. A cross is corrected or deleted as a whole: Edit opens it on the score entry page.
+ * A dog number that was skipped because it is not registered is listed at its place in the cross,
+ * marked and without points, until the cross is corrected.
  *
  * Only the chosen day is loaded, and only one page of it is drawn. The page opens on the latest day
  * that has crosses; the filters look through every cross of the chosen day.
@@ -172,14 +175,16 @@ function ViewScores() {
   const matchesSearch = useCallback((score) => Boolean(needle) && String(score.dogNumber ?? '').includes(needle), [needle]);
 
   // A cross is listed when it passes every filter; with a stake chosen only that stake's dogs are
-  // shown in it (their ladder), while a dog search shows the whole cross the dog was in.
+  // shown in it (their ladder), while a dog search shows the whole cross the dog was in. A number
+  // that is not registered has no stake: it is listed with all dogs, and found by the dog search.
   const visible = useMemo(() => {
     const judgeNumber = judge.trim();
     const listed = crosses
       .filter((cross) => !judgeNumber || String(cross.judgeNumber) === judgeNumber)
-      .map((cross) => (stakeView === 'ALL' ? cross : { ...cross, scores: cross.scores.filter((score) => score.stake === stakeView) }))
-      .filter((cross) => cross.scores.length > 0)
-      .filter((cross) => !needle || cross.scores.some(matchesSearch));
+      .map((cross) => (stakeView === 'ALL' ? cross : { ...cross, scores: cross.scores.filter((score) => score.stake === stakeView), unregistered: [] }))
+      .map((cross) => ({ ...cross, entries: crossEntries(cross) }))
+      .filter((cross) => cross.entries.length > 0)
+      .filter((cross) => !needle || cross.entries.some(matchesSearch));
     return order === 'entered' ? [...listed].sort((a, b) => b.id - a.id) : listed;
   }, [crosses, judge, stakeView, needle, matchesSearch, order]);
 
@@ -312,9 +317,14 @@ function ViewScores() {
                             {cross.judgeName ? <span className="text-ink-muted">, {cross.judgeName}</span> : null}
                           </span>
                           <span className="text-small text-ink-muted">
-                            {cross.scores.length} {cross.scores.length === 1 ? 'dog' : 'dogs'}
+                            {cross.entries.length} {cross.entries.length === 1 ? 'dog' : 'dogs'}
                             {stakeView !== 'ALL' ? `, ${STAKE_LABELS[stakeView].toLowerCase()} only` : ''}
                           </span>
+                          {cross.unregistered?.length > 0 && (
+                            <Badge tone="warning">
+                              {cross.unregistered.length} not registered
+                            </Badge>
+                          )}
                           <span className="ml-auto flex items-center gap-2">
                             <Button size="sm" icon={LuPencil} onClick={() => navigate(`${PATH}/${cross.id}`, { state: { from: `${PATH}${query}` } })}>
                               Edit
@@ -326,8 +336,26 @@ function ViewScores() {
                         </div>
                       </th>
                     </tr>
-                    {cross.scores.map((score) => (
-                      <tr key={score.id} className={`border-t border-line ${matchesSearch(score) ? 'bg-brass-100/50' : ''} ${score.counted ? '' : 'text-ink-muted'}`}>
+                    {cross.entries.map((score) =>
+                      score.unregistered ? (
+                        <tr key={score.key} className={`border-t border-line ${matchesSearch(score) ? 'bg-brass-100/50' : ''}`}>
+                          <td className={`${cell} text-right font-serif text-[15px] text-ink-faint tabular`}>{score.position}</td>
+                          <td className={`${cell} text-right font-semibold tabular`}>{score.dogNumber}</td>
+                          <td className={cell} colSpan={3}>
+                            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-warning-700">
+                              <LuTriangleAlert size={14} aria-hidden />
+                              {score.registered ? (
+                                <span>
+                                  Registered since{score.dogName ? ` as ${score.dogName}` : ''}, not scored in this cross. Edit the cross and save it to give the dog its points.
+                                </span>
+                              ) : (
+                                <span>Not registered: skipped when the cross was entered, no points. Edit the cross once the judge has said which dog it was.</span>
+                              )}
+                            </span>
+                          </td>
+                        </tr>
+                      ) : (
+                      <tr key={score.key} className={`border-t border-line ${matchesSearch(score) ? 'bg-brass-100/50' : ''} ${score.counted ? '' : 'text-ink-muted'}`}>
                         <td className={`${cell} text-right font-serif text-[15px] text-ink-faint tabular`}>{score.position}</td>
                         <td className={`${cell} text-right font-semibold tabular`}>{score.dogNumber}</td>
                         <td className={cell}>
@@ -352,7 +380,8 @@ function ViewScores() {
                           )}
                         </td>
                       </tr>
-                    ))}
+                      ),
+                    )}
                   </tbody>
                 ))}
               </table>

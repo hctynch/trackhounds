@@ -320,6 +320,117 @@ public class DogControllerTest {
         }
 
         /**
+         * A cross sent with a number that is not registered and was skipped: kept with
+         * the cross, listed for the judges, gone when the cross is corrected.
+         */
+        @Test
+        @Transactional
+        void testUnregisteredDogsOfACross() throws Exception {
+                dogService.createDogs(List.of(
+                                new DogEntity(1, "Name1", StakeType.ALL_AGE, "Owner1", "Sire1", "Dam1"),
+                                new DogEntity(2, "Name2", StakeType.ALL_AGE, "Owner2", "Sire2", "Dam2")));
+
+                // What the score entry page sends: the dogs it scores, and the skipped number with its
+                // place among all the dogs of the cross, counted from 0.
+                String body = "{\"day\":1,\"startTime\":\"06:00\",\"judge\":1,\"crossTime\":\"06:10\",\"interval\":10,"
+                                + "\"dogNumbers\":[\"1\",\"2\"],\"scores\":[35,25],"
+                                + "\"unregisteredNumbers\":[\"99\"],\"unregisteredPositions\":[1]}";
+                mvc.perform(post("/dogs/scores").contentType(MediaType.APPLICATION_JSON).content(body))
+                                .andExpect(status().isOk());
+
+                Long id = (Long) dogService.getCrosses(null).get(0).get("id");
+                mvc.perform(get("/dogs/crosses/" + id).accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.scores.length()").value(2))
+                                .andExpect(jsonPath("$.scores[0].position").value(1))
+                                .andExpect(jsonPath("$.scores[1].position").value(3))
+                                .andExpect(jsonPath("$.unregistered.length()").value(1))
+                                .andExpect(jsonPath("$.unregistered[0].dogNumber").value("99"))
+                                .andExpect(jsonPath("$.unregistered[0].position").value(2))
+                                .andExpect(jsonPath("$.unregistered[0].registered").value(false));
+                mvc.perform(get("/dogs/crosses?day=1").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].unregistered[0].dogNumber").value("99"));
+                mvc.perform(get("/dogs/crosses/unregistered").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].crossId").value(id.intValue()))
+                                .andExpect(jsonPath("$[0].judgeNumber").value(1))
+                                .andExpect(jsonPath("$[0].judgeName").value("Judgy Judge"))
+                                .andExpect(jsonPath("$[0].day").value(1))
+                                .andExpect(jsonPath("$[0].time").value("06:10:00"))
+                                .andExpect(jsonPath("$[0].dogNumber").value("99"))
+                                .andExpect(jsonPath("$[0].position").value(2))
+                                .andExpect(jsonPath("$[0].crossDogs").value("1, [99], 2"));
+
+                // A registered dog cannot be set aside as unknown; the answer names the row.
+                mvc.perform(put("/dogs/crosses/" + id).contentType(MediaType.APPLICATION_JSON)
+                                .content(body.replace("[\"99\"]", "[\"2\"]").replace("[\"1\",\"2\"]", "[\"1\"]").replace("[35,25]", "[35]")))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.fields.unregistered0").exists());
+
+                // The judge meant dog 2 in second place and there was no third dog.
+                mvc.perform(put("/dogs/crosses/" + id).contentType(MediaType.APPLICATION_JSON)
+                                .content(gson.toJson(new ScoreDto(1, "", 1, "0610", new int[] { 1, 2 }, new int[] { 35, 30 }, 10))))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.unregistered.length()").value(0));
+                mvc.perform(get("/dogs/crosses/unregistered").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(0));
+        }
+
+        /**
+         * The registration number travels with the dog through the endpoints the pages use.
+         */
+        @Test
+        @Transactional
+        void testRegistrationNumber() throws Exception {
+                mvc.perform(post("/dogs").contentType(MediaType.APPLICATION_JSON)
+                                .content("[{\"number\":\"1\",\"name\":\"Rex\",\"registrationNumber\":\" HP12345 \",\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"},"
+                                                + "{\"number\":\"2\",\"name\":\"Belle\",\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"}]"))
+                                .andExpect(status().isOk());
+                mvc.perform(get("/dogs/1").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.registrationNumber").value("HP12345"));
+                mvc.perform(get("/dogs/list").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].registrationNumber").value("HP12345"))
+                                .andExpect(jsonPath("$[1].registrationNumber").doesNotExist());
+                mvc.perform(put("/dogs").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"number\":\"2\",\"name\":\"Belle\",\"registrationNumber\":\"" + "9".repeat(41) + "\",\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"}"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.fields.registrationNumber").exists());
+        }
+
+        /**
+         * The One Day Option mark travels with the dog through the endpoints the pages use.
+         */
+        @Test
+        @Transactional
+        void testOneDayOption() throws Exception {
+                mvc.perform(post("/dogs").contentType(MediaType.APPLICATION_JSON)
+                                .content("[{\"number\":\"1\",\"name\":\"Rex\",\"oneDayOption\":true,\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"},"
+                                                + "{\"number\":\"2\",\"name\":\"Belle\",\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"}]"))
+                                .andExpect(status().isOk());
+                mvc.perform(get("/dogs/1").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.oneDayOption").value(true));
+                mvc.perform(get("/dogs/list").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].oneDayOption").value(true))
+                                .andExpect(jsonPath("$[1].oneDayOption").value(false));
+                mvc.perform(put("/dogs").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"number\":\"2\",\"name\":\"Belle\",\"oneDayOption\":true,\"stake\":\"ALL_AGE\",\"owner\":\"O\",\"sire\":\"S\",\"dam\":\"D\"}"))
+                                .andExpect(status().isOk());
+                mvc.perform(get("/dogs/2").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(jsonPath("$.oneDayOption").value(true));
+                mvc.perform(get("/reports/datasets/dogs").accept(MediaType.APPLICATION_JSON))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.columns[?(@.key == 'oneDayOption')].label").value("One Day Option"))
+                                .andExpect(jsonPath("$.rows[0].oneDayOption").value(true));
+        }
+
+        /**
          * Tests deleting a score using the DELETE /dogs/{dogNumber}/scores/{scoreId}
          * endpoint.
          */

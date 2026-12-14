@@ -38,7 +38,13 @@ Home → **Create a hunt**.
 ### 2. Add the judges
 
 **Judges** → **Add judge**. Each judge has a number; scores are recorded against it. The member PIN
-is only a reference and is never checked.
+is only a reference and is never checked. **Reports → Judge list** prints the judges on their own:
+number and name, and the PIN where one is entered.
+
+During the hunt the same page shows, beside each judge, the crosses they reported with a dog number
+that is not registered, so the judge can be asked about them.
+
+![The judges, with the crosses to check](screenshots/judges.png)
 
 ### 3. Register the dogs
 
@@ -47,15 +53,33 @@ is only a reference and is never checked.
 - **Type the rows.** Arrow keys move between cells. Sire and dam suggest names already typed on the
   page, so a litter is quick to enter. The owner at the top applies to every row without one.
 - **Import CSV.** Click **Import CSV** and pick a file with the columns
-  `number, name, stake, sire, dam, owner, owner town, owner state` (the last two are optional, a header
-  row is optional, extra columns are ignored, stake may
-  be left blank to use the hunt's number ranges). **Download template** on the same page saves an example
+  `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option`
+  (the last four are optional, a header row is optional, extra columns are ignored, stake may
+  be left blank to use the hunt's number ranges, and the one day option column says `yes` or is left
+  empty). **Download template** on the same page saves an example
   file to start from. Rows that cannot be read are listed and skipped; the rest land in the table for
   checking before you save.
 
 Dog numbers are digits only and leading zeros count: **0 and 00 are two different dogs**.
 
+The **registration number**, the last box to type in of each row, is the dog's number with another organization:
+letters and digits, as that organization writes it. It is never required; a hunt that does not use
+them leaves the column empty. Where dogs have one it is shown in the dog list, printed on **Grand
+total points**, and offered as a column in the report builder. It can be added or corrected later on
+**All dogs** → edit the dog.
+
+**One Day Option**, the box at the end of each row, is ticked for a dog entered that way. The dog list
+shows it beside the name, and every sheet that prints the dog says so: **(One Day Option)** after the
+name, or a One Day Option column on the two sheets that list dogs by number alone (Daily score sheet
+and All dogs, all days). It is a mark and nothing else: the dog is scored and placed like any other.
+It can be ticked or cleared later on **All dogs** → edit the dog.
+
+**Reports → Dog list** prints the dogs entered, in number order, with number, name, sire, dam and
+owner and no scores.
+
 ![Registering dogs](screenshots/add-dogs.png)
+
+![The dog list, printed](screenshots/report-dog-list.png)
 
 ## Each day
 
@@ -79,7 +103,9 @@ pack) and can be typed over per dog.
   first, whatever their day or cross time, each with an **Edit** link.
 
 - A dog that is not registered stops the save with a message: **register it on the spot** or **skip
-  it**. The other dogs keep their places.
+  it**. The other dogs keep their places. A skipped number gets no points, but it is kept with the
+  cross and shown to its judge on the **Judges** page until the cross is corrected (see *A dog number
+  nobody knows* under Fixing mistakes).
 - A cross time earlier than that judge's last cross shows a warning, in case the time was mistyped,
   and so does a second cross by the same judge at the same time.
 
@@ -134,20 +160,26 @@ sheet, on the hunt summary, under the placings on **Grand total points**, and be
 | Report                    | What it is                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------- |
 | Hunt summary              | One page: hunt details, settings, entries, each day, top placings per stake, special awards, scratches. |
-| Grand total points        | The final placings by grand total points (GTP), top 40 unless changed: place, dog, GTP, name, sire, dam, owner and the owner's town and state, then the special awards and the judges. President and Master of Hounds are in the header. |
+| Grand total points        | The final placings by grand total points (GTP), top 40 unless changed: place, dog, GTP, name, the registration number where dogs have one, sire, dam, owner and the owner's town and state, then the special awards and the judges. President and Master of Hounds are in the header. Prints landscape. |
 | Daily score sheet         | Every dog in number order: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total and the scratch. Prints landscape. |
 | Overall speed and drive   | Speed and drive totals with the daily breakdown, for all dogs or one stake, with each dog's special awards. |
 | All dogs, all days        | Speed and drive and endurance for every dog on every day (the Daily score sheet is the fuller version). |
 | Special awards            | Every award with the dog that won it and its owner.                                    |
 | Scratches                 | Every withdrawn dog with the judge and reason.                                         |
-| Judge summary             | Crosses and dogs scored by each judge per day, the hunting and trailing scores they gave, and the scratches they recorded. |
+| Judge summary             | Crosses and dogs scored by each judge per day, the hunting and trailing scores they gave, the scratches they recorded, and how many dog numbers in their crosses are not registered. |
+| Unregistered dogs in crosses | Judge by judge, the crosses that hold a dog number that is not registered: the number, its place, and the cross as it was entered with that number in brackets. The list to go through with the judges. |
+| Dog list                  | Every dog entered, in number order: number, name, sire, dam and owner. No scores.       |
+| Judge list                | The judges in number order: number and name, and the member PIN when one is entered. No scores. |
 | Scores for one dog/judge  | Every cross, and whether it counted, for checking a query.                             |
 | Hunting and trailing scores | Every hunting and trailing score with its time, dog, judge and points, for one day or all of them: the list to check against the judges' cards. |
 | Custom reports            | Your own sheets from the report builder (**New report**, or **Customise** on any sheet). |
 
 ![The hunt summary](screenshots/report-hunt-summary.png)
 
-The final placings, with the special awards and the judges underneath:
+A dog entered as a **One Day Option** is marked on every one of these sheets where it is printed.
+
+The final placings, with the special awards and the judges underneath. The sheet prints with the page
+turned sideways (landscape):
 
 ![Grand total points](screenshots/report-grand-total-points.png)
 
@@ -199,13 +231,14 @@ empty (dogs, judges, scores, scratches and awards).
 | Mistake                | What to do                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | A wrong cross          | **View scores** shows one day at a time, 50 crosses to a page, and opens on the latest day scored: choose the day, or type the dog or judge number, to find the cross. **Edit** on the cross: correct its day, time, judge, dogs or points and save. To take one dog out, empty its row. **Delete** removes the whole cross. Points are recalculated for every dog. |
+| A dog number nobody knows | A number in a cross that is not registered and was skipped has no points. **Judges** lists these crosses beside each judge, and **Reports → Unregistered dogs in crosses** prints them. When the judge has said which dog it was, click the cross on the Judges page: it opens with the number back in its row. Type the right number over it, or **Register dog** if the dog only was not registered, or empty the row if no dog was there, and save. The dog gets the points of its place and the cross leaves the list. Registering the dog on Add dogs does not score it: open the cross and save it once. |
 | A wrong start time     | **Enter scores → Change start time**. The day's crosses are re-sorted into intervals from the new time. |
 | A wrong dog number     | **All dogs** → edit the dog → change the number. Its scores and scratches move with it.                 |
 | Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
 | A wrong hunting or trailing score | **Hunting and trailing** → find it in the list of its day (type the dog number in the search) → the pencil corrects it, the bin deletes it. The dog's total is recalculated. |
 | Wrong number ranges    | Home → **Edit hunt** → correct the ranges and save. Every registered dog takes the stake of its number, and in a dual hunt the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named "before stake change" is written first. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. Changing the stake of the hunt itself (to or from dual) does the same. |
 | Other wrong hunt settings | Home → **Edit hunt**. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. |
-| Wrong dog details      | **All dogs** → edit the dog (name, stake, owner, sire, dam).                                            |
+| Wrong dog details      | **All dogs** → edit the dog (name, registration number, stake, One Day Option, owner, sire, dam).        |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
 | A hunt file will not open | **Import a hunt** says the file was written by a newer version: update TrackHounds on this computer (**Docs and help → Check for updates**) and import it again. |
@@ -214,6 +247,10 @@ empty (dogs, judges, scores, scratches and awards).
 Correcting a cross opens it on the score entry page, filled in as it was saved:
 
 ![Editing a cross](screenshots/edit-cross.png)
+
+The crosses that hold a dog number nobody knows, as the sheet for the judges prints them:
+
+![Unregistered dogs in crosses](screenshots/report-unregistered-dogs.png)
 
 Correcting the number ranges says what it will change before it is saved:
 

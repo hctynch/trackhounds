@@ -37,6 +37,8 @@ const HuntSummaryReport = {
             : `${hunt.firstDogPoints} for the first dog, ${hunt.pointStep} less each`,
         },
         { label: 'Dogs entered', value: dual ? `${counts.dogs} (${counts.allAgeDogs} all age, ${counts.derbyDogs} derby)` : counts.dogs },
+        // Only a hunt that has such dogs says how many.
+        ...(counts.oneDayOptionDogs > 0 ? [{ label: 'One Day Option', value: `${counts.oneDayOptionDogs} ${counts.oneDayOptionDogs === 1 ? 'dog' : 'dogs'}` }] : []),
         { label: 'Judges', value: counts.judges },
         { label: 'Crosses recorded', value: `${counts.crosses} (${counts.scores} dog placings)` },
         { label: 'Hunting and trailing', value: `${counts.huntingScores ?? 0} hunting scores, ${counts.trailingScores ?? 0} trailing scores` },
@@ -77,7 +79,7 @@ const HuntSummaryReport = {
             title: `Special awards (${awards.length})`,
             columns: dual ? ['Award', 'Dog', 'Name', 'Stake', 'Owner', 'Notes'] : ['Award', 'Dog', 'Name', 'Owner', 'Notes'],
             data: awards.map((row) => {
-              const name = dogLabel({ dogName: row.dogName || '', scratched: row.scratched });
+              const name = dogLabel({ dogName: row.dogName || '', scratched: row.scratched, oneDayOption: row.oneDayOption });
               const cells = [row.title || '', String(row.dogNumber ?? ''), name];
               if (dual) cells.push(stakeLabel(row.stake));
               cells.push(row.owner || '', row.notes || '');
@@ -88,7 +90,8 @@ const HuntSummaryReport = {
           {
             title: `Scratches (${scratches.length})`,
             columns: ['Day', 'Dog', 'Name', 'Time', 'Judge', 'Reason'],
-            data: scratches.map((row) => [String(row.day), String(row.dogNumber), row.dogName || '', row.time || '', String(row.judgeNumber ?? ''), row.reason || '']),
+            // The sheet is about the scratch, so only the One Day Option is marked on the name here.
+            data: scratches.map((row) => [String(row.day), String(row.dogNumber), dogLabel({ dogName: row.dogName || '', oneDayOption: row.oneDayOption }), row.time || '', String(row.judgeNumber ?? ''), row.reason || '']),
             emptyText: 'No dog was scratched.',
           },
         ],
