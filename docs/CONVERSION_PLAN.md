@@ -7,8 +7,8 @@ note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
 - Last updated: 2026-12-19 (iteration 19, the endurance percentage of days 3 and 4 as a setting of
-  the hunt, is built and checked and goes out as `v3.6.0` on the author's word; schema version 8;
-  its assumptions are A26 to A30 in the logic review. Iterations 17
+  the hunt, is released as `v3.6.0`, and the released jar was started as a last check; schema
+  version 8; its assumptions are A26 to A30 in the logic review. Iterations 17
   and 18 are released together as `v3.5.0`, and the
   released jar was started as a last check: 17, an optional registration number on the
   dogs and the crosses with an unregistered dog shown to their judges, schema version 6, assumptions
@@ -1708,6 +1708,30 @@ application window, paper, a club's own sheet at another percentage), the author
 "everything looks good to me lets push it and make the release". The release is `v3.6.0`: a new
 setting of the hunt, schema version 8. The assumptions stand as built.
 
+Released as `v3.6.0` (2026-12-19):
+
+- The iteration is one commit, `5415d31`; Build and Test passed on it before the tag was pushed.
+- Build and Release published the installer `TrackHounds-3.6.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates looks at.
+- The released jar was downloaded and started the same day. It reports 3.6.0. On a copy of the
+  sample hunt as the released 3.5.0 had left it (schema version 7) it wrote a backup and applied
+  version 8; the hunt answers with 30 and 40 percent, and all 48 totals and placings are the ones
+  3.5.0 showed for that file. The hunt summary states 10, 20 and 30 percent. Through the released
+  server day 3 was set to 25 percent: the leader's total went from 2392.5 to 2365.25; 101 percent
+  was refused; set back to 30, the total was 2392.5 again. A file that the build of this working
+  tree had upgraded was accepted with nothing pending, so the scripts of the release and of the
+  working tree are the same to Flyway. Its page bundle holds the two boxes, the sentence of the
+  form, the message of a save that moves totals and the sentence of Home.
+
+Still open after the release:
+
+- **The application window and paper**: the form and the pages were driven in Edge, and a sheet
+  with two decimals has not been printed. The released installer and portable zip were not
+  started, only the jar.
+- **A club's own sheet at another percentage** has not been compared with the totals here.
+- The assumptions A26 to A30. The one most likely to need a word is A28: nothing is rounded, so a
+  total can end in two decimals.
+
 ### 💡 Ideas / parking lot
 
 - Endurance, if the author says more about it: boxes for days 1 and 2 as well; the percentage in
@@ -1759,7 +1783,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.5.0 && git push origin v3.5.0       # CI builds and publishes the release (v3.5.0 was 2026-12-13)
+git tag v3.6.0 && git push origin v3.6.0       # CI builds and publishes the release (v3.6.0 was 2026-12-19)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
