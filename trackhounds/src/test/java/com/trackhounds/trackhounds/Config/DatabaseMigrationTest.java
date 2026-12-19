@@ -28,7 +28,7 @@ class DatabaseMigrationTest {
   static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score", "unregistered_dog");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "7";
+  static final String CURRENT = "8";
 
   @TempDir
   Path temp;
@@ -272,6 +272,28 @@ class DatabaseMigrationTest {
           () -> assertEquals("0", query(connection, "select count(*) from unregistered_dog")),
           () -> assertEquals("1", query(connection, "select count(*) from crosses")),
           () -> assertEquals("1|0", query(connection, "select cross_id || '|' || cross_position from score where id = 10")));
+    }
+  }
+
+  @Test
+  void version8GivesEveryHuntTheUsualEndurancePercentages() throws Exception {
+    // A hunt set up before the percentages of days 3 and 4 could be chosen.
+    Path database = temp.resolve("before-endurance-percent.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (1, 'Earlier', 5)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      assertAll("the hunt keeps the rule it was scored by: 30 percent on day 3 and 40 on day 4",
+          () -> assertEquals("INTEGER", LegacySchemaMigration.columnType(connection, "hunt_entity", "endurance_percent_day3")),
+          () -> assertEquals("INTEGER", LegacySchemaMigration.columnType(connection, "hunt_entity", "endurance_percent_day4")),
+          () -> assertEquals("Earlier|30|40", query(connection, "select title || '|' || endurance_percent_day3 || '|' || endurance_percent_day4 from hunt_entity where id = 1")));
+      // A hunt written without the columns, as an older page or script would, has them too.
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (2, 'Later', 5)");
+      assertEquals("30|40", query(connection, "select endurance_percent_day3 || '|' || endurance_percent_day4 from hunt_entity where id = 2"));
     }
   }
 

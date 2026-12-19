@@ -87,7 +87,7 @@ public class ReportDatasetService {
     switch (name) {
       case "dogs" -> {
         columns = dogColumns(dayCount, day);
-        rows = dogRows(dayCount, day, stake);
+        rows = dogRows(hunt, dayCount, day, stake);
       }
       case "scores" -> {
         columns = scoreColumns();
@@ -181,7 +181,9 @@ public class ReportDatasetService {
     return columns;
   }
 
-  private List<Map<String, Object>> dogRows(int dayCount, Integer day, StakeType stake) {
+  private List<Map<String, Object>> dogRows(HuntEntity hunt, int dayCount, Integer day, StakeType stake) {
+    // The endurance percentage of each day is the hunt's; without a hunt, the usual ones.
+    HuntEntity rules = hunt == null ? new HuntEntity() : hunt;
     // Ranking order from the standings code, so the tie-break rule lives in one place.
     List<Map<String, Object>> ranked;
     if (day == null) {
@@ -249,7 +251,7 @@ public class ReportDatasetService {
       List<String> awards = awardsOf.get(dog.getNumber());
       row.put("awards", awards == null ? null : String.join(", ", awards));
       int sdTotal = 0;
-      int enduranceTotalTenths = 0;
+      int enduranceTotalHundredths = 0;
       int lastDay = 0;
       LocalTime lastTime = null;
       Map<Integer, DailyScore> byDay = new HashMap<>();
@@ -259,17 +261,17 @@ public class ReportDatasetService {
       for (int d = 1; d <= dayCount; d++) {
         DailyScore daily = byDay.get(d);
         int sd = daily == null ? 0 : daily.getDailyScore();
-        // Endurance keeps its half points; everything is added in tenths and divided once.
+        // Endurance is exact; everything is added in hundredths of a point and divided once.
         // Endurance is taken on speed and drive only; hunting and trailing count as given.
-        int enduranceTenths = DogService.enduranceTenths(sd, d);
-        int dayTotalTenths = (sd + extra.day(d)) * 10 + enduranceTenths;
+        int enduranceHundredths = DogService.enduranceHundredths(sd, rules.endurancePercent(d));
+        int dayTotalHundredths = (sd + extra.day(d)) * 100 + enduranceHundredths;
         row.put("huntingDay" + d, extra.hunting(d));
         row.put("trailingDay" + d, extra.trailing(d));
         row.put("sdDay" + d, sd);
-        row.put("enduranceDay" + d, DogService.pointsFromTenths(enduranceTenths));
-        row.put("totalDay" + d, DogService.pointsFromTenths(dayTotalTenths));
+        row.put("enduranceDay" + d, DogService.pointsFromHundredths(enduranceHundredths));
+        row.put("totalDay" + d, DogService.pointsFromHundredths(dayTotalHundredths));
         sdTotal += sd;
-        enduranceTotalTenths += enduranceTenths;
+        enduranceTotalHundredths += enduranceHundredths;
         // The last crossing of the hunt, counted or not: what places dogs with the same points.
         if (daily != null && !daily.getScores().isEmpty() && daily.getLastCross() != null) {
           lastDay = d;
@@ -279,8 +281,8 @@ public class ReportDatasetService {
           row.put("dayHunting", extra.hunting(d));
           row.put("dayTrailing", extra.trailing(d));
           row.put("daySpeedAndDrive", sd);
-          row.put("dayEndurance", DogService.pointsFromTenths(enduranceTenths));
-          row.put("dayTotal", DogService.pointsFromTenths(dayTotalTenths));
+          row.put("dayEndurance", DogService.pointsFromHundredths(enduranceHundredths));
+          row.put("dayTotal", DogService.pointsFromHundredths(dayTotalHundredths));
         }
       }
       // A scratched dog keeps what it scored each day, but its totals for the hunt are 0:
@@ -291,8 +293,8 @@ public class ReportDatasetService {
       row.put("huntingTotal", out ? 0 : huntingTotal);
       row.put("trailingTotal", out ? 0 : trailingTotal);
       row.put("speedAndDrive", out ? 0 : sdTotal);
-      row.put("endurance", out ? 0 : DogService.pointsFromTenths(enduranceTotalTenths));
-      row.put("total", out ? 0 : DogService.pointsFromTenths((sdTotal + huntingTotal + trailingTotal) * 10 + enduranceTotalTenths));
+      row.put("endurance", out ? 0 : DogService.pointsFromHundredths(enduranceTotalHundredths));
+      row.put("total", out ? 0 : DogService.pointsFromHundredths((sdTotal + huntingTotal + trailingTotal) * 100 + enduranceTotalHundredths));
       row.put("lastCrossDay", lastDay == 0 ? null : lastDay);
       row.put("lastCrossTime", lastTime);
       rows.add(row);

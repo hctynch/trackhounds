@@ -30,6 +30,7 @@ Home → **Create a hunt**.
 | First-dog points | Points for the first dog in a cross (normally 35).                                            |
 | Point step       | How many points fewer each following dog gets (normally 5).                                   |
 | Scoring method   | **Standard**: points count down to zero (35, 30, 25, 20, 15, 10, 5, 0). **Pack scoring**: points stop at the minimum (normally 15) and every dog after that also gets it (35, 30, 25, 20, 15, 15, 15). |
+| Endurance, day 3 and day 4 | The share of the day's speed and drive that endurance adds on those days, in percent: normally 30 and 40. Days 1 and 2 are 10 and 20 in every hunt. Only the days the hunt has are shown. |
 | Stake            | All age, derby, or dual. A dual hunt scores the two stakes as separate crosses.                |
 | Number ranges    | Dual hunts only: which dog numbers are all age and which are derby. They can be corrected after the hunt has started (see Fixing mistakes). |
 
@@ -237,7 +238,7 @@ empty (dogs, judges, scores, scratches and awards).
 | Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
 | A wrong hunting or trailing score | **Hunting and trailing** → find it in the list of its day (type the dog number in the search) → the pencil corrects it, the bin deletes it. The dog's total is recalculated. |
 | Wrong number ranges    | Home → **Edit hunt** → correct the ranges and save. Every registered dog takes the stake of its number, and in a dual hunt the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named "before stake change" is written first. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. Changing the stake of the hunt itself (to or from dual) does the same. |
-| Other wrong hunt settings | Home → **Edit hunt**. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. |
+| Other wrong hunt settings | Home → **Edit hunt**. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. The endurance percentage of day 3 or 4 is different: changing it adds the total of every dog up again, and the crosses stay as they were entered. |
 | Wrong dog details      | **All dogs** → edit the dog (name, registration number, stake, One Day Option, owner, sire, dam).        |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
@@ -263,9 +264,10 @@ Correcting the number ranges says what it will change before it is saved:
   dog after that also receives the minimum.
 - Within each scoring interval from the day's start time, only a dog's highest cross counts. The
   **Scores for one dog** report shows every cross and whether it counted.
-- **Speed and drive** for a day is the sum of the counted crosses. **Endurance** adds ten percent of it
-  per day number (day 1 adds 10 %, day 2 adds 20 %, and so on), exactly: half points are kept, so 455
-  on day 1 earns 45.5.
+- **Speed and drive** for a day is the sum of the counted crosses. **Endurance** adds a share of it:
+  10 % on day 1, 20 % on day 2, and on days 3 and 4 the percentage the hunt sets (30 % and 40 %
+  unless it was changed when the hunt was created, or later on **Edit hunt**). Nothing is rounded:
+  455 on day 1 earns 45.5, and 35 at 25 % earns 8.75.
 - **Hunting** and **trailing** scores are single scores a judge gives one dog. Every one counts in
   full, whatever its time, and endurance is not taken on them.
 - The **grand total** is every day's speed and drive plus endurance, plus the hunting and trailing

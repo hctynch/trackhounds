@@ -83,8 +83,9 @@ public class DogEntity {
 
   /**
    * The points the dog has earned over the whole hunt: every day's speed and
-   * drive plus its endurance. Endurance is exactly ten percent per day number,
-   * so the total can end in a half or a tenth (455 on day 1 earns 45.5). Kept up
+   * drive plus its endurance, and its hunting and trailing points. Endurance is
+   * an exact percentage of a day's speed and drive, so the total can carry up to
+   * two decimals (455 at 10 percent earns 45.5, 35 at 25 percent 8.75). Kept up
    * to date whenever the dog's scores change. A scratch does not change this
    * number; the standings show a scratched dog with 0 (see
    * {@link #standingPoints()}).

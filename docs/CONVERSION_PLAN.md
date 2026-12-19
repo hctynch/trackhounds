@@ -6,7 +6,10 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-19 (iterations 17 and 18 are released together as `v3.5.0`, and the
+- Last updated: 2026-12-19 (iteration 19, the endurance percentage of days 3 and 4 as a setting of
+  the hunt, is built and checked and goes out as `v3.6.0` on the author's word; schema version 8;
+  its assumptions are A26 to A30 in the logic review. Iterations 17
+  and 18 are released together as `v3.5.0`, and the
   released jar was started as a last check: 17, an optional registration number on the
   dogs and the crosses with an unregistered dog shown to their judges, schema version 6, assumptions
   A13 to A19 in the logic review; 18, a Judge list and a Dog list without scores, Grand total points
@@ -1611,7 +1614,105 @@ Still open after the release:
 - The assumptions A13 to A25. The one most likely to need a word is A20: the One Day Option is a
   mark and changes no score.
 
+### ✅ Iteration 19: the endurance percentage of days 3 and 4
+
+Context from the author (2026-12-19, after `v3.5.0`): "We've had one more request for the program. We
+need to be able to adjust the endurance percentage on day 3, instead of the default 30% we need to be
+able to set it at the beginning of the hunt. It may be a good idea to have it for day 3 and 4."
+
+What there was: endurance added ten percent of a day's speed and drive per day number, in every
+hunt, and nothing could change it.
+
+Done 2026-12-19:
+
+- **Two settings of the hunt**, "Day 3 endurance (%)" and "Day 4 endurance (%)", in the Scoring
+  panel of the hunt form: on Create a hunt, where they are meant to be set, and on Edit hunt. A
+  hunt that sets nothing has 30 and 40, as every hunt had. Whole numbers from 0 to 100.
+- **Days 1 and 2 stay at 10 and 20 percent** and are not settings (assumption A26).
+- **The form shows the box of a day only when the hunt has that day**: a three day hunt has one box,
+  a two day hunt none, and a day that is not shown keeps its number. A sentence above the boxes says
+  what endurance adds on each day of this hunt and follows what is typed ("10% on day 1, 20% on day
+  2 and 25% on day 3").
+- **Nothing is rounded**, as before: at 30 percent every result ended in a half or a tenth, at 25 a
+  day can earn quarters, so a day's endurance and a total can show two decimals (35 points earn
+  8.75; a total of 2365.25).
+- **Changed after the hunt has started**, on Edit hunt, the total of every dog is added up again in
+  the same step, scratched dogs included. The crosses and each day's speed and drive stay as they
+  were entered. The message of the save says so, and typing the old number back gives the old totals
+  exactly. Nothing is asked first and no backup is written (assumption A29).
+- **Where it is seen**: the hunt summary states the percentage of every day of the hunt among its
+  facts; Home names the percentage of the day above the daily standings ("The total adds endurance,
+  25% on day 3, ..."). The other sheets keep their headings.
+- The guides (in the application, `QUICK_START.md`, the README) describe the setting and the rule.
+
+How it is built:
+
+- Schema version 8 (`V8__endurance_percent_of_days_3_and_4.sql`): `endurance_percent_day3` and
+  `endurance_percent_day4` on `hunt_entity`, 30 and 40 for every hunt there is. No total is changed
+  by the upgrade.
+- `HuntEntity.endurancePercent(day)` is the one place that knows the rule. The totals
+  (`DogService.calculateTotalPoints`), the standings of a day (`getDogScoresByDay`) and the sheets
+  (`ReportDatasetService.dogRows`) ask it; the hunt summary sends `endurancePercents`, one number per
+  day of the hunt.
+- Sums are in hundredths of a point where they were in tenths (`enduranceHundredths(speedAndDrive,
+  percent)`, `pointsFromHundredths`), so any whole percentage is exact. A total that was a whole
+  number of tenths is stored as the same decimal as before.
+- `HuntService.editHunt` calls `DogService.refreshAllPoints` when one of the two numbers changed,
+  after the stake change if there is one, so a save that corrects the ranges and the percentage at
+  once ends in totals that agree.
+- A hunt sent without the two numbers (an older script) gets 30 and 40.
+
+Verification:
+
+- 221 backend tests pass, 7 of them new: the usual percentages and others set at creation, as the
+  pages send and receive them; four days scored at 10, 20, 25 and 50 percent with the totals, the
+  standings of a day and the sheets agreeing to the hundredth; a change that adds every dog up
+  again, a scratched dog and hunting points included, and back to exactly what it was; a stake
+  change and a new percentage in one save; what is refused (below 0, above 100) on creating and on
+  editing; the percentages on the hunt summary for three and for four days; and the upgrade to
+  version 8 of a file with a hunt in it.
+- From the built jar, on a copy of the sample hunt (48 dogs, 688 crosses, three days) that **the
+  released 3.5.0 had upgraded and served**: its totals were taken from the released jar first, then
+  this build started on the same file, wrote a backup and applied version 8. Every total, every
+  day of endurance and every placing is what 3.5.0 showed.
+- 62 browser checks on that copy and on an empty one: the boxes for one, two, three and four days;
+  101, 12.5, -5 and an empty box refused under the box, and 101 refused by the server; 25 percent on
+  day 3 saved from Edit hunt, after which the endurance of day 3 is exactly a quarter of its speed
+  and drive for all 48 dogs, days 1 and 2 are untouched, each total is lower by five percent of the
+  dog's day 3 and by nothing else, and the stored points of the three scratched dogs follow while
+  they stand on 0; the same figures on Home, the hunt summary, the Daily score sheet and Grand total
+  points; a fourth day added at 50 percent with a cross scored on it; day 3 set back to 30 with
+  every total exactly what it was; a save of another setting that says nothing about totals; and a
+  hunt created at 35 percent on day 3 whose first crosses are scored at it.
+- The 143 checks of iterations 17 and 18 were run again on copies upgraded from schema version 5
+  through 6, 7 and 8, and pass: 205 in all. The 50 of the sample hunt were run once more on the
+  last build.
+- With 25 percent on day 3 the Daily score sheet and Grand total points keep their width on the
+  screen, and no row of either takes a second line for its two decimals.
+- `docs/screenshots/`: `hunt-edit.png` is retaken with a four day hunt, so both boxes show;
+  `home.png` and `report-hunt-summary.png` are retaken from the sample hunt with the new sentence
+  and the new fact. `home-dual.png` and `javafx-home.png` still show the sentence as it was.
+
+Not verified:
+
+- **The application window.** The form and the pages were driven in Edge. The new parts are number
+  boxes and text, which the window has shown before.
+- **A club's own sheet at another percentage.** The figures were checked against the rule as asked
+  for (a share of the day's speed and drive), not against paperwork of a hunt scored that way. If
+  such a hunt rounds its endurance, the totals here would differ by the fractions (A28).
+- **Paper**: a sheet with two decimals has not been printed.
+
+Told what was built, the assumptions (A26 to A30 in the logic review: days 1 and 2 fixed, nothing
+rounded, whole percentages, a later change without a question) and what was not tried (the
+application window, paper, a club's own sheet at another percentage), the author answered:
+"everything looks good to me lets push it and make the release". The release is `v3.6.0`: a new
+setting of the hunt, schema version 8. The assumptions stand as built.
+
 ### 💡 Ideas / parking lot
+
+- Endurance, if the author says more about it: boxes for days 1 and 2 as well; the percentage in
+  the heading of the endurance columns of the Daily score sheet; a question and a backup before a
+  change that moves totals, as the stake change has.
 
 - One Day Option, if the author says more about it: a rule for such a dog (the day it runs; left out
   of the placings of the whole hunt, or placed apart) and the mark on Home, View scores and the
@@ -1684,10 +1785,14 @@ every page from the JavaFX window and quits.
   computers is not merged.
 - A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
   earlier, which show it without those scores and without a warning. Update before loading it.
-- A hunt file this version has opened (schema version 7) is refused by 3.4.0 until that computer is
-  updated. 3.3.0 and earlier open it without a warning and show it without the registration numbers,
-  without the One Day Option marks and without the kept numbers of crosses; a cross that holds only
-  such a number is an empty cross there.
+- A hunt file this version has opened (schema version 8) is refused by 3.4.0 and 3.5.0 until that
+  computer is updated. 3.3.0 and earlier open it without a warning and show it without the
+  registration numbers, without the One Day Option marks and without the kept numbers of crosses; a
+  cross that holds only such a number is an empty cross there. They also work endurance out at 30
+  and 40 percent whatever the hunt has set, so their sheets of a hunt with another percentage are
+  wrong. Update before loading it.
+- Endurance can be set for days 3 and 4 only, in whole percent. Days 1 and 2 are 10 and 20 percent
+  in every hunt.
 - A One Day Option is a mark on the dog. Nothing is scored differently for it and nothing holds the
   dog to one day.
 - A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.

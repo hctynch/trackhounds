@@ -453,17 +453,33 @@ public class DogService {
    * @return total points
    */
   private double calculateTotalPoints(DogEntity dog) {
-    // Added up in tenths of a point, so two dogs with the same total always compare as equal.
-    int tenths = 0;
+    return calculateTotalPoints(dog, huntRules());
+  }
+
+  /**
+   * {@link #calculateTotalPoints(DogEntity)} under the settings of the hunt as
+   * given, for a caller that adds up many dogs or has the hunt at hand.
+   */
+  private double calculateTotalPoints(DogEntity dog, HuntEntity rules) {
+    // Added up in hundredths of a point, so two dogs with the same total always compare as equal.
+    int hundredths = 0;
     for (DailyScore dailyScore : dog.getScores()) {
       int speedAndDrive = dailyScore.getDailyScore();
       dailyScoreRepository.save(dailyScore);
-      tenths += speedAndDrive * 10 + enduranceTenths(speedAndDrive, dailyScore.getDay().getDay());
+      hundredths += speedAndDrive * 100 + enduranceHundredths(speedAndDrive, rules.endurancePercent(dailyScore.getDay().getDay()));
     }
     // Hunting and trailing go on the total as the judges gave them; endurance is taken on
     // speed and drive only.
-    tenths += (int) categoryScoreRepository.sumPointsByDogNumber(dog.getNumber()) * 10;
-    return tenths / 10.0;
+    hundredths += (int) categoryScoreRepository.sumPointsByDogNumber(dog.getNumber()) * 100;
+    return hundredths / 100.0;
+  }
+
+  /**
+   * The hunt whose settings the totals follow: the endurance percentage of each
+   * day. Without a hunt, one with the usual settings.
+   */
+  private HuntEntity huntRules() {
+    return huntRepository.findAll().stream().findFirst().orElseGet(HuntEntity::new);
   }
 
   /**
@@ -479,6 +495,21 @@ public class DogService {
     dogRepository.save(dog);
   }
 
+  /**
+   * Work the total of every dog out again under the settings of the hunt as
+   * given. Called when a setting changes that the totals are worked out from:
+   * the endurance percentage of a day. Crosses and daily scores stay as they
+   * are; only the sums change.
+   *
+   * @param rules the hunt with the settings to follow
+   */
+  public void refreshAllPoints(HuntEntity rules) {
+    for (DogEntity dog : dogRepository.findAll()) {
+      dog.setPoints(calculateTotalPoints(dog, rules));
+      dogRepository.save(dog);
+    }
+  }
+
   /** {@link #refreshPoints(DogEntity)} for a dog known by its number; nothing happens when it is not registered. */
   public void refreshPoints(String dogNumber) {
     if (dogNumber != null) {
@@ -487,42 +518,44 @@ public class DogService {
   }
 
   /**
-   * Endurance points for one day: ten percent of the day's speed and drive per
-   * day number (day 1 adds 10%, day 2 adds 20%, ...), exactly. Half points and
-   * tenths are kept: 455 on day 1 earns 45.5.
+   * Endurance points for one day: a percentage of the day's speed and drive,
+   * exactly. The percentage is the hunt's for that day
+   * ({@link HuntEntity#endurancePercent(int)}): 10 on day 1 and 20 on day 2,
+   * and on days 3 and 4 what the hunt sets, normally 30 and 40. Nothing is
+   * rounded: 455 at 10 percent earns 45.5, and 35 at 25 percent earns 8.75.
    *
    * @param speedAndDrive counted points of the day
-   * @param day           day number (1-4)
+   * @param percent       the endurance percentage of the day
    * @return endurance points
    */
-  public static double endurance(int speedAndDrive, int day) {
-    return enduranceTenths(speedAndDrive, day) / 10.0;
+  public static double endurance(int speedAndDrive, int percent) {
+    return enduranceHundredths(speedAndDrive, percent) / 100.0;
   }
 
   /**
-   * {@link #endurance} in tenths of a point, a whole number. Totals are added up
-   * in tenths and divided once, so the daily sheets and the overall total always
-   * agree and equal totals are exactly equal.
+   * {@link #endurance} in hundredths of a point, a whole number. Totals are
+   * added up in hundredths and divided once, so the daily sheets and the overall
+   * total always agree and equal totals are exactly equal.
    */
-  public static int enduranceTenths(int speedAndDrive, int day) {
-    return speedAndDrive * day;
+  public static int enduranceHundredths(int speedAndDrive, int percent) {
+    return speedAndDrive * percent;
   }
 
   /**
-   * Tenths of a point as the number that is sent and printed: a whole number
-   * when there is no fraction (146), otherwise a decimal (45.5).
+   * Hundredths of a point as the number that is sent and printed: a whole
+   * number when there is no fraction (146), otherwise a decimal (45.5, 8.75).
    */
-  public static Number pointsFromTenths(int tenths) {
+  public static Number pointsFromHundredths(int hundredths) {
     // Not a conditional expression: that would turn the whole number into a decimal as well.
-    if (tenths % 10 == 0) {
-      return Integer.valueOf(tenths / 10);
+    if (hundredths % 100 == 0) {
+      return Integer.valueOf(hundredths / 100);
     }
-    return Double.valueOf(tenths / 10.0);
+    return Double.valueOf(hundredths / 100.0);
   }
 
   /** A stored total as the number that is sent and printed (38 rather than 38.0). */
   public static Number pointsNumber(double total) {
-    return pointsFromTenths((int) Math.round(total * 10));
+    return pointsFromHundredths((int) Math.round(total * 100));
   }
 
   /**
@@ -1224,6 +1257,7 @@ public class DogService {
     List<DogEntity> allDogs = dogRepository.findAll();
     List<Map<String, Object>> dogScores = new ArrayList<>();
     Map<String, CategoryPoints> categoryPoints = CategoryPoints.byDog(categoryScoreRepository.findAll());
+    int endurancePercent = huntRules().endurancePercent(day);
 
     for (DogEntity dog : allDogs) {
       Optional<DailyScore> forDay = dog.dailyScoreFor(day);
@@ -1243,13 +1277,13 @@ public class DogService {
       dogScore.put("dam", dog.getDam()); // Add dam
       dogScore.put("stake", dog.getStake());
       dogScore.put("totalPoints", dailyScore.getDailyScore());
-      int enduranceTenths = enduranceTenths(dailyScore.getDailyScore(), day);
-      dogScore.put("endurance", pointsFromTenths(enduranceTenths));
+      int enduranceHundredths = enduranceHundredths(dailyScore.getDailyScore(), endurancePercent);
+      dogScore.put("endurance", pointsFromHundredths(enduranceHundredths));
       // The day is ranked by speed and drive; its total is everything the dog earned that day.
       CategoryPoints extra = categoryPoints.getOrDefault(dog.getNumber(), CategoryPoints.NONE);
       dogScore.put("hunting", extra.hunting(day));
       dogScore.put("trailing", extra.trailing(day));
-      dogScore.put("dayTotal", pointsFromTenths((dailyScore.getDailyScore() + extra.day(day)) * 10 + enduranceTenths));
+      dogScore.put("dayTotal", pointsFromHundredths((dailyScore.getDailyScore() + extra.day(day)) * 100 + enduranceHundredths));
       // The dog's last crossing of the day, counted or not: what breaks a tie.
       dogScore.put("lastScore", dailyScore.getLastCross());
       dogScore.put("lastScorePoints", dailyScore.getAssociatedPoints());
@@ -1309,7 +1343,7 @@ public class DogService {
     return value instanceof Integer ? (Integer) value : 0;
   }
 
-  /** Points as sent in a row: whole or with a fraction. Both come from tenths, so equal totals compare as equal. */
+  /** Points as sent in a row: whole or with a fraction. Both come from hundredths, so equal totals compare as equal. */
   private static double numberOf(Object value) {
     return value instanceof Number ? ((Number) value).doubleValue() : 0;
   }

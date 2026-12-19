@@ -165,9 +165,11 @@ class DogServiceReviewTest {
     assertAll(
         () -> assertEquals(3, whole.get("endurance")),
         () -> assertEquals(33, whole.get("dayTotal")),
-        () -> assertEquals(3.3, DogService.endurance(33, 1)),
-        () -> assertEquals(45.5, DogService.endurance(455, 1)),
-        () -> assertEquals(291.0, DogService.endurance(970, 3)));
+        // By the percentage of the day: 10 on day 1, 30 on day 3 unless the hunt sets another.
+        () -> assertEquals(3.3, DogService.endurance(33, 10)),
+        () -> assertEquals(45.5, DogService.endurance(455, 10)),
+        () -> assertEquals(291.0, DogService.endurance(970, 30)),
+        () -> assertEquals(8.75, DogService.endurance(35, 25)));
   }
 
   @Test

@@ -98,7 +98,7 @@ function Docs() {
             <PanelBody className="space-y-5">
               <QuickStartPhase title="Before the hunt">
                 <li>
-                  <span className="font-medium">Create the hunt</span> from Home: title, dates, city and state, president and Master of Hounds, number of days (1 to 4), scoring interval in minutes, first-dog points, point step, standard or pack scoring, and stake. In a dual stake hunt, number ranges give every dog its stake from its number.
+                  <span className="font-medium">Create the hunt</span> from Home: title, dates, city and state, president and Master of Hounds, number of days (1 to 4), scoring interval in minutes, first-dog points, point step, standard or pack scoring, the endurance percentage of days 3 and 4 (normally 30 and 40), and stake. In a dual stake hunt, number ranges give every dog its stake from its number.
                 </li>
                 <li>
                   <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference. The Judge list under Reports prints the judges on their own.
@@ -183,7 +183,7 @@ function Docs() {
                   Edit hunt on Home and correct the ranges. Every registered dog takes the stake of its number, and in a dual stake the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named &quot;before stake change&quot; is written. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. The same happens when the stake of the hunt itself is changed.
                 </dd>
                 <dt className="font-medium">Other wrong hunt settings</dt>
-                <dd className="text-ink-muted">Edit hunt on Home. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points.</dd>
+                <dd className="text-ink-muted">Edit hunt on Home. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. The endurance percentage of day 3 or 4 is different: changing it adds the total of every dog up again, and the crosses stay as they were entered.</dd>
               </dl>
             </PanelBody>
           </Panel>
@@ -195,7 +195,7 @@ function Docs() {
                 Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps what it scored each day and stays in that day&apos;s ranking, but its totals for the hunt are 0 and it is not placed in the final standings.
               </p>
               <p>
-                Daily standings show speed and drive (the counted points for the day) and endurance, which adds exactly ten percent per day number: day 1 adds 10%, day 2 adds 20%, and so on, half points kept (455 on day 1 earns 45.5). Hunting and trailing are single scores a judge gives one dog: every one counts in full, whatever its time, and endurance is not taken on them. The grand total adds every day together: speed and drive, endurance, hunting and trailing. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.
+                Daily standings show speed and drive (the counted points for the day) and endurance, which adds a share of the day&apos;s speed and drive: 10% on day 1, 20% on day 2, and on days 3 and 4 the percentage the hunt sets, 30% and 40% unless it was changed when the hunt was created or on Edit hunt. Nothing is rounded: 455 on day 1 earns 45.5, and 35 at 25% earns 8.75. Hunting and trailing are single scores a judge gives one dog: every one counts in full, whatever its time, and endurance is not taken on them. The grand total adds every day together: speed and drive, endurance, hunting and trailing. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.
               </p>
               <p>In a dual stake, all-age and derby dogs are scored as two separate crosses even when they cross together.</p>
             </PanelBody>

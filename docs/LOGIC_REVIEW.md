@@ -22,8 +22,9 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
   Within one bucket only the dog's **highest** cross counts (`HighestScore`); the others are stored but
   marked `counted = false`. With `interval = 0` every cross counts.
 - **Speed and drive** for a day (`dailyScore`) is the sum of the counted crosses of that day.
-- **Endurance** adds 10 % of the day's speed and drive per day number (day 1 adds 10 %, day 2 20 %,
-  day 3 30 %, day 4 40 %), exactly: half points and tenths are kept (455 on day 1 earns 45.5).
+- **Endurance** adds a percentage of the day's speed and drive: 10 % on day 1 and 20 % on day 2 in every
+  hunt, and on days 3 and 4 what the hunt sets, 30 % and 40 % unless changed (Q49). Exactly: nothing is
+  rounded (455 on day 1 earns 45.5; 35 at 25 % earns 8.75).
 - **Hunting** and **trailing** scores are single entries: a judge gives one dog points at a time on a day
   (`CategoryScore`). There is no crossing order and no ladder. Every entry counts in full, whatever its time:
   the scoring interval is a rule of crosses only. Endurance is not taken on them.
@@ -48,7 +49,7 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
 | - | -------- | -------------- |
 | Q1 | The **scoring interval** (minutes) and the **point step** (points between dogs in a cross) are two different hunt settings. Only a dog's highest cross within each interval, counted from the day's start time, is scored. The point step is normally 5 but is set per hunt. | `HuntEntity.huntInterval` is the scoring interval in minutes and `HuntEntity.pointStep` (default 5) the point step. The server buckets crosses with the hunt's interval and ignores the value sent with a cross (it is only used when no hunt exists, in unit tests). The hunt form has both fields; the score entry page prefills the point step from the hunt and shows the scoring interval. |
 | Q4 | A **scratch** flags the dog; the dog keeps its points and stays in the standings, and every report indicates that the dog was scratched. | Replaced on 2026-11-30 by Q34: a scratched dog has 0 for the totals of the hunt and is not placed. The badge and the "(scratched)" mark on the daily sheets stay. |
-| Q2 | Endurance is 10 % of the day's speed and drive **per day number** (day 3 adds 30 %). | As coded and tested. Since 2026-11-30 exactly, with the half points kept (Q33). |
+| Q2 | Endurance is 10 % of the day's speed and drive **per day number** (day 3 adds 30 %). | As coded and tested. Since 2026-11-30 exactly, with the half points kept (Q33). Since 2026-12-19 the percentage of days 3 and 4 is a setting of the hunt, with 30 and 40 as what it is unless changed (Q49). |
 | Q3 | Ties are broken in favour of the **later** last cross. | As coded and tested; made precise on 2026-11-30 by Q31 and Q32. |
 | Q5 | A scratch **records the day** it happened on. | `Scratch.day` (default 1 for existing rows), validated against the hunt's day count; day selector on the scratch sheet and a Day column on the sheet and the scratch report. |
 | Q6 | Hunts have **1 to 4 days, set per hunt**. | `HuntEntity.huntDays` (default 4); the hunt form has a day selector and every day list (dashboard, score entry, scores, scratch sheet, report options) only offers those days. |
@@ -110,7 +111,7 @@ same day. The figures of the sheets are reproduced by `PrintedSheetTest`.
 
 | # | Decision | Implemented as |
 | - | -------- | -------------- |
-| Q33 | Endurance **keeps its half points**: 455 on day 1 earns 45.5, and a grand total can end in .5. (It was cut to whole points per day, F4.) | Totals are added in tenths of a point and divided once (`DogService.enduranceTenths`, `pointsFromTenths`), so equal totals are exactly equal. `dogs.points` is a decimal column. Numbers are sent and printed whole when they are whole (146) and with the fraction when not (45.5). `V4` works out the points of existing hunts again. |
+| Q33 | Endurance **keeps its half points**: 455 on day 1 earns 45.5, and a grand total can end in .5. (It was cut to whole points per day, F4.) | Totals are added in tenths of a point and divided once (`DogService.enduranceTenths`, `pointsFromTenths`), so equal totals are exactly equal. `dogs.points` is a decimal column. Numbers are sent and printed whole when they are whole (146) and with the fraction when not (45.5). `V4` works out the points of existing hunts again. Since Q49 the sums are in hundredths (`enduranceHundredths`, `pointsFromHundredths`), because a percentage such as 25 gives quarters of a point. |
 | Q34 | A **scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed** in the final standings. The ranking of a day still lists it. Replaces Q4. | `DogEntity.standingPoints()` is 0 for a scratched dog while `points` keeps what it earned, so deleting the scratch restores the dog. Whole-hunt rankings use the standing; in the report dataset the speed and drive total, endurance total and grand total are 0 and `place` is empty. A place in the final standings goes to dogs with points. |
 | Q35 | **Hunting and trailing are placeholders for now.** The rules are not known yet; the Daily score sheet prints the columns for every hunt, reading 0. | Replaced on 2026-12-01 by Q39 and Q40: they are entered and scored. The columns kept their names. |
 | Q36 | The **Grand total points** sheet (GTP is a dog's total after everything is added up) is the old "Top dogs overall" brought in line with the printed one: top 40 unless changed, the special awards listed under the placings, the judges at the end, President and Master of Hounds in the header. This is where the officials print besides the hunt summary (Q30), and the awards are rows here rather than a column (Q29). | Built-in `top-dogs-overall` with `defaults`, `showOfficials`, `appendAwards` and `appendJudges`; the same four options are in the report builder for custom sheets. Only placed dogs are listed. |
@@ -197,7 +198,29 @@ if they are marked as a \"One Day Option\" it should show on the reports where t
 | Q47 | A built-in sheet prints **all the dogs with only the number, name, sire, dam and owner**. | "Dog list" (`dog-list`, dataset `dogs`), in number order. What it lists: A24. |
 | Q48 | A dog can be ticked as a **"One Day Option"** where it is entered, and the sheets that print the dog show it. | `DogEntity.oneDayOption` (schema version 7). A box on Add dogs (last column), Edit dog, the register-on-the-spot dialog and a tenth CSV column; a tag in the dog list. Every sheet marks the dog "(One Day Option)" beside its name (`toCells` in `lib/reports.js`, `dogLabel` for the hunt summary); a `oneDayOption` column in the datasets `dogs`, `scores`, `categoryScores`, `scratches` and `awards`. What the mark means and how it prints: A20 to A22. |
 
+### The endurance percentage of days 3 and 4, 2026-12-19
+
+One more request from the author: "We need to be able to adjust the endurance percentage on day 3, instead
+of the default 30% we need to be able to set it at the beginning of the hunt. It may be a good idea to have
+it for day 3 and 4."
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q49 | The **endurance percentage of day 3 is a setting of the hunt**, set when the hunt is created, and that of **day 4** with it. A hunt that sets nothing has 30 and 40, as every hunt had. | `HuntEntity.endurancePercentDay3` and `endurancePercentDay4` (schema version 8, 30 and 40 for every hunt there is), read through `HuntEntity.endurancePercent(day)` by the totals (`DogService.calculateTotalPoints`), the standings of a day and the sheets (`ReportDatasetService`). Two boxes in the Scoring panel of the hunt form, on Create a hunt and on Edit hunt. What is left to the build: A26 to A30. |
+
 ## 3. Questions still open
+
+From 2026-12-19, the endurance percentage (Q49 above). The request said what should be adjustable and
+when; these are the choices of the build, **built on an assumption** and listed to the author with the
+summary of the work. A28 and A29 are the ones that matter for the results.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A26 | **Days 1 and 2 stay at 10 and 20 percent** and are not settings. The request named day 3 and suggested day 4; a box for every day would be four numbers to get right where two were asked for. If days 1 and 2 are wanted too, it is two more columns and two more boxes. | `HuntEntity.endurancePercent` |
+| A27 | A percentage is **a whole number from 0 to 100**. 0 means no endurance on that day; 100 doubles the day's speed and drive. Fractions of a percent and more than 100 are refused, on the form and by the server. | `HuntService.validateDaysAndPoints`, `HuntForm.validate` |
+| A28 | Endurance **stays exact, as since Q33: nothing is rounded**. With 30 percent every result ended in a half or a tenth; with another percentage a day can earn quarters (35 at 25 % is 8.75), so a day's endurance, a day's total and a grand total can show two decimals. Rounding to half or whole points would have been a new rule nobody asked for, and it would bring back the difference between the daily sheets and the total that F4 removed. | `DogService.enduranceHundredths`, `pointsFromHundredths` |
+| A29 | The percentage **can be changed after the hunt has started**, on Edit hunt: the total of every dog is added up again in the same step, scratched dogs included, and the crosses and the days' speed and drive stay as they were entered. "At the beginning of the hunt" is when it is meant to be set, and Create a hunt has the boxes; a hunt that forgot must not have to be started over. There is no question before the save and no backup: nothing is lost by it, and typing the old number back gives the old totals exactly. The message that confirms the save says that the totals were added up again. | `HuntService.editHunt`, `DogService.refreshAllPoints`, `EditHunt.jsx` |
+| A30 | **Where it is seen**: the form shows the box of a day only when the hunt has that day (a two day hunt shows none, and a day that is not shown keeps its number). The hunt summary states the percentage of every day of the hunt among its facts. Home names the day's percentage above the daily standings. The other sheets keep their headings ("Endurance, Day 3") and do not print the percentage. | `HuntForm.jsx`, `HuntSummaryReport.jsx`, `Home.jsx` |
 
 From 2026-12-13, the second set of requests (Q45 to Q48 above). As before, these are the choices of the
 build, **built on an assumption** and listed to the author with the summary of the work. A20 is the one
@@ -300,6 +323,7 @@ single point. They stand as built.
 | F39 | A dog entered as a One Day Option could not be told from the others, on the screen or on paper. | A box to tick where the dog is entered, a tag in the dog list, and the mark beside the dog on every sheet (Q48, A20 to A22). Schema version 7. |
 | F40 | The judges and the dogs could only be printed with their scores (Judge summary; the standings sheets), or by building a custom sheet. | Two built-in sheets without scores, "Judge list" and "Dog list" (Q45, Q47). |
 | F41 | Grand total points printed portrait, where its nine or ten columns of names broke onto two lines. | The sheet prints landscape, in the type size it had (Q46, A25). |
+| F42 | Endurance on day 3 was 30 percent, and on day 4 40, in every hunt: a hunt run by another percentage could not be scored. | The two percentages are settings of the hunt, on the form where the hunt is created and edited; totals are added in hundredths so any whole percentage stays exact (Q49, A26 to A30). Schema version 8. |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 
@@ -336,6 +360,11 @@ single point. They stand as built.
   (A22).
 - Landscape from the application window is set through the print dialog of the printer; it has not been
   seen on paper from there (see the conversion plan, "Not verified").
+- Only the hunt summary prints the endurance percentages. A Daily score sheet from a hunt with 25 percent
+  on day 3 does not say so; its figures are right, but a reader who checks them by hand needs the summary
+  beside it (A30).
+- A change of the endurance percentage on Edit hunt is not asked about first and is not listed anywhere
+  afterwards beyond the message of the save (A29).
 
 ## 6. User-flow notes (to smooth out)
 

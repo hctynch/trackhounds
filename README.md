@@ -139,6 +139,9 @@ switch, and dogs are tagged with their stake whenever the list mixes stakes. `Ed
 Creating a new hunt clears the current one. Correcting the number ranges on `Edit hunt` after the hunt has started moves
 every registered dog to the stake of its number and scores the saved crosses again: the page shows which dogs and crosses
 change before anything is saved, writes a backup first, and leaves points a judge typed in by hand as they are.
+Endurance adds 10 % of a day's speed and drive on day 1 and 20 % on day 2; for days 3 and 4 the hunt sets the
+percentage itself (30 and 40 unless changed), when it is created or later on `Edit hunt`, where a change adds the total
+of every dog up again.
 
 #### Dogs
 

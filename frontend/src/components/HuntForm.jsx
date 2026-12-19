@@ -9,6 +9,11 @@ const SCORING = [
   { value: 'STANDARD', label: 'Standard scoring' },
   { value: 'PACK', label: 'Pack scoring' },
 ];
+/** The days whose endurance percentage the hunt sets itself. */
+const ENDURANCE_DAYS = [3, 4];
+const enduranceField = (day) => `endurancePercentDay${day}`;
+/** The days of the hunt, as chosen on the form. */
+const dayCount = (values) => Math.min(MAX_DAYS, Math.max(1, Number(values.huntDays) || MAX_DAYS));
 
 export const emptyHunt = {
   title: '',
@@ -22,6 +27,9 @@ export const emptyHunt = {
   firstDogPoints: 35,
   packScoring: false,
   packMinimumPoints: 15,
+  // Endurance on days 3 and 4, in percent of the day's speed and drive. Days 1 and 2 are 10 and 20 in every hunt.
+  endurancePercentDay3: 30,
+  endurancePercentDay4: 40,
   huntDays: 4,
   stake: 'ALL_AGE',
   stakeTypeRange: ['ALL_AGE', 'ALL_AGE', 'ALL_AGE', 'ALL_AGE'],
@@ -39,6 +47,14 @@ function validate(values) {
     else if (Number(values.packMinimumPoints) > Number(values.firstDogPoints)) errors.packMinimumPoints = 'The minimum cannot be higher than the first-dog points.';
   }
   if (Number(values.huntDays) < 1 || Number(values.huntDays) > MAX_DAYS) errors.huntDays = `A hunt has between 1 and ${MAX_DAYS} days.`;
+  // Only the days the hunt has are on the form, so only they are checked.
+  ENDURANCE_DAYS.filter((day) => day <= dayCount(values)).forEach((day) => {
+    const typed = values[enduranceField(day)];
+    const percent = Number(typed);
+    if (typed === '' || typed === null || typed === undefined || !Number.isInteger(percent) || percent < 0 || percent > 100) {
+      errors[enduranceField(day)] = 'A whole number from 0 to 100.';
+    }
+  });
   values.stakeRange.forEach((start, index) => {
     if (Number(start) < 0) errors[`startingNumber${index + 1}`] = 'Starting numbers cannot be negative.';
   });
@@ -68,6 +84,14 @@ function scoringDescription(values) {
       <span className="tabular text-ink">{ladderPreview(first, step, minimum)}</span> and so on.
     </>
   );
+}
+
+/** What endurance adds on each day of this hunt, in one sentence with the hunt's own numbers. */
+function enduranceDescription(values) {
+  const percents = [10, 20, values.endurancePercentDay3, values.endurancePercentDay4].slice(0, dayCount(values));
+  const parts = percents.map((percent, index) => `${percent === '' || percent === null || percent === undefined ? '?' : Number(percent)}% on day ${index + 1}`);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return `Endurance adds a share of each day's speed and drive to the dog's total: ${list}.`;
 }
 
 /**
@@ -124,6 +148,9 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
       // Kept when pack scoring is off, so switching it back on brings the same minimum.
       packMinimumPoints: Math.max(0, Number(values.packMinimumPoints) || 0),
       huntDays: Number(values.huntDays),
+      // A day the hunt does not have is not on the form: it keeps the percentage it had.
+      endurancePercentDay3: dayCount(values) >= 3 ? Number(values.endurancePercentDay3) : Number(initial.endurancePercentDay3 ?? emptyHunt.endurancePercentDay3),
+      endurancePercentDay4: dayCount(values) >= 4 ? Number(values.endurancePercentDay4) : Number(initial.endurancePercentDay4 ?? emptyHunt.endurancePercentDay4),
       stakeTypeRange: values.stakeTypeRange,
       stakeRange: values.stakeRange.map(Number),
     };
@@ -241,6 +268,40 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
                   does not alter crosses already saved.
                 </p>
               </div>
+              <div className="flex flex-col gap-3 border-t border-line pt-4">
+                <div className="flex flex-col gap-1">
+                  <p className="text-small font-medium text-ink">Endurance</p>
+                  <p className="text-small text-ink-muted" aria-live="polite">
+                    {enduranceDescription(values)}
+                  </p>
+                </div>
+                {dayCount(values) >= ENDURANCE_DAYS[0] && (
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    {ENDURANCE_DAYS.filter((day) => day <= dayCount(values)).map((day) => (
+                      <Field key={day} label={`Day ${day} endurance (%)`} hint={`Normally ${day * 10}.`} error={errors[enduranceField(day)]}>
+                        {({ id, invalid }) => (
+                          <Input
+                            id={id}
+                            type="number"
+                            numeric
+                            min={0}
+                            max={100}
+                            step={1}
+                            invalid={invalid}
+                            value={values[enduranceField(day)]}
+                            onChange={set(enduranceField(day))}
+                          />
+                        )}
+                      </Field>
+                    ))}
+                  </div>
+                )}
+                <p className="text-small text-ink-muted">
+                  {dayCount(values) >= ENDURANCE_DAYS[0]
+                    ? 'Days 1 and 2 are the same in every hunt. A percentage can be changed later: the total of every dog is then added up again, and the crosses stay as they were entered.'
+                    : 'Days 3 and 4 have a percentage of their own, set here when the hunt has those days.'}
+                </p>
+              </div>
             </PanelBody>
           </Panel>
 
@@ -330,6 +391,8 @@ HuntForm.propTypes = {
     firstDogPoints: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     packScoring: PropTypes.bool,
     packMinimumPoints: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    endurancePercentDay3: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    endurancePercentDay4: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     huntDays: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     stake: PropTypes.string,
     stakeTypeRange: PropTypes.arrayOf(PropTypes.string),

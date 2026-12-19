@@ -135,6 +135,12 @@ public class ReportService {
     huntFacts.put("pointStep", hunt.getPointStep());
     huntFacts.put("packScoring", hunt.isPackScoring());
     huntFacts.put("packMinimumPoints", hunt.getPackMinimumPoints());
+    // The endurance percentage of each day of the hunt, day 1 first.
+    List<Integer> endurancePercents = new ArrayList<>();
+    for (int day = 1; day <= hunt.getHuntDays(); day++) {
+      endurancePercents.add(hunt.endurancePercent(day));
+    }
+    huntFacts.put("endurancePercents", endurancePercents);
     huntFacts.put("city", hunt.getCity());
     huntFacts.put("state", hunt.getState());
     huntFacts.put("president", hunt.getPresident());

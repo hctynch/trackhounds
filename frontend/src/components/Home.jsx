@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { LuCircle, LuCircleCheck, LuFolderInput, LuPencil, LuPlus, LuTrophy, LuUsb } from 'react-icons/lu';
 import { Link, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
-import { dayOptions, huntLocation, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
+import { dayOptions, endurancePercent, huntLocation, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
 import DataService from '../services/DataService';
 import DogService from '../services/DogService';
 import JudgeService from '../services/JudgeService';
@@ -218,9 +218,9 @@ function Home() {
   ];
 
   const dailyRows = daily.map((dog) => {
-    // The server sends the endurance (ten percent per day number, half points kept) and the day's
-    // total with hunting and trailing in it; the sum is only a fallback.
-    const endurance = dog.endurance ?? (dog.totalPoints * day) / 10;
+    // The server sends the endurance (the hunt's percentage of the day's speed and drive, exactly)
+    // and the day's total with hunting and trailing in it; the sum is only a fallback.
+    const endurance = dog.endurance ?? (dog.totalPoints * endurancePercent(hunt, day)) / 100;
     const hunting = dog.hunting ?? 0;
     const trailing = dog.trailing ?? 0;
     return { ...dog, endurance, hunting, trailing, total: dog.dayTotal ?? dog.totalPoints + endurance + hunting + trailing };
@@ -354,7 +354,7 @@ function Home() {
         <Panel>
           <PanelHeader
             title="Daily standings"
-            description={`Ranked by the day's speed and drive${stakeNoun ? ` of${stakeNoun}` : ''}. The total adds endurance and the day's hunting and trailing.`}
+            description={`Ranked by the day's speed and drive${stakeNoun ? ` of${stakeNoun}` : ''}. The total adds endurance, ${endurancePercent(hunt, day)}% on day ${day}, and the day's hunting and trailing.`}
             actions={<SegmentedControl size="sm" label="Day" options={dayOptions(hunt)} value={day} onChange={setDay} />}
           />
           <DataTable

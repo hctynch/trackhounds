@@ -51,6 +51,16 @@ export function huntLocation(hunt) {
   return [hunt?.city, hunt?.state].map((part) => String(part ?? '').trim()).filter(Boolean).join(', ');
 }
 
+/**
+ * Endurance of a day, in percent of that day's speed and drive: 10 on day 1 and 20 on day 2 in
+ * every hunt, and on days 3 and 4 what the hunt sets (30 and 40 unless changed).
+ */
+export function endurancePercent(hunt, day) {
+  if (day === 3) return Number(hunt?.endurancePercentDay3 ?? 30);
+  if (day === 4) return Number(hunt?.endurancePercentDay4 ?? 40);
+  return day * 10;
+}
+
 /** The lowest points a cross proposes: the pack minimum under pack scoring, otherwise zero. */
 export function lowestCrossPoints(hunt) {
   return hunt?.packScoring ? Math.max(0, Number(hunt.packMinimumPoints) || 0) : 0;

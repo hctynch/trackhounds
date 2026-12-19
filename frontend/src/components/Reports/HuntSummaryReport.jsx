@@ -36,6 +36,10 @@ const HuntSummaryReport = {
             ? `${ladderPreview(hunt.firstDogPoints, hunt.pointStep, hunt.packMinimumPoints, 6)}: never below ${hunt.packMinimumPoints}`
             : `${hunt.firstDogPoints} for the first dog, ${hunt.pointStep} less each`,
         },
+        // The share of a day's speed and drive that endurance adds, for each day of the hunt.
+        ...(Array.isArray(hunt.endurancePercents) && hunt.endurancePercents.length > 0
+          ? [{ label: 'Endurance', value: hunt.endurancePercents.map((percent, index) => `${index === 0 ? 'Day' : 'day'} ${index + 1} ${percent}%`).join(', ') }]
+          : []),
         { label: 'Dogs entered', value: dual ? `${counts.dogs} (${counts.allAgeDogs} all age, ${counts.derbyDogs} derby)` : counts.dogs },
         // Only a hunt that has such dogs says how many.
         ...(counts.oneDayOptionDogs > 0 ? [{ label: 'One Day Option', value: `${counts.oneDayOptionDogs} ${counts.oneDayOptionDogs === 1 ? 'dog' : 'dogs'}` }] : []),

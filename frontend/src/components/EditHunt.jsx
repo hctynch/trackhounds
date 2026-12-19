@@ -89,6 +89,8 @@ function EditHunt() {
             firstDogPoints: hunt.firstDogPoints ?? 35,
             packScoring: Boolean(hunt.packScoring),
             packMinimumPoints: hunt.packMinimumPoints ?? 15,
+            endurancePercentDay3: hunt.endurancePercentDay3 ?? emptyHunt.endurancePercentDay3,
+            endurancePercentDay4: hunt.endurancePercentDay4 ?? emptyHunt.endurancePercentDay4,
             huntDays: hunt.huntDays ?? 4,
             stake: hunt.stake || 'ALL_AGE',
             stakeTypeRange: hunt.stakeTypeRange || emptyHunt.stakeTypeRange,
@@ -107,17 +109,20 @@ function EditHunt() {
 
   /** Save the hunt and say what happened. Returns the field errors when the server refuses it. */
   const save = async (payload, change) => {
+    // Endurance is worked out from the days' speed and drive, so a new percentage moves the totals of dogs already scored.
+    const enduranceChanged =
+      payload.endurancePercentDay3 !== (hunt.endurancePercentDay3 ?? emptyHunt.endurancePercentDay3) ||
+      payload.endurancePercentDay4 !== (hunt.endurancePercentDay4 ?? emptyHunt.endurancePercentDay4);
     const data = await HuntService.editHunt(payload);
     if (data instanceof Error) return fieldErrors(data);
     await refresh();
     const moved = change?.dogs?.length || 0;
     const rescored = change?.crosses?.length || 0;
     const stillTyped = change?.kept || [];
-    if (moved + rescored > 0) {
-      toast.success(`Hunt updated: ${plural(moved, 'dog')} changed stake and ${plural(rescored, 'cross', 'crosses')} ${rescored === 1 ? 'was' : 'were'} scored again.`);
-    } else {
-      toast.success('Hunt updated.');
-    }
+    const done = [];
+    if (moved + rescored > 0) done.push(`${plural(moved, 'dog')} changed stake and ${plural(rescored, 'cross', 'crosses')} ${rescored === 1 ? 'was' : 'were'} scored again`);
+    if (enduranceChanged) done.push('the total of every dog was added up again with the new endurance');
+    toast.success(done.length > 0 ? `Hunt updated: ${done.join('; ')}.` : 'Hunt updated.');
     if (change) rememberKept(stillTyped);
     // With typed-in figures to look at, the page stays open on their list, at the top of the page.
     if (stillTyped.length === 0) navigate('/');

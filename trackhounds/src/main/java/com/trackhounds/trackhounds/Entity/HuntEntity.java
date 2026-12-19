@@ -82,6 +82,16 @@ public class HuntEntity {
     @org.hibernate.annotations.ColumnDefault("15")
     private int packMinimumPoints = 15;
     /**
+     * Endurance on day 3, in percent of the day's speed and drive. Days 1 and 2
+     * add 10 and 20 percent in every hunt; days 3 and 4 add what the hunt sets
+     * here, normally 30 and 40.
+     */
+    @org.hibernate.annotations.ColumnDefault("30")
+    private int endurancePercentDay3 = 30;
+    /** Endurance on day 4, in percent of the day's speed and drive. Normally 40. */
+    @org.hibernate.annotations.ColumnDefault("40")
+    private int endurancePercentDay4 = 40;
+    /**
      * The stake type range of the hunt.
      */
     private StakeType[] stakeTypeRange = new StakeType[4];
@@ -129,6 +139,25 @@ public class HuntEntity {
             }
         }
         return null;
+    }
+
+    /** The highest percentage the endurance of a day can be set to. */
+    public static final int MAX_ENDURANCE_PERCENT = 100;
+
+    /**
+     * Endurance of a day, in percent of that day's speed and drive: 10 on day 1
+     * and 20 on day 2, and on days 3 and 4 what the hunt has set (30 and 40
+     * unless changed).
+     *
+     * @param day day number (1-4)
+     * @return the percentage, a whole number
+     */
+    public int endurancePercent(int day) {
+        return switch (day) {
+            case 3 -> endurancePercentDay3;
+            case 4 -> endurancePercentDay4;
+            default -> day * 10;
+        };
     }
 
     /**

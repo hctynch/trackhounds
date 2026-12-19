@@ -88,6 +88,13 @@ public class HuntService {
         } else if (hunt.isPackScoring() && hunt.getPackMinimumPoints() > hunt.getFirstDogPoints()) {
             errs.put("packMinimumPoints", "The minimum points cannot be higher than the first-dog points.");
         }
+        String endurance = "Endurance is between 0 and " + HuntEntity.MAX_ENDURANCE_PERCENT + " percent.";
+        if (hunt.getEndurancePercentDay3() < 0 || hunt.getEndurancePercentDay3() > HuntEntity.MAX_ENDURANCE_PERCENT) {
+            errs.put("endurancePercentDay3", endurance);
+        }
+        if (hunt.getEndurancePercentDay4() < 0 || hunt.getEndurancePercentDay4() > HuntEntity.MAX_ENDURANCE_PERCENT) {
+            errs.put("endurancePercentDay4", endurance);
+        }
     }
 
     /** Free-text details are stored trimmed; an empty value is stored as nothing. */
@@ -135,8 +142,11 @@ public class HuntService {
     /**
      * Update the current hunt. When the number ranges or the stake of the hunt
      * change, the registered dogs take the stake of their number and the saved
-     * crosses they are in are scored again ({@link StakeChangeService}); every
-     * other setting only applies to what is entered from now on.
+     * crosses they are in are scored again ({@link StakeChangeService}). When
+     * the endurance percentage of a day changes, the total of every dog is added
+     * up again: endurance is worked out from the days' speed and drive, not
+     * stored with a cross. Every other setting only applies to what is entered
+     * from now on.
      *
      * @param entity the hunt with its new values
      * @throws TrackHoundsAPIException if the edited fields are invalid
@@ -160,9 +170,18 @@ public class HuntService {
         hunt.setMasterOfHounds(tidy(entity.getMasterOfHounds()));
         hunt.setPackScoring(entity.isPackScoring());
         hunt.setPackMinimumPoints(entity.getPackMinimumPoints());
+        boolean enduranceChanged = hunt.getEndurancePercentDay3() != entity.getEndurancePercentDay3()
+                || hunt.getEndurancePercentDay4() != entity.getEndurancePercentDay4();
+        hunt.setEndurancePercentDay3(entity.getEndurancePercentDay3());
+        hunt.setEndurancePercentDay4(entity.getEndurancePercentDay4());
         hunt.setStakeRange(entity.getStakeRange());
         hunt.setStakeTypeRange(entity.getStakeTypeRange());
-        return huntRepository.save(hunt);
+        HuntEntity saved = huntRepository.save(hunt);
+        if (enduranceChanged) {
+            // After the stake change above, which adds its dogs up under the percentages as they were.
+            dogService.refreshAllPoints(saved);
+        }
+        return saved;
     }
 
     /** The checks an edited hunt has to pass, with one message per field that is wrong. */
