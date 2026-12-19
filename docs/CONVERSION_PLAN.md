@@ -6,8 +6,8 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-13 (iterations 17 and 18 are built and checked and go out together as
-  `v3.5.0` on the author's word: 17, an optional registration number on the
+- Last updated: 2026-12-19 (iterations 17 and 18 are released together as `v3.5.0`, and the
+  released jar was started as a last check: 17, an optional registration number on the
   dogs and the crosses with an unregistered dog shown to their judges, schema version 6, assumptions
   A13 to A19 in the logic review; 18, a Judge list and a Dog list without scores, Grand total points
   in landscape and the One Day Option mark on dogs, schema version 7, assumptions A20 to A25.
@@ -1588,6 +1588,29 @@ released 3.4.0) and the assumptions (A20 to A25 in the logic review, after A13 t
 together as `v3.5.0`: new fields, pages and sheets; schema version 7. The assumptions stand as
 built.
 
+Released as `v3.5.0` (2026-12-13):
+
+- The two iterations are one commit, `19d297b`; Build and Test passed on it before the tag was
+  pushed.
+- Build and Release published the installer `TrackHounds-3.5.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates looks at.
+- The released jar was downloaded and started (2026-12-19, the session of the release having ended
+  before this step). It reports 3.5.0. On a copy of the sample hunt put back to schema version 5 it
+  wrote a backup and applied versions 6 and 7, and the 48 dogs answer with the two new fields. A
+  file that the build of this working tree had upgraded was accepted with nothing pending, so the
+  scripts of the release and of the working tree are the same to Flyway. Its page bundle holds the
+  two lists, the One Day Option, the sheet of unregistered dogs and the landscape note of Grand
+  total points, and the template that downloads has the tenth column.
+
+Still open after the release:
+
+- **The application window and paper**: the pages and the landscape print of Grand total points
+  were driven in Edge and not printed from the window or on a printer.
+- **A file written by the released 3.4.0** has not been opened by 3.5.0; the file of the check was
+  made from a current one.
+- The assumptions A13 to A25. The one most likely to need a word is A20: the One Day Option is a
+  mark and changes no score.
+
 ### 💡 Ideas / parking lot
 
 - One Day Option, if the author says more about it: a rule for such a dog (the day it runs; left out
@@ -1635,7 +1658,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.4.0 && git push origin v3.4.0       # CI builds and publishes the release (v3.4.0 was 2026-12-03)
+git tag v3.5.0 && git push origin v3.5.0       # CI builds and publishes the release (v3.5.0 was 2026-12-13)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
