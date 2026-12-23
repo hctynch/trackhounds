@@ -6,9 +6,9 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-23 (iteration 21 is built and **not released yet**: a hunt is scored by
-  blocks or by intervals, a setting of the hunt called Time scoring; schema version 10; its
-  assumptions are A41 to A50 in the logic review. Iteration 20, stakes by evens and odds, a new hunt that starts without
+- Last updated: 2026-12-23 (iteration 21, a hunt scored by blocks or by intervals, a setting of the
+  hunt called Time scoring, is released as `v3.8.0`, and the released jar was started as a last
+  check; schema version 10; its assumptions are A41 to A50 in the logic review. Iteration 20, stakes by evens and odds, a new hunt that starts without
   the judges, a scratched dog's scores on the Daily score sheet, and the look of the sheets with a
   Report options page, is released as `v3.7.0`, and the released jar was started as a last check;
   schema version 9; its assumptions are A31 to A40 in the logic review. Iteration 19, the endurance percentage of days 3 and 4 as a
@@ -2045,6 +2045,50 @@ intervals of 5 minutes, from the 35 and the 30, where blocks give 100). The auth
 "lets push the changes and make the release". The release is `v3.8.0`: schema version 10. The
 assumptions stand as built.
 
+Released as `v3.8.0` (2026-12-23):
+
+- The iteration is one commit, `2e7e3ea`; Build and Test passed on it before the tag was pushed.
+- Build and Release published the installer `TrackHounds-3.8.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates looks at.
+- The check of the released jar was written while Build and Test ran and tried on the jar of the
+  working tree first, so that a failure afterwards would be the release's and not the check's.
+- The released jar was downloaded and started the same day: 32 checks, none failed. It reports
+  3.8.0.
+  - On a copy of the sample hunt as the released 3.6.0 had left it (schema version 8) it wrote a
+    backup and applied versions 9 and 10. The hunt is on blocks of 10 minutes, all 48 totals and
+    placings are the ones 3.5.0 to 3.7.0 showed for that file, the three scratched dogs stand on 0
+    with what they earned beside it, the 8 judges are there, and the speed and drive of all 140
+    dogs' days is what the blocks give, worked out apart from the program.
+  - Through the released server that hunt was taken to intervals. Asked first, it answered 140 days
+    of which 121 change, each with the best figure there is and none higher than by blocks, and
+    asking changed nothing. Saved, every one of the 140 days has the highest total there is, the
+    kept crosses of a day are 10 minutes apart or more, the 3451 scores kept their points and
+    times, no dog has more than by blocks, hunting and trailing are as they were and the scratched
+    dogs stand on 0. Set back to blocks, every total and place of all 48 dogs is what it was.
+  - A new hunt was created by intervals of 5 minutes and one dog given the crosses of the note one
+    by one: 35, 35, then 40. With the two more that were shown to the author, 30 at 7:13 and 15 at
+    7:16, the day is 65, from the 35 at 7:07 and the 30 at 7:13.
+  - A copy as the released 3.7.0 had left it (schema version 9) was backed up and taken to version
+    10, on blocks, with the same 48 totals and placings.
+  - A file that the build of the working tree had upgraded and scored by intervals was accepted with
+    nothing pending, so the scripts of the release and of the working tree are the same to Flyway,
+    and it reads as intervals of 10 minutes with every day at the highest total there is.
+  - Its page bundle holds Time scoring with the block length and the interval length, the question
+    before the time scoring changes and the boxes of the builder; the words Scoring interval are
+    not in it.
+
+Still open after the release:
+
+- **A hunt figured by hand by the National Rules** has not been compared with the program. Above
+  all the edge of the interval (A42: at 5 minutes 7:07 and 7:12 are both kept) and which of two
+  equal choices is kept (A44: the later cross) are read from the note, not seen on a sheet.
+- **The application window**: the question on Edit hunt and the reasons on the Scores page were
+  clicked in a browser only. The released installer and portable zip were not started, only the
+  jar. Nothing of this version has been printed.
+- The assumptions A41 to A50. The ones most likely to need a word: the later of two equal crosses
+  is the one marked as counted in blocks too (A44), other minutes score the whole hunt again
+  (A46), and the report builder says Boxes where it said Blocks (A50).
+
 ### 💡 Ideas / parking lot
 
 - Blocks and intervals, if the author says more about them: a sheet of one dog's day cross by cross,
@@ -2106,7 +2150,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.7.0 && git push origin v3.7.0       # CI builds and publishes the release (v3.7.0 was 2026-12-23)
+git tag v3.8.0 && git push origin v3.8.0       # CI builds and publishes the release (v3.8.0 was 2026-12-23)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
