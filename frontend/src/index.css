@@ -2,6 +2,8 @@
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-500.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
+/* Bold, for the column a printed sheet sets apart (the grand total): the cells beside it are medium. */
+@import '@fontsource/ibm-plex-sans/latin-700.css';
 @import '@fontsource/ibm-plex-serif/latin-600.css';
 
 @import 'tailwindcss';
@@ -196,8 +198,9 @@
     break-inside: avoid;
   }
 
-  .report-table th,
-  .report-table td {
+  /* The colours of a sheet are part of it: the band under the title, the headings, the blocks. */
+  .report-sheet,
+  .report-sheet * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

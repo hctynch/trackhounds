@@ -186,6 +186,48 @@ class PrintedSheetTest {
         () -> assertEquals(4, sheetRow("4").get("place")));
   }
 
+  /**
+   * Asked for on 2026-12-23: the Daily score sheet shows the score of a
+   * scratched dog instead of 0, with the scratch beside it. The sheet prints
+   * the "earned" totals; the standing totals, which the placings read, are 0
+   * as before.
+   */
+  @Test
+  @SuppressWarnings("unchecked")
+  void theDailyScoreSheetShowsWhatAScratchedDogEarned() {
+    sheetDogs();
+
+    Map<String, Object> four = sheetRow("4");
+    assertAll("dog 4, scratched before the cast of day 3: 305 and 425 with their endurance",
+        () -> assertEquals(730, four.get("earnedSpeedAndDrive")),
+        () -> assertEquals(115.5, four.get("earnedEndurance")),
+        () -> assertEquals(845.5, four.get("earnedTotal")),
+        () -> assertEquals(0, four.get("earnedHuntingTotal")),
+        () -> assertEquals(0, four.get("earnedTrailingTotal")),
+        () -> assertEquals("Withdrawn by owner (3) 06:25", four.get("scratch"), "the sign that the dog is out"),
+        () -> assertEquals(0, four.get("total"), "it still stands on 0"),
+        () -> assertNull(four.get("place"), "and is not placed"));
+
+    Map<String, Object> eight = sheetRow("8");
+    assertAll("dog 8, scratched during day 3 after scoring 320",
+        () -> assertEquals(1460, eight.get("earnedSpeedAndDrive")),
+        () -> assertEquals(275, eight.get("earnedEndurance")),
+        () -> assertEquals(1735, eight.get("earnedTotal")),
+        () -> assertEquals(0, eight.get("total")));
+
+    Map<String, Object> one = sheetRow("1");
+    assertAll("a dog that is still in has the same figures in both",
+        () -> assertEquals(one.get("speedAndDrive"), one.get("earnedSpeedAndDrive")),
+        () -> assertEquals(one.get("endurance"), one.get("earnedEndurance")),
+        () -> assertEquals(2637.5, one.get("earnedTotal")),
+        () -> assertEquals(one.get("total"), one.get("earnedTotal")));
+
+    List<Map<String, Object>> columns = (List<Map<String, Object>>) datasets.dataset("dogs", null, null, null, null, null).get("columns");
+    List<Object> keys = columns.stream().map(column -> column.get("key")).toList();
+    assertTrue(keys.containsAll(List.of("earnedHuntingTotal", "earnedTrailingTotal", "earnedSpeedAndDrive", "earnedEndurance", "earnedTotal")),
+        "a custom sheet can pick the earned totals too");
+  }
+
   @Test
   void grandTotalPointsPlacesOnlyDogsThatAreStillIn() {
     sheetDogs();

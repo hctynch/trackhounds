@@ -95,6 +95,8 @@ function EditHunt() {
             stake: hunt.stake || 'ALL_AGE',
             stakeTypeRange: hunt.stakeTypeRange || emptyHunt.stakeTypeRange,
             stakeRange: hunt.stakeRange || emptyHunt.stakeRange,
+            stakesByEvenOdd: Boolean(hunt.stakesByEvenOdd),
+            evenNumbersDerby: Boolean(hunt.evenNumbersDerby),
           }
         : emptyHunt,
     [hunt],
@@ -194,7 +196,7 @@ function EditHunt() {
         submitLabel="Save changes"
         onSubmit={handleSubmit}
         onCancel={() => navigate('/')}
-        rangesNote="Changing the ranges after dogs are registered moves every dog to the stake of its number, and the crosses already saved are scored again for the new stakes. Changing the stake of the hunt scores them again too. What changes is shown before anything is saved."
+        rangesNote="Changing the ranges, or going from ranges to evens and odds or back, after dogs are registered moves every dog to the stake of its number, and the crosses already saved are scored again for the new stakes. Changing the stake of the hunt scores them again too. What changes is shown before anything is saved."
       />
 
       <Dialog

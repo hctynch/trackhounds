@@ -13,14 +13,25 @@ export function dayOptions(hunt) {
   return huntDays(hunt).map((day) => ({ value: day, label: `Day ${day}` }));
 }
 
-/** The stake a dog number falls into according to the hunt's number ranges, or null. */
+/**
+ * The stake the hunt gives a dog number, or null when it says nothing about it. By evens and odds
+ * the even numbers are one stake and the odd numbers the other; otherwise the number ranges decide.
+ * The number is taken by its value, so 0 and 00, two different dogs, are both even.
+ */
 export function stakeForNumber(hunt, number) {
-  if (!hunt?.stakeRange || !hunt?.stakeTypeRange || !Number.isFinite(number)) return null;
+  if (!Number.isFinite(number) || number < 0) return null;
+  if (hunt?.stakesByEvenOdd) return (number % 2 === 0) === Boolean(hunt.evenNumbersDerby) ? 'DERBY' : 'ALL_AGE';
+  if (!hunt?.stakeRange || !hunt?.stakeTypeRange) return null;
   for (let i = 0; i < hunt.stakeRange.length; i += 1) {
     const isLast = i === hunt.stakeRange.length - 1;
     if (number >= hunt.stakeRange[i] && (isLast || number < hunt.stakeRange[i + 1])) return hunt.stakeTypeRange[i];
   }
   return null;
+}
+
+/** Where a dog's proposed stake comes from, for a hint under the stake control. */
+export function stakeSourceHint(hunt) {
+  return hunt?.stakesByEvenOdd ? 'From the hunt’s evens and odds.' : 'From the hunt’s number ranges.';
 }
 
 /** True when the hunt places all-age and derby dogs as two separate competitions. */

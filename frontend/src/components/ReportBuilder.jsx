@@ -206,7 +206,7 @@ function ReportBuilder() {
       const taken = new Set((Array.isArray(existing) ? existing : []).map((layout) => layout.id));
       const base = slugify(definition.name);
       targetId = base;
-      for (let n = 2; taken.has(targetId) || builtinReports.some((report) => report.id === targetId) || targetId === 'hunt-summary'; n += 1) targetId = `${base}-${n}`;
+      for (let n = 2; taken.has(targetId) || builtinReports.some((report) => report.id === targetId) || ['hunt-summary', 'options', 'builder'].includes(targetId); n += 1) targetId = `${base}-${n}`;
     }
     const layout = { ...definition, name: definition.name.trim(), title: definition.title?.trim() || '{name}' };
     delete layout.id;
@@ -418,6 +418,15 @@ function ReportBuilder() {
                   <input type="checkbox" checked={definition.compact ?? Boolean(definition.landscape)} onChange={(event) => update({ compact: event.target.checked })} />
                   Smaller type, for a sheet with many columns
                 </label>
+                <Field label="Blocks" hint="A box drawn around the text, as on a score sheet filled in by hand." className="mt-1 sm:w-2/3">
+                  {({ id: fieldId }) => (
+                    <Select id={fieldId} value={definition.blocks || 'none'} onChange={(event) => update({ blocks: event.target.value === 'none' ? undefined : event.target.value })}>
+                      <option value="none">No blocks: a rule under each row</option>
+                      <option value="first">The first column in a block (the place)</option>
+                      <option value="cells">Every cell in a block</option>
+                    </Select>
+                  )}
+                </Field>
               </div>
 
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
@@ -550,6 +559,7 @@ function ReportBuilder() {
             officials={Boolean(definition.showOfficials)}
             landscape={Boolean(definition.landscape)}
             compact={definition.compact ?? Boolean(definition.landscape)}
+            blocks={definition.blocks || undefined}
           />
         ) : (
           <Panel>

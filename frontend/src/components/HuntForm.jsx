@@ -5,6 +5,11 @@ import { Alert, Button, Field, Input, Panel, PanelBody, PanelFooter, PanelHeader
 
 const STAKES = ['ALL_AGE', 'DERBY', 'DUAL'].map((value) => ({ value, label: STAKE_LABELS[value] }));
 const RANGE_STAKES = ['ALL_AGE', 'DERBY'];
+/** How a dog number gives its stake: by the number ranges, or by whether it is even or odd. */
+const NUMBERING = [
+  { value: 'RANGES', label: 'Number ranges' },
+  { value: 'EVEN_ODD', label: 'Evens and odds' },
+];
 const SCORING = [
   { value: 'STANDARD', label: 'Standard scoring' },
   { value: 'PACK', label: 'Pack scoring' },
@@ -34,6 +39,10 @@ export const emptyHunt = {
   stake: 'ALL_AGE',
   stakeTypeRange: ['ALL_AGE', 'ALL_AGE', 'ALL_AGE', 'ALL_AGE'],
   stakeRange: [0, 0, 0, 0],
+  // Evens and odds instead of the ranges: the even numbers are all age and the odd numbers derby,
+  // or the other way round.
+  stakesByEvenOdd: false,
+  evenNumbersDerby: false,
 };
 
 function validate(values) {
@@ -58,7 +67,8 @@ function validate(values) {
   values.stakeRange.forEach((start, index) => {
     if (Number(start) < 0) errors[`startingNumber${index + 1}`] = 'Starting numbers cannot be negative.';
   });
-  if (values.stake === 'DUAL') {
+  // Evens and odds always give both stakes; the ranges have to be set up to.
+  if (values.stake === 'DUAL' && !values.stakesByEvenOdd) {
     const hasAllAge = values.stakeTypeRange.includes('ALL_AGE');
     const hasDerby = values.stakeTypeRange.includes('DERBY');
     if (!hasAllAge || !hasDerby) errors.stake = 'A dual stake needs at least one all-age range and one derby range.';
@@ -96,8 +106,8 @@ function enduranceDescription(values) {
 
 /**
  * Create and edit share one form. `initial` fills the fields; `onSubmit` receives the hunt payload
- * and may return a map of field errors from the server. `rangesNote` is printed under the number
- * ranges: what changing them does to a hunt that is under way.
+ * and may return a map of field errors from the server. `rangesNote` is printed under the stakes
+ * by number (the ranges, or evens and odds): what changing them does to a hunt that is under way.
  */
 function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save hunt', title, description, rangesNote }) {
   const [values, setValues] = useState(initial);
@@ -153,6 +163,9 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
       endurancePercentDay4: dayCount(values) >= 4 ? Number(values.endurancePercentDay4) : Number(initial.endurancePercentDay4 ?? emptyHunt.endurancePercentDay4),
       stakeTypeRange: values.stakeTypeRange,
       stakeRange: values.stakeRange.map(Number),
+      // The ranges are kept as they are while the hunt goes by evens and odds.
+      stakesByEvenOdd: Boolean(values.stakesByEvenOdd),
+      evenNumbersDerby: Boolean(values.evenNumbersDerby),
     };
     const serverErrors = await onSubmit(payload);
     setSaving(false);
@@ -316,7 +329,9 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
                 className="self-start"
               />
               {values.stake === 'DUAL' && (
-                <Alert tone="info">A dual stake scores all-age and derby dogs separately in each cross. Assign dog numbers to stakes with the ranges.</Alert>
+                <Alert tone="info">
+                  A dual stake scores all-age and derby dogs separately in each cross. Assign dog numbers to stakes with the number ranges, or by evens and odds.
+                </Alert>
               )}
               {errors.stake && <Alert tone="danger">{errors.stake}</Alert>}
             </PanelBody>
@@ -325,42 +340,90 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
 
         <Panel className="self-start">
           <PanelHeader
-            title="Number ranges"
-            description="Dogs get their stake from their number. Each range starts at the number given and runs up to the next range."
+            title="Stakes by number"
+            description={
+              values.stakesByEvenOdd
+                ? 'Dogs get their stake from their number: the even numbers are one stake and the odd numbers the other.'
+                : 'Dogs get their stake from their number. Each range starts at the number given and runs up to the next range.'
+            }
           />
-          <PanelBody className="flex flex-col divide-y divide-line" padded={false}>
-            {values.stakeRange.map((start, index) => (
-              <div key={index} className="grid grid-cols-[auto_1fr_1fr] items-end gap-3 px-5 py-3">
-                <span className="pb-2 font-serif text-[17px] text-ink-muted tabular">{index + 1}</span>
-                <Field label="Stake">
-                  {({ id }) => (
-                    <Select id={id} value={values.stakeTypeRange[index]} onChange={(event) => setRange(index, 'stakeTypeRange', event.target.value)}>
-                      {RANGE_STAKES.map((stake) => (
-                        <option key={stake} value={stake}>
-                          {STAKE_LABELS[stake]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field label="Starts at" error={errors[`startingNumber${index + 1}`]}>
-                  {({ id, invalid }) => (
-                    <Input
-                      id={id}
-                      type="number"
-                      numeric
-                      min={0}
-                      invalid={invalid}
-                      value={start}
-                      onChange={(event) => setRange(index, 'stakeRange', event.target.value)}
-                    />
-                  )}
-                </Field>
-              </div>
-            ))}
-          </PanelBody>
+          <div className="border-b border-line px-5 py-3">
+            <SegmentedControl
+              label="How numbers give the stake"
+              options={NUMBERING}
+              value={values.stakesByEvenOdd ? 'EVEN_ODD' : 'RANGES'}
+              onChange={(numbering) => setValues((current) => ({ ...current, stakesByEvenOdd: numbering === 'EVEN_ODD' }))}
+            />
+          </div>
+          {values.stakesByEvenOdd && (
+            <PanelBody className="flex flex-col divide-y divide-line" padded={false}>
+              {[
+                { label: 'Even numbers', example: '0, 00, 2, 4, 6 and so on', derby: Boolean(values.evenNumbersDerby), evenDerbyWhen: 'DERBY' },
+                { label: 'Odd numbers', example: '1, 3, 5, 7 and so on', derby: !values.evenNumbersDerby, evenDerbyWhen: 'ALL_AGE' },
+              ].map((row) => (
+                <div key={row.label} className="grid grid-cols-[1fr_1fr] items-end gap-3 px-5 py-3">
+                  <div className="pb-1">
+                    <p className="text-body font-medium text-ink">{row.label}</p>
+                    <p className="text-small text-ink-muted tabular">{row.example}</p>
+                  </div>
+                  <Field label={`Stake of the ${row.label.toLowerCase()}`}>
+                    {({ id }) => (
+                      <Select
+                        id={id}
+                        value={row.derby ? 'DERBY' : 'ALL_AGE'}
+                        onChange={(event) => setValues((current) => ({ ...current, evenNumbersDerby: event.target.value === row.evenDerbyWhen }))}
+                      >
+                        {RANGE_STAKES.map((stake) => (
+                          <option key={stake} value={stake}>
+                            {STAKE_LABELS[stake]}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                </div>
+              ))}
+            </PanelBody>
+          )}
+          {!values.stakesByEvenOdd && (
+            <PanelBody className="flex flex-col divide-y divide-line" padded={false}>
+              {values.stakeRange.map((start, index) => (
+                <div key={index} className="grid grid-cols-[auto_1fr_1fr] items-end gap-3 px-5 py-3">
+                  <span className="pb-2 font-serif text-[17px] text-ink-muted tabular">{index + 1}</span>
+                  <Field label="Stake">
+                    {({ id }) => (
+                      <Select id={id} value={values.stakeTypeRange[index]} onChange={(event) => setRange(index, 'stakeTypeRange', event.target.value)}>
+                        {RANGE_STAKES.map((stake) => (
+                          <option key={stake} value={stake}>
+                            {STAKE_LABELS[stake]}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label="Starts at" error={errors[`startingNumber${index + 1}`]}>
+                    {({ id, invalid }) => (
+                      <Input
+                        id={id}
+                        type="number"
+                        numeric
+                        min={0}
+                        invalid={invalid}
+                        value={start}
+                        onChange={(event) => setRange(index, 'stakeRange', event.target.value)}
+                      />
+                    )}
+                  </Field>
+                </div>
+              ))}
+            </PanelBody>
+          )}
           <PanelFooter className="flex-col items-start justify-start gap-1.5">
-            <p className="text-small text-ink-muted">Leave every range at 0 if all dogs share one stake.</p>
+            <p className="text-small text-ink-muted">
+              {values.stakesByEvenOdd
+                ? 'The two stakes are always different: choosing one sets the other. A number counts by its value, so 0 and 00, which are two dogs, are both even.'
+                : 'Leave every range at 0 if all dogs share one stake.'}
+            </p>
             {rangesNote && <p className="text-small text-ink-muted">{rangesNote}</p>}
           </PanelFooter>
         </Panel>
@@ -397,6 +460,8 @@ HuntForm.propTypes = {
     stake: PropTypes.string,
     stakeTypeRange: PropTypes.arrayOf(PropTypes.string),
     stakeRange: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.number, PropTypes.string])),
+    stakesByEvenOdd: PropTypes.bool,
+    evenNumbersDerby: PropTypes.bool,
   }),
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

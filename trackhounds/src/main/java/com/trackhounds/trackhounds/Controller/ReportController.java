@@ -18,11 +18,13 @@ import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Service.ReportDatasetService;
 import com.trackhounds.trackhounds.Service.ReportLayoutService;
 import com.trackhounds.trackhounds.Service.ReportService;
+import com.trackhounds.trackhounds.Service.ReportStyleService;
 
 /**
  * Summaries for printed sheets ({@link ReportService}), the row sets the
- * report builder composes from ({@link ReportDatasetService}) and the saved
- * layouts ({@link ReportLayoutService}).
+ * report builder composes from ({@link ReportDatasetService}), the saved
+ * layouts ({@link ReportLayoutService}) and the look of the sheets
+ * ({@link ReportStyleService}).
  */
 @RestController
 @CrossOrigin("*")
@@ -32,11 +34,13 @@ public class ReportController {
   private final ReportService reportService;
   private final ReportDatasetService datasets;
   private final ReportLayoutService layouts;
+  private final ReportStyleService style;
 
-  public ReportController(ReportService reportService, ReportDatasetService datasets, ReportLayoutService layouts) {
+  public ReportController(ReportService reportService, ReportDatasetService datasets, ReportLayoutService layouts, ReportStyleService style) {
     this.reportService = reportService;
     this.datasets = datasets;
     this.layouts = layouts;
+    this.style = style;
   }
 
   /** What each judge recorded, per day. */
@@ -90,5 +94,16 @@ public class ReportController {
   @DeleteMapping("/custom/{id}")
   public void deleteLayout(@PathVariable("id") String id) throws IOException {
     layouts.delete(id);
+  }
+
+  /** The look of the printed sheets: the text size and the colours of the headings. */
+  @GetMapping("/style")
+  public Map<String, Object> style() {
+    return style.get();
+  }
+
+  @PutMapping("/style")
+  public Map<String, Object> saveStyle(@RequestBody Map<String, Object> submitted) throws IOException {
+    return style.save(submitted);
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LuChevronRight, LuCopy, LuPencil, LuPlus, LuSettings2, LuTrash2, LuWandSparkles } from 'react-icons/lu';
+import { LuChevronRight, LuCopy, LuPalette, LuPencil, LuPlus, LuSettings2, LuTrash2, LuWandSparkles } from 'react-icons/lu';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { askedFilters, initialAnswers, runDefinition } from '../lib/reports';
@@ -160,6 +160,7 @@ function Reports() {
             officials={Boolean(selectedReport.showOfficials)}
             landscape={Boolean(selectedReport.landscape)}
             compact={selectedReport.compact ?? Boolean(selectedReport.landscape)}
+            blocks={selectedReport.blocks || undefined}
             actions={actions}
           />
         )}
@@ -180,11 +181,16 @@ function Reports() {
     <>
       <PageHeader
         title="Reports"
-        description="Printable sheets for the hunt. Pick one, adjust its options, then print. Custom reports are built from the hunt's data with the columns you want."
+        description="Printable sheets for the hunt. Pick one, adjust its options, then print. Custom reports are built from the hunt's data with the columns you want. Report options set the text size and the colours of every sheet."
         actions={
-          <Button variant="primary" icon={LuPlus} onClick={() => navigate('/reports/builder')}>
-            New report
-          </Button>
+          <>
+            <Button icon={LuPalette} onClick={() => navigate('/reports/options')} title="The text size and the colours of the printed sheets">
+              Report options
+            </Button>
+            <Button variant="primary" icon={LuPlus} onClick={() => navigate('/reports/builder')}>
+              New report
+            </Button>
+          </>
         }
       />
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">

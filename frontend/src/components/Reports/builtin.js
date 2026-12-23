@@ -13,6 +13,9 @@ import { ASK } from '../../lib/reports';
  * the President and Master of Hounds in the header; `appendAwards` and `appendJudges` list the
  * special awards and the judges under the table; `landscape` turns the page sideways. A landscape
  * sheet is set in smaller type, for many narrow columns, unless it says `compact: false`.
+ * `blocks` sets the text in blocks, as on the sheets the hunts printed before (asked for on
+ * 2026-12-23): "cells" draws a box around every cell, "first" boxes the first column only, the
+ * place of a dog.
  *
  * A dog entered as a One Day Option is marked beside its name on every sheet without being asked
  * for (see toCells in lib/reports.js). The sheets that print a dog by its number alone have a
@@ -38,6 +41,7 @@ const builtinReports = [
     filters: { day: ASK, stake: ASK, limit: ASK, includeScratched: true, scoredOnly: true, splitByStake: false },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Day {dayNumber} speed and drive, {stake}',
+    blocks: 'first',
   }),
   define('daily-top-dogs', 'Daily', {
     name: 'Daily top dogs',
@@ -57,6 +61,7 @@ const builtinReports = [
     filters: { day: ASK, stake: ASK, limit: ASK, includeScratched: true, scoredOnly: true, splitByStake: false },
     sort: { key: 'rank', direction: 'asc' },
     title: 'Day {dayNumber}, {top}, {stake}',
+    blocks: 'first',
   }),
   // The id is from when this sheet was called "Top dogs overall"; links and saved copies use it.
   define('top-dogs-overall', 'Whole hunt', {
@@ -88,23 +93,28 @@ const builtinReports = [
     // room on one line each. The type stays the size of the other sheets.
     landscape: true,
     compact: false,
+    // The place in a block, and the award in one under it, as on the hunt's own sheet.
+    blocks: 'first',
   }),
   define('daily-score-sheet', 'Whole hunt', {
     name: 'Daily score sheet',
     description:
-      'Every dog in number order with its scores broken down: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total, and the scratch. Prints landscape.',
+      'Every dog in number order with its scores broken down: hunting, trailing, speed and drive and endurance for each day with their totals, the grand total, and the scratch. A scratched dog keeps its scores and totals on this sheet, with the scratch beside them. Prints landscape.',
     dataset: 'dogs',
     columns: [
       { key: 'number', label: 'Dog #' },
+      // The totals are what the dog earned (the "earned" columns), also for a dog that was
+      // scratched afterwards: asked for on 2026-12-23, where the sheet used to print 0. The
+      // Scratch column says that the dog is out; the placings are on Grand total points.
       { key: 'huntingDay*' },
-      { key: 'huntingTotal' },
+      { key: 'earnedHuntingTotal', label: 'Total' },
       { key: 'trailingDay*' },
-      { key: 'trailingTotal' },
+      { key: 'earnedTrailingTotal', label: 'Total' },
       { key: 'sdDay*' },
-      { key: 'speedAndDrive', label: 'Total', group: 'Speed and drive' },
+      { key: 'earnedSpeedAndDrive', label: 'Total', group: 'Speed and drive' },
       { key: 'enduranceDay*' },
-      { key: 'endurance', label: 'Total', group: 'Endurance' },
-      { key: 'total', label: 'Grand total', bold: true },
+      { key: 'earnedEndurance', label: 'Total', group: 'Endurance' },
+      { key: 'earnedTotal', label: 'Grand total', bold: true },
       { key: 'oneDayOption', whenFilled: true },
       { key: 'scratch' },
     ],
@@ -112,6 +122,7 @@ const builtinReports = [
     sort: { key: 'number', direction: 'asc' },
     title: 'Daily score sheet, {stake}',
     landscape: true,
+    blocks: 'cells',
   }),
   define('overall-speed-and-drive', 'Whole hunt', {
     name: 'Overall speed and drive',
@@ -133,12 +144,15 @@ const builtinReports = [
   }),
   define('all-dogs-all-days', 'Whole hunt', {
     name: 'All dogs, all days',
-    description: 'Speed and drive and endurance for every dog on every day, in dog number order, with the grand total. The Daily score sheet is the fuller version, with hunting and trailing.',
+    description:
+      'Speed and drive and endurance for every dog on every day, in dog number order, with the grand total. A scratched dog keeps its total here, as on the Daily score sheet, which is the fuller version with hunting and trailing.',
     dataset: 'dogs',
-    columns: [{ key: 'number' }, { key: 'sdDay*' }, { key: 'enduranceDay*' }, { key: 'total', bold: true }, { key: 'oneDayOption', whenFilled: true }],
+    // The grand total is what the dog earned, scratched or not, as on the Daily score sheet.
+    columns: [{ key: 'number' }, { key: 'sdDay*' }, { key: 'enduranceDay*' }, { key: 'earnedTotal', label: 'Total points', bold: true }, { key: 'oneDayOption', whenFilled: true }],
     filters: { day: null, stake: 'ALL', limit: null, includeScratched: true, scoredOnly: false, splitByStake: false },
     sort: { key: 'number', direction: 'asc' },
     title: 'All dogs, all days',
+    blocks: 'cells',
   }),
   define('special-awards', 'Whole hunt', {
     name: 'Special awards',

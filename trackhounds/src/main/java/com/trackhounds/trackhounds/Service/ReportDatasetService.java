@@ -160,10 +160,12 @@ public class ReportDatasetService {
       columns.add(column("huntingDay" + d, "Day " + d, true, "Hunting"));
     }
     columns.add(column("huntingTotal", "Total", true, "Hunting"));
+    columns.add(column("earnedHuntingTotal", "Total earned", true, "Hunting"));
     for (int d = 1; d <= dayCount; d++) {
       columns.add(column("trailingDay" + d, "Day " + d, true, "Trailing"));
     }
     columns.add(column("trailingTotal", "Total", true, "Trailing"));
+    columns.add(column("earnedTrailingTotal", "Total earned", true, "Trailing"));
     for (int d = 1; d <= dayCount; d++) {
       columns.add(column("sdDay" + d, "Day " + d, true, "Speed and drive"));
     }
@@ -176,6 +178,11 @@ public class ReportDatasetService {
     columns.add(column("speedAndDrive", "Total S&D", true, null));
     columns.add(column("endurance", "Total endurance", true, null));
     columns.add(column("total", "Total points", true, null));
+    // The totals above are the standings: a scratched dog stands on 0 in them. These are what a
+    // dog earned, scratched or not, for a sheet that shows the scores of a scratched dog.
+    columns.add(column("earnedSpeedAndDrive", "S&D earned", true, null));
+    columns.add(column("earnedEndurance", "Endurance earned", true, null));
+    columns.add(column("earnedTotal", "Points earned", true, null));
     columns.add(column("lastCrossDay", "Last cross day", true, null));
     columns.add(column("lastCrossTime", "Last cross time", false, null));
     return columns;
@@ -286,7 +293,8 @@ public class ReportDatasetService {
         }
       }
       // A scratched dog keeps what it scored each day, but its totals for the hunt are 0:
-      // it is out of the final standings.
+      // it is out of the final standings. What it earned is kept beside them ("earned..."), for
+      // the sheets that show the score of a scratched dog with the scratch next to it.
       boolean out = dog.isScratched();
       int huntingTotal = extra.huntingTotal();
       int trailingTotal = extra.trailingTotal();
@@ -294,7 +302,13 @@ public class ReportDatasetService {
       row.put("trailingTotal", out ? 0 : trailingTotal);
       row.put("speedAndDrive", out ? 0 : sdTotal);
       row.put("endurance", out ? 0 : DogService.pointsFromHundredths(enduranceTotalHundredths));
-      row.put("total", out ? 0 : DogService.pointsFromHundredths((sdTotal + huntingTotal + trailingTotal) * 100 + enduranceTotalHundredths));
+      Number earnedTotal = DogService.pointsFromHundredths((sdTotal + huntingTotal + trailingTotal) * 100 + enduranceTotalHundredths);
+      row.put("total", out ? 0 : earnedTotal);
+      row.put("earnedHuntingTotal", huntingTotal);
+      row.put("earnedTrailingTotal", trailingTotal);
+      row.put("earnedSpeedAndDrive", sdTotal);
+      row.put("earnedEndurance", DogService.pointsFromHundredths(enduranceTotalHundredths));
+      row.put("earnedTotal", earnedTotal);
       row.put("lastCrossDay", lastDay == 0 ? null : lastDay);
       row.put("lastCrossTime", lastTime);
       rows.add(row);

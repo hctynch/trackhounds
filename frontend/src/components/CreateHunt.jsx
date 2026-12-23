@@ -30,7 +30,7 @@ function CreateHunt() {
       />
       {hunt && (
         <Alert tone="warning" title={`This replaces "${hunt.title}".`} className="mb-6">
-          Creating a new hunt clears the current hunt&apos;s dogs, scores and scratches. Print any reports you need first.
+          Creating a new hunt clears the current hunt&apos;s dogs, judges, scores and scratches. Print any reports you need first.
         </Alert>
       )}
       <HuntForm

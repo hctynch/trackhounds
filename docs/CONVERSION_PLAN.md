@@ -6,9 +6,12 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-19 (iteration 19, the endurance percentage of days 3 and 4 as a setting of
-  the hunt, is released as `v3.6.0`, and the released jar was started as a last check; schema
-  version 8; its assumptions are A26 to A30 in the logic review. Iterations 17
+- Last updated: 2026-12-23 (iteration 20 is built and **not released yet**: stakes by evens and
+  odds, a new hunt that starts without the judges, a scratched dog's scores on the Daily score
+  sheet, and the look of the sheets with a Report options page; schema version 9; its assumptions
+  are A31 to A40 in the logic review. Iteration 19, the endurance percentage of days 3 and 4 as a
+  setting of the hunt, is released as `v3.6.0`, and the released jar was started as a last check;
+  schema version 8; its assumptions are A26 to A30 in the logic review. Iterations 17
   and 18 are released together as `v3.5.0`, and the
   released jar was started as a last check: 17, an optional registration number on the
   dogs and the crosses with an unregistered dog shown to their judges, schema version 6, assumptions
@@ -1732,7 +1735,175 @@ Still open after the release:
 - The assumptions A26 to A30. The one most likely to need a word is A28: nothing is rounded, so a
   total can end in two decimals.
 
+### ✅ Iteration 20: evens and odds, the judges of a new hunt, a scratched dog's scores, the look of the sheets
+
+Context from the author (2026-12-23, after `v3.6.0`): four notes in [NEW_NOTES.md](NEW_NOTES.md) and,
+as the example for the last of them, the sheets of a hunt as the old program prints them (Top 40
+Grand Total Points, Daily Score Sheet, Rank by Speed and Drive only). "Using the new notes markdown
+file and the example pdf I give you, make the changes."
+
+1. An option "Evens and odds" beside the stake ranges: all age the even numbers and derby the odd
+   ones, or the other way round. 0 and 00 are different numbers, and both are even.
+2. At the start of a hunt the judges list should clear like the other information.
+3. On the Daily score sheet a scratched dog should show its score instead of 0, with the indication
+   that it is scratched.
+4. The text of the reports: darker and slightly bigger; more colour, with the headings Hunting,
+   Trailing, Speed and drive and Endurance in colours that can be changed in the report options;
+   and on some reports the text in blocks, as on the example.
+
+What there was: a dog's number gave its stake through four ranges only. A new hunt deleted the dogs,
+scores and scratches and kept the judges, although the pages said it cleared them. The Daily score
+sheet printed 0 for every total of a scratched dog (Q34, read from the same kind of sheet on
+2026-11-30). The sheets were set in the dark green-grey of the pages at 13 pixels, 11 on the wide
+ones, with one pale background for every heading and a rule under each row.
+
+Done 2026-12-23:
+
+- **Stakes by evens and odds.** The panel of the hunt form is now "Stakes by number", with a switch
+  "Number ranges | Evens and odds". On evens and odds it asks only which way round: the stake of
+  the even numbers and the stake of the odd numbers, and choosing one sets the other. A number
+  counts by its value, so 0 and 00, which stay two dogs, are both even, and the form says so. The
+  ranges are kept while the hunt goes by evens and odds, so switching back finds them.
+- The rule is used **everywhere a number gives a stake**: the rows of Add dogs, the CSV import for
+  rows without a stake, the register-on-the-spot dialog of a cross (which says "From the hunt's
+  evens and odds."), and the ladder an unregistered number takes in a cross of a dual hunt.
+- **Going from ranges to evens and odds, turning them round, or going back, after dogs are
+  registered**, is a correction of the stakes like a change of the ranges (iteration 15): the page
+  shows which dogs move and which crosses are scored again before anything is saved, a backup
+  "before stake change" is written, and points a judge typed in stay as typed.
+- **A new hunt starts without the judges** of the hunt it replaces. The warning on Create a hunt
+  names them. Judges typed in before the first hunt of an installation exists are kept.
+- **A scratched dog keeps its scores on the Daily score sheet**: the totals for hunting, trailing,
+  speed and drive and endurance and the grand total are what the dog earned, and the Scratch column
+  beside them says that it is out, why, on which day and when. **All dogs, all days**, the shorter
+  version of the sheet, prints the earned total too. The placings are untouched: Grand total points
+  does not list the dog, and the other sheets and Home show it on 0 (Q34 stands).
+- **The look of every sheet**: black type in a medium weight, a step larger (14 pixels where it was
+  13, 12 where it was 11, the title 24); the figure a sheet is about in bold. A heading over a group
+  of columns is a band of colour with the columns under it in a light shade of it: Hunting green,
+  Trailing brass, Speed and drive blue, Endurance red. Plain column headings are a shade of the
+  sheet's own colour. Under the title the hunt, its dates and place (and the officials, or the day
+  and its start time) stand as blocks of a label over its value in a band.
+- **Blocks.** Every cell in a box on the Daily score sheet and All dogs, all days; the place in a
+  box on Grand total points, Daily speed and drive and Daily top dogs, and the name of each award in
+  one under the placings. The other sheets keep a rule under each row. The report builder has a
+  "Blocks" choice for a custom sheet.
+- **Report options**, a page reached from the Reports page: the text size (Smaller, which is the
+  size the sheets had; Standard; Larger) and five colours, one for the sheet and one each for
+  Hunting, Trailing, Speed and drive and Endurance. A colour is picked from a row of twelve or typed
+  as a code; a heading takes white or black text, whichever reads better on it. A sample of the
+  Daily score sheet under the form follows every change before it is saved and can be printed.
+  "Usual look" goes back. The options belong to the installation: they stay through a new hunt.
+- The guides (in the application, `QUICK_START.md`, the README) describe all four, and the
+  pictures of the sheets, the hunt form and the Reports page are retaken.
+
+How it is built:
+
+- Schema version 9 (`V9__stakes_by_evens_and_odds.sql`): `stakes_by_even_odd` and
+  `even_numbers_derby` on `hunt_entity`, both off for every hunt there is. No dog changes stake by
+  the upgrade.
+- `HuntEntity.stakeForNumber` is the one place that knows how a number gives a stake, on the server;
+  `stakeForNumber` in `lib/hunt.js` is its twin for the pages. `HuntEntity.numbersStakesLike` tells
+  `StakeChangeService` whether a saved hunt gives numbers their stakes as before, so a change of the
+  way, or of its direction, starts the same preview and the same scoring-again as a change of the
+  ranges.
+- `HuntService.clearOldHunt` deletes the judges.
+- The dataset `dogs` has five more columns, what a dog earned whether or not it stands:
+  `earnedHuntingTotal`, `earnedTrailingTotal`, `earnedSpeedAndDrive`, `earnedEndurance`,
+  `earnedTotal`. The standing columns are unchanged, so every other sheet and every saved custom
+  sheet prints what it printed.
+- `ReportStyleService` keeps the options in `report-style.json` beside the database
+  (`GET` and `PUT /reports/style`): a text size and five colours as `#rrggbb`. A wrong value is
+  refused with the field named and nothing is saved; a file that cannot be read gives the usual look.
+- `lib/reportStyle.js` works the colours out (a tint, black or white text by contrast, the sizes) and
+  `ReportGenerator.jsx` writes them onto the sheet as plain values, because the application window
+  prints the sheet from its own HTML. The print rules keep the colours without the "background
+  graphics" box of a print dialog (`print-color-adjust: exact`). `hooks/useReportStyle.js` loads the
+  options once and hands a saved change to every sheet that is opened next.
+- `blocks` on a sheet definition is `cells` or `first`; it is saved with a custom sheet.
+- The cells of a sheet are a little closer together and the lines of a table a little tighter than
+  before, so the larger type costs no pages (measured below).
+- The capture run of the application window (`-Dtrackhounds.desktop.capture`) also photographs the
+  Report options page.
+
+Verification:
+
+- 235 backend tests pass, 14 of them new: odd and even numbers either way round with 0, 00 and 007;
+  the two settings as the pages send and receive them; a hunt with registered dogs and a dual cross
+  taken from ranges to evens and odds (the dogs move, the cross is scored again, the ranges are
+  kept), turned round, and back; ranges changed under evens and odds, which change nothing; the
+  ladder of an unregistered number; a new hunt without the judges of the one it replaces; the
+  earned totals of scratched dogs on the hunt's own printed sheet, with their standing still 0 and
+  no place; the report options (the usual look, a save and what is read back, what is refused, a
+  file that cannot be read or is partly wrong, through a new hunt, and the two endpoints); and the
+  upgrade to version 9 of a file with a hunt in it.
+- From the built jar, on a copy of the sample hunt (48 dogs, three days, three of them scratched)
+  that **the released 3.6.0 had upgraded and served**: a backup was written and version 9 applied;
+  the hunt is on its ranges and every dog has the stake it had.
+- 84 new browser checks on that copy: the three scratched dogs on the Daily score sheet with every
+  figure (dog 54: 60, 6 and 66 with "Injured (1) 08:10"; dog 180: 15, 20, 845, 154.5 and 1034.5)
+  and on All dogs, all days, while Grand total points places none of them; the type, the weight,
+  the four heading colours with their shades, the blocks and the band of each kind of sheet; what a
+  click on Print hands to the printer (the colours written on the sheet, the page turned); the
+  Report options page (a size, a colour from the row, half a code that holds the save back, a
+  yellow of our own that gets black text, the save, the file in the data folder, the next sheet and
+  a reloaded one, a size and a colour the server refuses, the usual look again); blocks in the
+  builder, saved with a sheet; the hunt form on evens and odds either way round; the hunt made dual
+  by evens and odds with the question first (24 dogs with odd numbers move), then 0, 00, 7 and 012
+  entered on Add dogs (0 and 00 two dogs, both even), a dog registered from a cross, the direction
+  turned round (all 52 dogs move), and back to the ranges and one stake, after which the 48 dogs of
+  the sample have the totals and places they started with; a new hunt created on evens and odds,
+  after which there are no judges, dogs, scratches or awards, the Judges page is empty, the report
+  options and the custom sheet are still there, and an unregistered 4 and 5 in a cross put the dogs
+  behind them on the right ladders.
+- The 205 checks of iterations 17 to 19 were run again on copies upgraded to version 9 and pass,
+  after two of them were told the new type sizes: 289 in all, on the last build.
+- **On paper, as far as a PDF goes.** The frame a browser prints was made into a PDF with the
+  background box of the print dialog off, and looked at: the colours and the blocks are there, the
+  heading repeats on every page, the page is turned. Printed to Letter from the sample hunt, Grand
+  total points with its awards and judges is three pages and the Daily score sheet of 48 dogs two,
+  at Smaller, Standard and Larger alike, which is what the released 3.6.0 prints. At Standard 9 of
+  the 40 rows of Grand total points have a name on two lines (3.6.0: none; Smaller: none).
+- **The application window**: its capture run photographed all 25 pages on the same data. The
+  sheets have their colours, blocks and band there, the Report options page shows its rows of
+  colours and its sample, and the document the window hands to the printer for a daily sheet has
+  the band, the boxed places and the shaded headings.
+- `docs/screenshots/`: `report-daily-score-sheet.png`, `report-grand-total-points.png`,
+  `report-hunt-summary.png`, `report-dog-list.png`, `report-unregistered-dogs.png`, `reports.png`
+  and `hunt-edit.png` are retaken; `report-options.png` and `stakes-evens-odds.png` are new.
+  `report-all-dogs.png`, `report-overall-speed-and-drive.png` and the three `javafx-*.png`, which
+  no guide shows, still have the old look.
+
+Not verified:
+
+- **Paper.** No sheet was printed on a printer: not the colours on a colour printer, not how the
+  shades come out in black and white, and not from the application window, whose printing goes
+  through the printer's own dialog.
+- **The colours a club picks.** A light colour gets black text and a dark one white; a colour in
+  between was not looked at on paper.
+- **The Report options page in the application window** was photographed, not clicked.
+- **The example's own figures.** The hunt of the example was not typed in; its sheets were the model
+  for the look and for what a scratched dog shows.
+
+Seen on the example and left alone: the old program prints the grand total on its Top 40 sheet as a
+whole number (2536.5 as 2536, 2793.5 as 2794). TrackHounds prints the exact total, as decided on
+2026-11-30 (Q33). Listed to the author as a question.
+
+Told what was built, the assumptions (A31 to A40 in the logic review; named: the earned total on All
+dogs, all days too, a long name on two lines sooner at the Standard size, no choice to keep the
+judges, a change of the stake rule handled like a change of the ranges, the report options kept per
+computer), what was not tried (a printer, printing from the application window, the Report options
+page clicked in the window) and the question of whole numbers on the Top 40 sheet, the author
+answered: "It looks good to me, go ahead." The release is `v3.7.0`: schema version 9. The
+assumptions stand as built. The whole numbers were not taken up, so the totals print exactly, as
+before.
+
 ### 💡 Ideas / parking lot
+
+- The sheets, if the author says more about them: whole numbers on Grand total points as on the old
+  sheet; what a scratched dog earned on Overall speed and drive too, or on Home; blocks as a report
+  option for every sheet at once; the report options carried by a backup and an exported hunt; a
+  choice in the New hunt dialog to keep the judges.
 
 - Endurance, if the author says more about it: boxes for days 1 and 2 as well; the percentage in
   the heading of the endurance columns of the Daily score sheet; a question and a backup before a
@@ -1809,14 +1980,18 @@ every page from the JavaFX window and quits.
   computers is not merged.
 - A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
   earlier, which show it without those scores and without a warning. Update before loading it.
-- A hunt file this version has opened (schema version 8) is refused by 3.4.0 and 3.5.0 until that
-  computer is updated. 3.3.0 and earlier open it without a warning and show it without the
+- A hunt file this version has opened (schema version 9) is refused by 3.4.0, 3.5.0 and 3.6.0 until
+  that computer is updated. 3.3.0 and earlier open it without a warning and show it without the
   registration numbers, without the One Day Option marks and without the kept numbers of crosses; a
   cross that holds only such a number is an empty cross there. They also work endurance out at 30
   and 40 percent whatever the hunt has set, so their sheets of a hunt with another percentage are
   wrong. Update before loading it.
 - Endurance can be set for days 3 and 4 only, in whole percent. Days 1 and 2 are 10 and 20 percent
   in every hunt.
+- The report options (text size and colours) are kept on the computer they were set on. A backup, a
+  past hunt and an exported hunt do not carry them.
+- At the Standard text size the longest names take two lines on the sheets with several columns of
+  names. Smaller sets them as before.
 - A One Day Option is a mark on the dog. Nothing is scored differently for it and nothing holds the
   dog to one day.
 - A database that this version has opened (schema version 2 or later) should not go back to an installed 3.0.0.

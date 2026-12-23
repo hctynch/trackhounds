@@ -80,7 +80,7 @@ public final class JavaFxWindow {
             { "report-daily-speed-and-drive", "/reports/daily-speed-and-drive" },
             { "report-hunt-summary", "/reports/hunt-summary" }, { "report-all-dogs", "/reports/all-dogs-all-days" },
             { "report-daily-score-sheet", "/reports/daily-score-sheet" }, { "report-grand-total-points", "/reports/top-dogs-overall" },
-            { "report-builder", "/reports/builder?from=daily-speed-and-drive" },
+            { "report-options", "/reports/options" }, { "report-builder", "/reports/builder?from=daily-speed-and-drive" },
             { "report-one-dog", "/reports/scores-for-one-dog" }, { "report-custom", "/reports/club-daily-sheet" }, { "hunt-edit", "/hunt/edit" },
             { "backups", "/data" }, { "docs", "/docs" } };
 

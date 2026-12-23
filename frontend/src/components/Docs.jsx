@@ -98,7 +98,7 @@ function Docs() {
             <PanelBody className="space-y-5">
               <QuickStartPhase title="Before the hunt">
                 <li>
-                  <span className="font-medium">Create the hunt</span> from Home: title, dates, city and state, president and Master of Hounds, number of days (1 to 4), scoring interval in minutes, first-dog points, point step, standard or pack scoring, the endurance percentage of days 3 and 4 (normally 30 and 40), and stake. In a dual stake hunt, number ranges give every dog its stake from its number.
+                  <span className="font-medium">Create the hunt</span> from Home: title, dates, city and state, president and Master of Hounds, number of days (1 to 4), scoring interval in minutes, first-dog points, point step, standard or pack scoring, the endurance percentage of days 3 and 4 (normally 30 and 40), and stake. Under Stakes by number, a dog&apos;s number can give its stake: by number ranges, or by evens and odds, where the even numbers are one stake and the odd numbers the other (0 and 00 are two dogs, and both are even).
                 </li>
                 <li>
                   <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference. The Judge list under Reports prints the judges on their own.
@@ -137,7 +137,14 @@ function Docs() {
                   <span className="font-medium">Enter the special awards</span> on the <Link to="/awards" className="font-medium text-pine-700 hover:underline">Awards</Link> page: the name of the award and the number of the dog that won it. Best Mouth, Classiest Hound and, from the bench show, Best in Show and Best Opposite Sex are one click each; any other name can be typed.
                 </li>
                 <li>
-                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath; it prints landscape), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column, a Registration no. column and a One Day Option column for your own sheets, and says for each sheet whether the page is turned sideways.
+                  <span className="font-medium">Print the final sheets</span>: Hunt summary (one page with the hunt details, settings, entries, placings, special awards and scratches), Grand total points (the final placings, top 40 unless changed, with the special awards and the judges underneath; it prints landscape), Daily score sheet (every dog with hunting, trailing, speed and drive and endurance for each day, the grand total and the scratch; a scratched dog keeps its scores and totals on this sheet, with the scratch beside them; it prints landscape), Overall speed and drive, Special awards, Scratches and Judge summary. Daily speed and drive ranks one day by speed and drive only; empty its number of dogs to list every dog. The report builder has an Awards column, a Registration no. column and a One Day Option column for your own sheets, says for each sheet whether the page is turned sideways, and can set a sheet in blocks: a box around every cell, or around the place only.
+                </li>
+                <li>
+                  <span className="font-medium">Set how the sheets look</span> with{' '}
+                  <Link to="/reports/options" className="font-medium text-pine-700 hover:underline">
+                    Report options
+                  </Link>{' '}
+                  on the Reports page: the size of the text (Smaller, Standard or Larger) and the colours of the headings, one for the sheet and one each for Hunting, Trailing, Speed and drive and Endurance. Pick a colour from the row or type the code of your own; a sample sheet shows the result before it is saved. The options are kept with the application, so they stay when a new hunt is started.
                 </li>
                 <li>
                   <span className="font-medium">Save a backup</span> on the <Link to="/data" className="font-medium text-pine-700 hover:underline">Backups</Link> page at the end of each day. The same page keeps finished hunts as past hunts, so a hunt can be opened again later.
@@ -146,7 +153,7 @@ function Docs() {
                   <span className="font-medium">Take the hunt to another computer</span> on a flash drive. Plug the drive in and choose Export hunt on Home (or Export this hunt on Backups): the drive is listed, and one click saves the whole hunt onto it as one file. On the other computer, plug the drive in and choose Import a hunt, on Home when no hunt is open yet and otherwise on Backups: the file is listed with what is in it, and one click opens it. The hunt that was open there is saved to past hunts first.
                 </li>
                 <li>
-                  <span className="font-medium">Start the next hunt</span> with New hunt on Home. It clears the dogs, judges, scores and scratches of the current one, so print first.
+                  <span className="font-medium">Start the next hunt</span> with New hunt on Home. It clears the dogs, judges, scores and scratches of the current one, so print first. Report options and your own sheets stay.
                 </li>
               </QuickStartPhase>
             </PanelBody>
@@ -180,7 +187,7 @@ function Docs() {
                 </dd>
                 <dt className="font-medium">Wrong number ranges</dt>
                 <dd className="text-ink-muted">
-                  Edit hunt on Home and correct the ranges. Every registered dog takes the stake of its number, and in a dual stake the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named &quot;before stake change&quot; is written. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. The same happens when the stake of the hunt itself is changed.
+                  Edit hunt on Home and correct the ranges. Every registered dog takes the stake of its number, and in a dual stake the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named &quot;before stake change&quot; is written. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. The same happens when the stake of the hunt itself is changed, and when the hunt goes from number ranges to evens and odds or back.
                 </dd>
                 <dt className="font-medium">Other wrong hunt settings</dt>
                 <dd className="text-ink-muted">Edit hunt on Home. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. The endurance percentage of day 3 or 4 is different: changing it adds the total of every dog up again, and the crosses stay as they were entered.</dd>
@@ -192,7 +199,7 @@ function Docs() {
             <PanelHeader title="How scoring works" />
             <PanelBody className="space-y-3 text-body">
               <p>
-                Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps what it scored each day and stays in that day&apos;s ranking, but its totals for the hunt are 0 and it is not placed in the final standings.
+                Each cross awards the first dog the first-dog points and every following dog the point step less (normally 5 points), down to zero. With pack scoring, chosen when the hunt is created, the points stop at the hunt&apos;s minimum instead and every dog after that also receives it: 35, 30, 25, 20, 15, 15, 15. Separately, the hunt has a scoring interval in minutes: counted from the day&apos;s start time, only a dog&apos;s highest cross within each interval is scored. A scratched dog keeps what it scored each day and stays in that day&apos;s ranking, but it stands on 0 for the hunt and is not placed in the final standings. The Daily score sheet and All dogs, all days still print what the dog earned, with the scratch beside it.
               </p>
               <p>
                 Daily standings show speed and drive (the counted points for the day) and endurance, which adds a share of the day&apos;s speed and drive: 10% on day 1, 20% on day 2, and on days 3 and 4 the percentage the hunt sets, 30% and 40% unless it was changed when the hunt was created or on Edit hunt. Nothing is rounded: 455 on day 1 earns 45.5, and 35 at 25% earns 8.75. Hunting and trailing are single scores a judge gives one dog: every one counts in full, whatever its time, and endurance is not taken on them. The grand total adds every day together: speed and drive, endurance, hunting and trailing. Dogs with the same score are placed by their last crossing: the dog that crossed later wins the tie, whether or not that crossing counted, and in the same last crossing the dog that crossed ahead is placed higher.

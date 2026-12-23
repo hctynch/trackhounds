@@ -99,6 +99,21 @@ public class HuntEntity {
      * The stake range of the hunt.
      */
     private int[] stakeRange = new int[4];
+    /**
+     * The stakes go by evens and odds instead of by the number ranges: the dogs
+     * with an even number are one stake and the dogs with an odd number the
+     * other. The ranges are kept as they were entered, for a hunt that goes
+     * back to them.
+     */
+    @org.hibernate.annotations.ColumnDefault("0")
+    private boolean stakesByEvenOdd = false;
+    /**
+     * Which way round evens and odds go: off, the even numbers are all age and
+     * the odd numbers derby; on, the even numbers are derby and the odd numbers
+     * all age. Only read with {@link #stakesByEvenOdd}.
+     */
+    @org.hibernate.annotations.ColumnDefault("0")
+    private boolean evenNumbersDerby = false;
 
     /**
      * Constructor for the HuntEntity class.
@@ -119,16 +134,27 @@ public class HuntEntity {
     }
 
     /**
-     * The stake the number ranges give a dog number. Each range starts at its
-     * number and runs up to the start of the next one; the last range has no end.
+     * The stake the hunt gives a dog number. By evens and odds, the even
+     * numbers are one stake and the odd numbers the other
+     * ({@link #evenNumbersDerby} says which way round). By number ranges, each
+     * range starts at its number and runs up to the start of the next one; the
+     * last range has no end.
      *
-     * @param number the dog's number as a value (leading zeros do not matter here)
-     * @return the stake of the range the number falls in, or null when the ranges
-     *         say nothing about it (a number below the first range, or a range
-     *         without a stake): such a dog keeps the stake it was registered with
+     * @param number the dog's number as a value. Leading zeros do not matter
+     *               here: "0" and "00" are two dogs, and both are even.
+     * @return the stake of the number, or null when the hunt says nothing about
+     *         it (by ranges: a number below the first range, or a range without
+     *         a stake): such a dog keeps the stake it was registered with
      */
     public StakeType stakeForNumber(long number) {
-        if (stakeRange == null || stakeTypeRange == null || number < 0) {
+        if (number < 0) {
+            return null;
+        }
+        if (stakesByEvenOdd) {
+            boolean even = number % 2 == 0;
+            return even == evenNumbersDerby ? StakeType.DERBY : StakeType.ALL_AGE;
+        }
+        if (stakeRange == null || stakeTypeRange == null) {
             return null;
         }
         int ranges = Math.min(stakeRange.length, stakeTypeRange.length);
@@ -139,6 +165,22 @@ public class HuntEntity {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether this hunt gives dog numbers their stake by the same rule as
+     * another: both by evens and odds the same way round, or both by the same
+     * number ranges. The ranges of a hunt that goes by evens and odds are not
+     * read, so they do not count.
+     */
+    public boolean numbersStakesLike(HuntEntity other) {
+        if (stakesByEvenOdd != other.stakesByEvenOdd) {
+            return false;
+        }
+        if (stakesByEvenOdd) {
+            return evenNumbersDerby == other.evenNumbersDerby;
+        }
+        return java.util.Arrays.equals(stakeRange, other.stakeRange) && java.util.Arrays.equals(stakeTypeRange, other.stakeTypeRange);
     }
 
     /** The highest percentage the endurance of a day can be set to. */

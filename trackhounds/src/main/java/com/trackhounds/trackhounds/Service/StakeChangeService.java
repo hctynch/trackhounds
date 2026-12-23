@@ -2,7 +2,6 @@ package com.trackhounds.trackhounds.Service;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -31,8 +30,9 @@ import lombok.AllArgsConstructor;
 
 /**
  * Brings the data already entered in line with a corrected stake setup. When
- * the hunt's number ranges are changed, every registered dog takes the stake
- * its number has under the new ranges, and every saved cross whose points
+ * the hunt's number ranges are changed, or the hunt goes from ranges to evens
+ * and odds or back, every registered dog takes the stake its number has under
+ * the new rule, and every saved cross whose points
  * depend on the stakes of its dogs is scored again: in a dual hunt all age and
  * derby dogs count down on separate ladders, so a dog that changes stake moves
  * from one ladder to the other and the dogs behind it move up or down.
@@ -86,8 +86,8 @@ public class StakeChangeService {
   }
 
   private StakeChange work(HuntEntity current, HuntEntity submitted, boolean write) {
-    boolean rangesChanged = !Arrays.equals(current.getStakeRange(), submitted.getStakeRange())
-        || !Arrays.equals(current.getStakeTypeRange(), submitted.getStakeTypeRange());
+    // The rule that gives a number its stake: the number ranges, or evens and odds.
+    boolean rangesChanged = !current.numbersStakesLike(submitted);
     boolean huntStakeChanged = current.getStake() != submitted.getStake();
     if (!rangesChanged && !huntStakeChanged) {
       return StakeChange.NONE;
@@ -96,8 +96,9 @@ public class StakeChangeService {
     List<DogEntity> dogs = new ArrayList<>(dogRepository.findAll());
     dogs.sort(Comparator.comparing(DogEntity::getNumber, DogEntity.NUMBER_ORDER));
 
-    // Every dog follows the new ranges. A number the ranges say nothing about (below the first
-    // range) keeps the stake the dog was registered with.
+    // Every dog follows the new rule: its range, or whether its number is even or odd. A number
+    // the ranges say nothing about (below the first range) keeps the stake the dog was
+    // registered with.
     Map<String, StakeType> stakeBefore = new HashMap<>();
     Map<String, StakeType> stakeAfter = new HashMap<>();
     List<DogChange> dogChanges = new ArrayList<>();

@@ -12,6 +12,7 @@ import Home from './components/Home';
 import HuntingTrailing from './components/HuntingTrailing';
 import Judges from './components/Judges';
 import ReportBuilder from './components/ReportBuilder';
+import ReportOptions from './components/ReportOptions';
 import Reports from './components/Reports';
 import ScoreEntry, { EditCross } from './components/ScoreEntry';
 import ScratchSheet from './components/ScratchSheet';
@@ -44,6 +45,7 @@ function App() {
               <Route path="/reports" element={<Reports />} />
               <Route path="/reports/builder" element={<ReportBuilder />} />
               <Route path="/reports/builder/:id" element={<ReportBuilder />} />
+              <Route path="/reports/options" element={<ReportOptions />} />
               <Route path="/reports/:reportId" element={<Reports />} />
               <Route path="/data" element={<DataPage />} />
               <Route path="/docs" element={<Docs />} />

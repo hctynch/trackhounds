@@ -4,7 +4,7 @@ import { LuPencil, LuPlus, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { crossEntries, listNumbers } from '../lib/crosses';
-import { dayOptions, ladderPoints, lowestCrossPoints, showsStake, stakeForNumber } from '../lib/hunt';
+import { dayOptions, ladderPoints, lowestCrossPoints, showsStake, stakeForNumber, stakeSourceHint } from '../lib/hunt';
 import { TIME_HELP, formatTime, parseTime } from '../lib/time';
 import DogService from '../services/DogService';
 import {
@@ -989,7 +989,7 @@ function ScoreEntry({ crossId }) {
             <Field label="Owner" required error={registerErrors.owner}>
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={registerValues.owner} onChange={setRegisterValue('owner')} />}
             </Field>
-            <Field label="Stake" hint={stakeForNumber(hunt, parseInt(dogs[registering], 10)) ? 'From the hunt’s number ranges.' : undefined}>
+            <Field label="Stake" hint={stakeForNumber(hunt, parseInt(dogs[registering], 10)) ? stakeSourceHint(hunt) : undefined}>
               <SegmentedControl
                 label="Stake"
                 options={REGISTER_STAKES}

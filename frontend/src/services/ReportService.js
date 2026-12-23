@@ -48,6 +48,15 @@ class ReportService {
   deleteLayout(id) {
     return this.call(() => this.api.delete(`/custom/${encodeURIComponent(id)}`));
   }
+
+  /** The look of the printed sheets: the text size and the colours of the headings. */
+  getStyle() {
+    return this.call(() => this.api.get('/style'));
+  }
+
+  saveStyle(style) {
+    return this.call(() => this.api.put('/style', style));
+  }
 }
 
 export default new ReportService();

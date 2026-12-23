@@ -326,6 +326,10 @@ class CategoryScoreServiceTest {
         () -> assertEquals(0, row.get("huntingTotal")),
         () -> assertEquals(0, row.get("trailingTotal")),
         () -> assertEquals(0, row.get("total")),
+        // What the Daily score sheet prints for a scratched dog: its hunting and trailing as given.
+        () -> assertEquals(10, row.get("earnedHuntingTotal")),
+        () -> assertEquals(6, row.get("earnedTrailingTotal")),
+        () -> assertEquals(49, row.get("earnedTotal")),
         () -> assertNull(row.get("place")),
         () -> assertEquals(49, pointsOf("5"), "what it earned stays on record"));
 

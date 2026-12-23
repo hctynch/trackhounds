@@ -28,7 +28,7 @@ class DatabaseMigrationTest {
   static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score", "unregistered_dog");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "8";
+  static final String CURRENT = "9";
 
   @TempDir
   Path temp;
@@ -294,6 +294,32 @@ class DatabaseMigrationTest {
       // A hunt written without the columns, as an older page or script would, has them too.
       statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (2, 'Later', 5)");
       assertEquals("30|40", query(connection, "select endurance_percent_day3 || '|' || endurance_percent_day4 from hunt_entity where id = 2"));
+    }
+  }
+
+  @Test
+  void version9LeavesEveryHuntOnItsNumberRanges() throws Exception {
+    // A hunt set up before the stakes could go by evens and odds, with a dog of each stake.
+    Path database = temp.resolve("before-evens-and-odds.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval, stake) values (1, 'Earlier', 5, 2)");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('4', 'Four', 'Owner Four', 0, 0, 1)");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('7', 'Seven', 'Owner Seven', 0, 0, 0)");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      assertAll("the hunt goes by its number ranges as before, and no dog changed stake",
+          () -> assertEquals("boolean", LegacySchemaMigration.columnType(connection, "hunt_entity", "stakes_by_even_odd")),
+          () -> assertEquals("boolean", LegacySchemaMigration.columnType(connection, "hunt_entity", "even_numbers_derby")),
+          () -> assertEquals("Earlier|0|0", query(connection, "select title || '|' || stakes_by_even_odd || '|' || even_numbers_derby from hunt_entity where id = 1")),
+          () -> assertEquals("1", query(connection, "select stake from dogs where number = '4'")),
+          () -> assertEquals("0", query(connection, "select stake from dogs where number = '7'")));
+      // A hunt written without the columns, as an older page or script would, goes by its ranges too.
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (2, 'Later', 5)");
+      assertEquals("0|0", query(connection, "select stakes_by_even_odd || '|' || even_numbers_derby from hunt_entity where id = 2"));
     }
   }
 

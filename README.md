@@ -136,7 +136,10 @@ opens the in-app guide, including where this installation keeps its data.
 The dashboard for the current hunt: how many dogs and judges are registered, the stake and point interval, and the
 overall and daily standings (the grand total, and each day ranked by speed and drive). A dual hunt adds a `Both stakes / All age / Derby`
 switch, and dogs are tagged with their stake whenever the list mixes stakes. `Edit hunt` and `New hunt` live in the page header.
-Creating a new hunt clears the current one. Correcting the number ranges on `Edit hunt` after the hunt has started moves
+Creating a new hunt clears the current one: its dogs, judges, scores, scratches and awards. A dog's number gives its
+stake, set under `Stakes by number` on the hunt: by **number ranges**, or by **evens and odds**, where the even numbers
+are one stake and the odd numbers the other (0 and 00 are two dogs, and both are even). Correcting the ranges on
+`Edit hunt` after the hunt has started, or going from ranges to evens and odds or back, moves
 every registered dog to the stake of its number and scores the saved crosses again: the page shows which dogs and crosses
 change before anything is saved, writes a backup first, and leaves points a judge typed in by hand as they are.
 Endurance adds 10 % of a day's speed and drive on day 1 and 20 % on day 2; for days 3 and 4 the hunt sets the
@@ -149,7 +152,7 @@ of every dog up again.
   one dog has one, and a **One Day Option** tag beside the dogs entered that way. Edit or remove a dog from the row;
   removing asks for confirmation. Editing can change the dog's number; its scores and scratches move with it.
 - **Add dogs**: register several dogs at once. Arrow keys move between cells, and sire and dam suggest names already
-  typed on the page. Dogs take their stake from the hunt's number ranges. `Import CSV` reads an entry list with the
+  typed on the page. Dogs take their stake from their number, by the hunt's number ranges or its evens and odds. `Import CSV` reads an entry list with the
   columns `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
   The registration number is the dog's number with another organization: optional, letters and digits as typed. It
   is printed on Grand total points when dogs have one and is a column the report builder offers.
@@ -224,12 +227,20 @@ awards, a judge summary, the scores of one dog or one judge, the hunting and tra
 in crosses, judge by judge, and two lists without scores: the **Dog list** (number, name, sire, dam, owner) and the
 **Judge list**. Each report has a
 preview with its options and a `Print` button that uses the normal Windows print dialog. A scratched dog keeps its
-daily scores but has 0 for the totals of the hunt and is not placed. A dog entered as a One Day Option is marked
+daily scores but stands on 0 for the hunt and is not placed; the Daily score sheet and All dogs, all days still print
+the totals it earned, with the scratch beside them. A dog entered as a One Day Option is marked
 beside its name on every sheet.
+
+The sheets are set in black type with headings in colour: Hunting, Trailing, Speed and drive and Endurance each have
+a colour of their own, and the hunt is named in a band under the title. Some sheets are set in blocks: a box around
+every cell on the Daily score sheet and All dogs, all days, and around the place on Grand total points and the daily
+sheets. `Report options` on the Reports page sets the size of the text (Smaller, Standard, Larger) and the five
+colours, from a row of colours or a colour code of your own, with a sample sheet that follows as you choose. The
+options are kept with the application (`report-style.json` in the data folder) and stay when a new hunt is started.
 
 `New report` opens the **report builder**: choose the rows (dogs, scores, hunting and trailing scores, scratches, judges, awards or unregistered dogs in crosses), tick the columns in
 print order, decide which filters are fixed and which are asked when the sheet is opened (day, stake, number of rows,
-a dog or a judge), a sort and a title, whether the page is turned sideways and whether the type is smaller, and watch the sheet in the live preview. Saved reports appear under
+a dog or a judge), a sort and a title, whether the page is turned sideways, whether the type is smaller and whether the sheet is set in blocks, and watch the sheet in the live preview. Saved reports appear under
 `Custom reports` and survive a new hunt. Every built-in sheet has a `Customise` button that opens the builder with
 that sheet filled in.
 

@@ -37,11 +37,14 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
   (`DogService.RANKING`, `TieBreakTest`).
 - **Dual stake** hunts award two parallel point ladders in one cross: all-age dogs count down from the
   first-dog points among themselves and derby dogs among themselves (`DogService.getCrossInfo`).
-- Dogs take their stake from the hunt's **number ranges** when registered through the UI; the stake is
-  stored on the dog. When the ranges are changed afterwards, every registered dog takes the stake of its
-  number again and the saved crosses are scored again for the new stakes, typed-in points excepted
-  (`StakeChangeService`, Q41 to Q43).
-- A **scratch** records the dog, the day, the time, the judge and a reason and sets `dog.scratched = true`. The dog keeps what it scored each day and stays in the ranking of each day, but its totals for the hunt are 0 and it is not placed in the final standings. What it earned stays on record, so deleting the scratch restores it.
+- Dogs take their stake from their number when registered through the UI: by the hunt's **number
+  ranges** or, when the hunt goes by them, by **evens and odds** (the even numbers one stake, the odd
+  numbers the other; a number counts by its value, so 0 and 00 are both even, Q50). The stake is
+  stored on the dog. When the ranges are changed afterwards, or the hunt goes from one way to the
+  other, every registered dog takes the stake of its number again and the saved crosses are scored
+  again for the new stakes, typed-in points excepted (`StakeChangeService`, Q41 to Q43).
+- A **scratch** records the dog, the day, the time, the judge and a reason and sets `dog.scratched = true`. The dog keeps what it scored each day and stays in the ranking of each day, but its totals for the hunt are 0 and it is not placed in the final standings. What it earned stays on record, so deleting the scratch restores it, and the Daily score sheet and All dogs, all days print it with the scratch beside it (Q52).
+- A **new hunt** replaces the one before it: its dogs, judges, scores, scratches and awards are cleared (the judges since Q51). The report options and the custom sheets belong to the installation and stay.
 
 ## 2. Decisions taken (answered by the author on 2026-09-10)
 
@@ -112,7 +115,7 @@ same day. The figures of the sheets are reproduced by `PrintedSheetTest`.
 | # | Decision | Implemented as |
 | - | -------- | -------------- |
 | Q33 | Endurance **keeps its half points**: 455 on day 1 earns 45.5, and a grand total can end in .5. (It was cut to whole points per day, F4.) | Totals are added in tenths of a point and divided once (`DogService.enduranceTenths`, `pointsFromTenths`), so equal totals are exactly equal. `dogs.points` is a decimal column. Numbers are sent and printed whole when they are whole (146) and with the fraction when not (45.5). `V4` works out the points of existing hunts again. Since Q49 the sums are in hundredths (`enduranceHundredths`, `pointsFromHundredths`), because a percentage such as 25 gives quarters of a point. |
-| Q34 | A **scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed** in the final standings. The ranking of a day still lists it. Replaces Q4. | `DogEntity.standingPoints()` is 0 for a scratched dog while `points` keeps what it earned, so deleting the scratch restores the dog. Whole-hunt rankings use the standing; in the report dataset the speed and drive total, endurance total and grand total are 0 and `place` is empty. A place in the final standings goes to dogs with points. |
+| Q34 | A **scratched dog keeps its daily scores, but its totals for the hunt are 0 and it is not placed** in the final standings. The ranking of a day still lists it. Replaces Q4. | `DogEntity.standingPoints()` is 0 for a scratched dog while `points` keeps what it earned, so deleting the scratch restores the dog. Whole-hunt rankings use the standing; in the report dataset the speed and drive total, endurance total and grand total are 0 and `place` is empty. A place in the final standings goes to dogs with points. Since Q52 the dataset also has what the dog earned, and two sheets print that. |
 | Q35 | **Hunting and trailing are placeholders for now.** The rules are not known yet; the Daily score sheet prints the columns for every hunt, reading 0. | Replaced on 2026-12-01 by Q39 and Q40: they are entered and scored. The columns kept their names. |
 | Q36 | The **Grand total points** sheet (GTP is a dog's total after everything is added up) is the old "Top dogs overall" brought in line with the printed one: top 40 unless changed, the special awards listed under the placings, the judges at the end, President and Master of Hounds in the header. This is where the officials print besides the hunt summary (Q30), and the awards are rows here rather than a column (Q29). | Built-in `top-dogs-overall` with `defaults`, `showOfficials`, `appendAwards` and `appendJudges`; the same four options are in the report builder for custom sheets. Only placed dogs are listed. |
 | Q37 | A dog's **owner has a town and a state**, printed on the Grand total points sheet. The sheet's ID number and the hunt's grade are not wanted. | `DogEntity.ownerTown` and `ownerState` (`V4`); Add dogs (also for the owner typed at the top), Edit dog, the CSV import and its template; `ownerLocation` in the datasets. |
@@ -208,7 +211,42 @@ it for day 3 and 4."
 | - | -------- | -------------- |
 | Q49 | The **endurance percentage of day 3 is a setting of the hunt**, set when the hunt is created, and that of **day 4** with it. A hunt that sets nothing has 30 and 40, as every hunt had. | `HuntEntity.endurancePercentDay3` and `endurancePercentDay4` (schema version 8, 30 and 40 for every hunt there is), read through `HuntEntity.endurancePercent(day)` by the totals (`DogService.calculateTotalPoints`), the standings of a day and the sheets (`ReportDatasetService`). Two boxes in the Scoring panel of the hunt form, on Create a hunt and on Edit hunt. What is left to the build: A26 to A30. |
 
+### Evens and odds, the judges of a new hunt, a scratched dog's scores, and the look of the sheets, 2026-12-23
+
+Four notes from the author ([NEW_NOTES.md](NEW_NOTES.md)), with the sheets of a hunt as the old program
+prints them (Top 40 Grand Total Points, Daily Score Sheet, Rank by Speed and Drive only) as the example
+for the last one.
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q50 | Beside the number ranges the hunt can give stakes by **evens and odds**: all age the even numbers and derby the odd ones, or the other way round. **0 and 00 are different numbers, and both are even.** | `HuntEntity.stakesByEvenOdd` and `evenNumbersDerby` (schema version 9, off for every hunt there is). `HuntEntity.stakeForNumber` is the one place that knows the rule, for the dog entry, the register-on-the-spot dialog, the CSV import, the ladder of an unregistered number in a dual cross and the stake change. The number is taken by its value (`DogEntity.numericValue`), so leading zeros do not count; the dogs stay apart because a number is text (Q15). A switch "How numbers give the stake" in the panel "Stakes by number" of the hunt form, on Create a hunt and on Edit hunt. What is left to the build: A31 to A34. |
+| Q51 | **A new hunt starts without the judges** of the hunt before it, as it starts without its dogs and scores. They were kept. | `HuntService.clearOldHunt` deletes the judges with the rest. The pages already said so (Create a hunt, the guide); the warning on Create a hunt names them. A35. |
+| Q52 | On the **Daily score sheet a scratched dog shows its score** instead of 0, with the indication that it is scratched. | The dataset `dogs` has what a dog earned whether or not it stands: `earnedHuntingTotal`, `earnedTrailingTotal`, `earnedSpeedAndDrive`, `earnedEndurance`, `earnedTotal`. The Daily score sheet prints those; the Scratch column beside them is the indication. The standing columns (`total` and the others, 0 for a scratched dog) and the placings are unchanged: Q34 still decides who is placed. A36. |
+| Q53 | The text of the reports is **darker and slightly bigger**; there is **more colour**, with the headings Hunting, Trailing, Speed and drive and Endurance each in a colour that can be changed in the report options; and on some reports the text is **in blocks**, as on the example. | `ReportGenerator.jsx`: black type in a medium weight, a step larger; a heading over a group of columns is a band of the group's colour and the columns under it a light shade; the hunt is named in a band of label-and-value blocks under the title; `blocks` on a sheet draws a box around every cell or around the first column. A page **Report options** (`ReportOptions.jsx`, `/reports/options`) sets the text size and five colours, kept by `ReportStyleService` in `report-style.json` beside the database. A37 to A40. |
+
 ## 3. Questions still open
+
+From 2026-12-23, the four notes (Q50 to Q53 above). The notes said what is wanted; these are the choices
+of the build, **built on an assumption** and listed to the author with the summary of the work. A36 and
+A37 are the ones most likely to need a word.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A31 | Evens and odds is **a second way beside the ranges, chosen with a switch**, not a fifth range. The ranges of the hunt are kept while it goes by evens and odds, so switching back finds them as they were. The switch is offered for every stake of hunt, as the ranges are: in a hunt of one stake the dogs are tagged by it and nothing is scored differently. | `HuntForm.jsx`, `HuntEntity.stakeForNumber` |
+| A32 | The two stakes are **always all age and derby, one each**: the form asks only which way round, and choosing the stake of the even numbers sets that of the odd ones. | `HuntForm.jsx` |
+| A33 | A number is even or odd **by its value**: 0, 00 and 000 are even, 012 is even, 07 is odd. A number that is not a number (it cannot be entered through the pages) gets no stake from the rule. | `DogEntity.numericValue`, `lib/hunt.js` |
+| A34 | Going **from ranges to evens and odds, turning them round, or going back, after dogs are registered**, is a correction of the stakes like a change of the ranges (Q41 to Q43): the page shows which dogs move and which crosses are scored again before anything is saved, a backup is written, and points a judge typed in stay as typed. Ranges changed while the hunt goes by evens and odds change no dog. A dog whose stake was set by hand against its number is moved to the stake of its number by such a change, as with the ranges. | `StakeChangeService`, `HuntEntity.numbersStakesLike` |
+| A35 | The judges are cleared **when a hunt replaces another**. Judges typed in before the first hunt of an installation exists are kept, because nothing is being replaced. A past hunt that is opened again, or a hunt that is imported, brings its own judges as before. Keeping the judges as a choice of the New hunt dialog was not asked for and is not offered. | `HuntService.clearOldHunt` |
+| A36 | "The score of the dog" is read as **everything the dog earned**: its totals for hunting, trailing, speed and drive and endurance and its grand total, since the days themselves were already printed. The **indication is the Scratch column** with the reason, the day and the time, as on the hunt's own sheet; the row is not struck through or greyed. **All dogs, all days**, the shorter version of the same sheet, prints the earned total too, with "(scratched)" beside the number. **Nowhere else changes**: Grand total points does not list the dog, Overall speed and drive and Home show it on 0 and unplaced, the hunt summary counts it as scratched. If the old total of 0 is wanted on one of the two sheets, the standing columns are still there for a custom sheet. | `ReportDatasetService.dogRows`, `Reports/builtin.js` |
+| A37 | **Darker and slightly bigger** is: black instead of the dark green-grey of the pages, a medium weight instead of regular (bold for the figure a sheet is about), and one pixel more: 14 where it was 13, 12 where it was 11 on the sheets with many columns, the title 24. The size is one of three on Report options: **Smaller is what the sheets had**, Standard the new size, Larger one more step. The cells are a little closer together, so a sheet keeps the pages it had: printed to Letter from the sample hunt, Grand total points with its awards and judges is three pages and the Daily score sheet of 48 dogs two, at every size, as in 3.6.0. **A long name takes a second line sooner**: on that Grand total points 9 of the 40 rows have a name on two lines at Standard, where 3.6.0 had none and Smaller has none. | `lib/reportStyle.js` (`typeSizes`), `ReportGenerator.jsx` |
+| A38 | **The colours are five**: one for the sheet (the band under the title, the plain column headings, any other group heading) and one each for Hunting, Trailing, Speed and drive and Endurance; pine, green, brass, blue and red until changed. A heading is a solid band with white or black text, whichever reads better on the colour, so a light colour of the club's own stays readable. A colour is picked from a row of twelve or typed as a code (#1f4d3a); there is no colour wheel, because the application window has none. | `ReportOptions.jsx`, `lib/reportStyle.js` |
+| A39 | The options are **the club's, not the hunt's**: kept with the installation, they stay through a new hunt, a restore and an imported hunt, and they do not travel with a backup or an exported hunt. A file that cannot be read gives the usual look instead of an error. | `ReportStyleService` |
+| A40 | **"In blocks, like the example"** is read as the ruled boxes of the hunt's own sheets: **every cell in a box** on the Daily score sheet and All dogs, all days; **the place in a box** on Grand total points, Daily speed and drive and Daily top dogs, and the name of each award in one under the placings; and the hunt, its dates and place as blocks of a label over its value on every sheet. The other sheets keep a rule under each row. A custom sheet chooses under "On the sheet" in the builder. Blocks are not a report option for all sheets at once. | `Reports/builtin.js`, `ReportGenerator.jsx` (`blocks`), `ReportBuilder.jsx` |
+
+Seen on the example and **not changed**: the old program prints the grand total on its Top 40 sheet as a
+whole number (2536.5 as 2536, 2793.5 as 2794), where TrackHounds prints the total exactly, half points
+included, as decided on 2026-11-30 (Q33). The placings do not depend on it. If the sheet should print
+whole numbers, that is a question for the author.
 
 From 2026-12-19, the endurance percentage (Q49 above). The request said what should be adjustable and
 when; these are the choices of the build, **built on an assumption** and listed to the author with the
@@ -324,6 +362,10 @@ single point. They stand as built.
 | F40 | The judges and the dogs could only be printed with their scores (Judge summary; the standings sheets), or by building a custom sheet. | Two built-in sheets without scores, "Judge list" and "Dog list" (Q45, Q47). |
 | F41 | Grand total points printed portrait, where its nine or ten columns of names broke onto two lines. | The sheet prints landscape, in the type size it had (Q46, A25). |
 | F42 | Endurance on day 3 was 30 percent, and on day 4 40, in every hunt: a hunt run by another percentage could not be scored. | The two percentages are settings of the hunt, on the form where the hunt is created and edited; totals are added in hundredths so any whole percentage stays exact (Q49, A26 to A30). Schema version 8. |
+| F43 | A hunt that numbers its all-age dogs even and its derby dogs odd could not have the stake set from the number: ranges cannot say it, so every dog's stake was picked by hand. | Stakes by evens and odds beside the number ranges, either way round, with 0 and 00 both even (Q50, A31 to A34). Schema version 9. |
+| F44 | The judges of a hunt were still there in the next one, although Create a hunt and the guide said a new hunt clears them. | A new hunt deletes the judges with the dogs, scores and scratches (Q51, A35). |
+| F45 | The Daily score sheet printed 0 for every total of a scratched dog, so what the dog had scored could not be read from the sheet that lists every dog. | The sheet, and All dogs, all days, print what the dog earned, with the scratch beside it; the placings are unchanged (Q52, A36). |
+| F46 | The sheets were set in a thin dark grey at a size that was hard to read on paper, every heading had the same pale background, and nothing was boxed as on the sheets the hunts are used to. | Black type a step larger and heavier, headings in colour with one each for Hunting, Trailing, Speed and drive and Endurance, blocks on five sheets, and a Report options page for the size and the colours (Q53, A37 to A40). |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 
@@ -365,6 +407,14 @@ single point. They stand as built.
   beside it (A30).
 - A change of the endurance percentage on Edit hunt is not asked about first and is not listed anywhere
   afterwards beyond the message of the save (A29).
+- The report options stay on the computer they were set on: a backup, a past hunt and an exported hunt
+  do not carry them (A39).
+- At the Standard size the longest names take two lines on the sheets with four columns of names
+  (Grand total points, the daily sheets, the Dog list); Smaller sets them as before (A37).
+- The colours and the blocks have been seen on the screen and in the frame a browser prints, not on
+  paper and not from the application window (see the conversion plan, "Not verified").
+- Only the Daily score sheet and All dogs, all days print what a scratched dog earned; Overall speed
+  and drive and Home show it on 0 (A36).
 
 ## 6. User-flow notes (to smooth out)
 

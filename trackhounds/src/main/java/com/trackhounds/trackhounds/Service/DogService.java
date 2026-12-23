@@ -432,10 +432,15 @@ public class DogService {
 
   /**
    * Which ladder of a dual hunt a number belongs to by the hunt's number
-   * ranges: {@code true} for derby, {@code false} for all age, {@code null}
-   * when the hunt has no ranges.
+   * ranges, or by evens and odds when the hunt goes by them: {@code true} for
+   * derby, {@code false} for all age, {@code null} when the hunt has no
+   * ranges.
    */
   private static Boolean derbyByNumberRange(HuntEntity hunt, String number) {
+    if (hunt.isStakesByEvenOdd()) {
+      StakeType stake = hunt.stakeForNumber(DogEntity.numericValue(number));
+      return stake == null ? null : stake != StakeType.ALL_AGE;
+    }
     int[] range = hunt.getStakeRange();
     StakeType[] types = hunt.getStakeTypeRange();
     if (range == null || types == null || range.length < 4 || types.length < 4) {

@@ -12,6 +12,7 @@ import com.trackhounds.trackhounds.Dto.StakeChange;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
+import com.trackhounds.trackhounds.Repository.JudgeRepository;
 
 import lombok.AllArgsConstructor;
 
@@ -34,8 +35,12 @@ public class HuntService {
     @Autowired
     private StakeChangeService stakeChangeService;
 
+    @Autowired
+    private JudgeRepository judgeRepository;
+
     /**
-     * Create a new Hunt, calls clearOldHunt if another Hunt is in the repository.
+     * Create a new Hunt. When there is a hunt already, everything that belongs
+     * to it is cleared first: its dogs, scores and scratches, and its judges.
      * 
      * @param hunt Hunt to create
      * @throws TrackHoundsAPIException if the fields of the new hunt are invalid
@@ -106,9 +111,15 @@ public class HuntService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    /**
+     * Everything of the hunt that is being replaced. The judges go with it: the
+     * next hunt starts with an empty judge list, as it does with an empty dog
+     * list (asked for on 2026-12-23; until then the judges were kept).
+     */
     private void clearOldHunt() {
         huntRepository.deleteAll();
         dogService.clear();
+        judgeRepository.deleteAll();
     }
 
     /**
@@ -141,7 +152,8 @@ public class HuntService {
 
     /**
      * Update the current hunt. When the number ranges or the stake of the hunt
-     * change, the registered dogs take the stake of their number and the saved
+     * change, or the hunt goes from number ranges to evens and odds or back, the
+     * registered dogs take the stake of their number and the saved
      * crosses they are in are scored again ({@link StakeChangeService}). When
      * the endurance percentage of a day changes, the total of every dog is added
      * up again: endurance is worked out from the days' speed and drive, not
@@ -176,6 +188,8 @@ public class HuntService {
         hunt.setEndurancePercentDay4(entity.getEndurancePercentDay4());
         hunt.setStakeRange(entity.getStakeRange());
         hunt.setStakeTypeRange(entity.getStakeTypeRange());
+        hunt.setStakesByEvenOdd(entity.isStakesByEvenOdd());
+        hunt.setEvenNumbersDerby(entity.isEvenNumbersDerby());
         HuntEntity saved = huntRepository.save(hunt);
         if (enduranceChanged) {
             // After the stake change above, which adds its dogs up under the percentages as they were.

@@ -13,9 +13,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.trackhounds.trackhounds.Entity.HuntEntity;
+import com.trackhounds.trackhounds.Entity.JudgeEntity;
 import com.trackhounds.trackhounds.Enums.StakeType;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
+import com.trackhounds.trackhounds.Repository.JudgeRepository;
 
 import jakarta.transaction.Transactional;
 
@@ -36,6 +38,11 @@ public class HuntServiceTest {
      */
     @Autowired
     private HuntRepository huntRepository;
+    /**
+     * The repository for the judges.
+     */
+    @Autowired
+    private JudgeRepository judgeRepository;
 
     /**
      * Set up the test.
@@ -65,6 +72,32 @@ public class HuntServiceTest {
                 huntService.createHunt(hunt2);
             });
         });
+    }
+
+    /**
+     * Asked for on 2026-12-23: a new hunt starts with an empty judge list, as it
+     * starts with an empty dog list. Until then the judges of the hunt before
+     * were kept.
+     */
+    @Test
+    @Transactional
+    void aNewHuntStartsWithoutTheJudgesOfTheHuntItReplaces() {
+        judgeRepository.deleteAll();
+        // Judges entered before there is any hunt belong to no earlier hunt: they stay for the first one.
+        judgeRepository.save(new JudgeEntity(1, "", "Judge One"));
+        huntService.createHunt(new HuntEntity("First hunt", "2026", StakeType.ALL_AGE, 10));
+        assertEquals(1, judgeRepository.count(), "the first hunt keeps the judges entered ahead of it");
+
+        judgeRepository.save(new JudgeEntity(2, "P-2", "Judge Two"));
+        // Saving the hunt again is not a new hunt.
+        huntService.editHunt(new HuntEntity("First hunt, renamed", "2026", StakeType.ALL_AGE, 10));
+        assertEquals(2, judgeRepository.count(), "editing the hunt keeps its judges");
+
+        huntService.createHunt(new HuntEntity("Second hunt", "2027", StakeType.ALL_AGE, 10));
+        assertAll("the hunt that replaces it starts with no judge",
+                () -> assertEquals(0, judgeRepository.count()),
+                () -> assertEquals("Second hunt", huntService.getHunt().getTitle()),
+                () -> assertEquals(1, huntRepository.count()));
     }
 
     @Test
