@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trackhounds.trackhounds.Dto.StakeChange;
+import com.trackhounds.trackhounds.Dto.TimeScoringChange;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Service.HuntService;
 
@@ -72,6 +73,20 @@ public class HuntController {
     @PostMapping("/stake-change")
     public StakeChange previewStakeChange(@RequestBody HuntEntity entity) {
         return huntService.previewStakeChange(entity);
+    }
+
+    /**
+     * What editing the hunt to these values would change in the days already
+     * scored when they change the time scoring (blocks or intervals, or the
+     * minutes), without changing anything: the days of dogs whose speed and
+     * drive comes out different.
+     *
+     * @param entity the hunt as it would be saved
+     * @return the changes; nothing when the time scoring stays as it is
+     */
+    @PostMapping("/time-scoring-change")
+    public TimeScoringChange previewTimeScoring(@RequestBody HuntEntity entity) {
+        return huntService.previewTimeScoring(entity);
     }
 
 }

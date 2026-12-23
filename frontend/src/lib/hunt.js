@@ -72,6 +72,65 @@ export function endurancePercent(hunt, day) {
   return day * 10;
 }
 
+/**
+ * How the hunt scores the times of its crosses. By blocks, each day is cut into blocks of the
+ * hunt's minutes from its start time and a dog keeps its highest cross in each block. By intervals,
+ * a dog keeps one cross in any stretch of those minutes, wherever it falls, and the crosses kept
+ * are the ones that give the dog its highest total for the day.
+ */
+export function isIntervalScoring(hunt) {
+  return Boolean(hunt?.intervalScoring);
+}
+
+/** The minutes of the hunt's blocks or intervals. With 0 every cross counts. */
+export function scoringMinutes(hunt) {
+  return Math.max(0, Math.floor(Number(hunt?.huntInterval) || 0));
+}
+
+/** The time scoring in a few words: "Blocks of 5 min", "Intervals of 5 min", or "Every cross counts". */
+export function timeScoringLabel(hunt) {
+  const minutes = scoringMinutes(hunt);
+  if (minutes === 0) return 'Every cross counts';
+  return `${isIntervalScoring(hunt) ? 'Intervals' : 'Blocks'} of ${minutes} min`;
+}
+
+/** A time of day some minutes from 7:00, for the examples: 7 gives "7:07". */
+const exampleTime = (minutes) => `${Math.floor((420 + minutes) / 60)}:${String((420 + minutes) % 60).padStart(2, '0')}`;
+
+/** What the time scoring does to a dog's crosses, in the hunt's own minutes, with an example on the clock. */
+export function timeScoringRule(hunt) {
+  const minutes = scoringMinutes(hunt);
+  if (minutes === 0) return 'With 0 minutes every cross counts.';
+  if (minutes === 1) return 'A dog keeps its highest cross of each minute.';
+  if (isIntervalScoring(hunt)) {
+    return `A dog keeps one cross in any ${minutes} minutes, wherever they fall: a cross kept at ${exampleTime(7)} is the only one kept from ${exampleTime(8 - minutes)} to ${exampleTime(6 + minutes)}. The crosses kept are the ones that give the dog its highest total for the day, so a high cross is sometimes dropped for two lower ones either side of it.`;
+  }
+  return `Each day is cut into blocks of ${minutes} minutes from its start time: with a start at 7:00, ${exampleTime(0)} to ${exampleTime(minutes - 1)}, then ${exampleTime(minutes)} to ${exampleTime(2 * minutes - 1)}, and so on. A dog keeps its highest cross in each block.`;
+}
+
+/** The same in one short sentence, for a page that only reminds the scorekeeper of it. */
+export function timeScoringReminder(hunt) {
+  const minutes = scoringMinutes(hunt);
+  if (minutes === 0) return '';
+  return isIntervalScoring(hunt)
+    ? `A dog keeps one cross in any ${minutes} minutes: the ones that give its highest total.`
+    : `A dog's highest cross in each block counts, the blocks counted from the day's start time.`;
+}
+
+/** Why a cross does not count, for a tooltip. */
+export function notCountedReason(hunt) {
+  return isIntervalScoring(hunt)
+    ? `less than ${scoringMinutes(hunt)} minutes from a cross of this dog that is kept`
+    : 'a higher cross of this dog in the same block';
+}
+
+/** What correcting a day's start time does to its crosses. */
+export function startTimeEffect(hunt) {
+  return isIntervalScoring(hunt)
+    ? 'This hunt is scored by intervals, which are not counted from the start time: the same crosses count as before.'
+    : 'Every cross of the day is sorted into blocks again from the new time.';
+}
+
 /** The lowest points a cross proposes: the pack minimum under pack scoring, otherwise zero. */
 export function lowestCrossPoints(hunt) {
   return hunt?.packScoring ? Math.max(0, Number(hunt.packMinimumPoints) || 0) : 0;

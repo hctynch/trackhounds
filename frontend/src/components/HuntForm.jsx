@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
-import { MAX_DAYS, ladderPreview } from '../lib/hunt';
+import { MAX_DAYS, ladderPreview, timeScoringRule } from '../lib/hunt';
 import { Alert, Button, Field, Input, Panel, PanelBody, PanelFooter, PanelHeader, STAKE_LABELS, SegmentedControl, Select } from './ui';
 
 const STAKES = ['ALL_AGE', 'DERBY', 'DUAL'].map((value) => ({ value, label: STAKE_LABELS[value] }));
@@ -9,6 +9,11 @@ const RANGE_STAKES = ['ALL_AGE', 'DERBY'];
 const NUMBERING = [
   { value: 'RANGES', label: 'Number ranges' },
   { value: 'EVEN_ODD', label: 'Evens and odds' },
+];
+/** How the times of the crosses are scored: by blocks from the day's start time, or by intervals. */
+const TIME_SCORING = [
+  { value: 'BLOCKS', label: 'Blocks' },
+  { value: 'INTERVALS', label: 'Intervals' },
 ];
 const SCORING = [
   { value: 'STANDARD', label: 'Standard scoring' },
@@ -27,7 +32,9 @@ export const emptyHunt = {
   state: '',
   president: '',
   masterOfHounds: '',
+  // The minutes of a block, or of an interval when the hunt is scored by intervals.
   huntInterval: 5,
+  intervalScoring: false,
   pointStep: 5,
   firstDogPoints: 35,
   packScoring: false,
@@ -48,7 +55,7 @@ export const emptyHunt = {
 function validate(values) {
   const errors = {};
   if (!values.title || values.title.trim().length < 1) errors.title = 'Give the hunt a title.';
-  if (Number(values.huntInterval) < 0) errors.interval = 'The interval cannot be negative.';
+  if (Number(values.huntInterval) < 0) errors.interval = 'The minutes cannot be negative.';
   if (Number(values.pointStep) < 0) errors.pointStep = 'The point step cannot be negative.';
   if (Number(values.firstDogPoints) < 0) errors.firstDogPoints = 'The first-dog points cannot be negative.';
   if (values.packScoring) {
@@ -107,9 +114,10 @@ function enduranceDescription(values) {
 /**
  * Create and edit share one form. `initial` fills the fields; `onSubmit` receives the hunt payload
  * and may return a map of field errors from the server. `rangesNote` is printed under the stakes
- * by number (the ranges, or evens and odds): what changing them does to a hunt that is under way.
+ * by number (the ranges, or evens and odds), and `timeScoringNote` under the time scoring (blocks
+ * or intervals): what changing them does to a hunt that is under way.
  */
-function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save hunt', title, description, rangesNote }) {
+function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save hunt', title, description, rangesNote, timeScoringNote }) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -152,6 +160,7 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
       masterOfHounds: values.masterOfHounds.trim(),
       stake: values.stake,
       huntInterval: Number(values.huntInterval),
+      intervalScoring: Boolean(values.intervalScoring),
       pointStep: Number(values.pointStep),
       firstDogPoints: Number(values.firstDogPoints),
       packScoring: Boolean(values.packScoring),
@@ -222,16 +231,36 @@ function HuntForm({ initial = emptyHunt, onSubmit, onCancel, submitLabel = 'Save
           <Panel>
             <PanelHeader title="Scoring" description="How crosses are scored in this hunt" />
             <PanelBody className="flex flex-col gap-4">
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="flex flex-col gap-3">
+                <p className="text-small font-medium text-ink">Time scoring</p>
+                <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
+                  <SegmentedControl
+                    label="Time scoring"
+                    options={TIME_SCORING}
+                    value={values.intervalScoring ? 'INTERVALS' : 'BLOCKS'}
+                    onChange={(way) => setValues((current) => ({ ...current, intervalScoring: way === 'INTERVALS' }))}
+                    className="shrink-0"
+                  />
+                  <p className="min-w-[16rem] flex-1 text-small text-ink-muted" aria-live="polite">
+                    {timeScoringRule(values)}
+                  </p>
+                </div>
                 <Field
-                  label="Scoring interval (minutes)"
-                  hint="Counted from the day's start time. Only a dog's highest cross in each interval is scored."
+                  label={values.intervalScoring ? 'Interval length (minutes)' : 'Block length (minutes)'}
+                  hint="With 0 every cross counts."
                   error={errors.interval}
+                  className="sm:w-1/3"
                 >
                   {({ id, invalid }) => (
                     <Input id={id} type="number" numeric min={0} invalid={invalid} value={values.huntInterval} onChange={set('huntInterval')} />
                   )}
                 </Field>
+                <p className="text-small text-ink-muted">
+                  {timeScoringNote ||
+                    'Blocks never give a dog less than intervals do, and are the easier of the two to figure by hand. The choice and the minutes can be changed later: every day is then scored again, and the crosses keep the points they were entered with.'}
+                </p>
+              </div>
+              <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
                 <Field
                   label="First-dog points"
                   hint="Points for the first dog across. Normally 35."
@@ -450,6 +479,7 @@ HuntForm.propTypes = {
     president: PropTypes.string,
     masterOfHounds: PropTypes.string,
     huntInterval: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    intervalScoring: PropTypes.bool,
     pointStep: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     firstDogPoints: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     packScoring: PropTypes.bool,
@@ -469,6 +499,7 @@ HuntForm.propTypes = {
   title: PropTypes.node.isRequired,
   description: PropTypes.node,
   rangesNote: PropTypes.node,
+  timeScoringNote: PropTypes.node,
 };
 
 export default HuntForm;

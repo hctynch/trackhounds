@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
+import { timeScoringLabel } from '../lib/hunt';
 import { formatTime } from '../lib/time';
 import DataService from '../services/DataService';
 import HuntService from '../services/HuntService.js';
@@ -13,6 +14,8 @@ const LISTED = 8;
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const crossLabel = (cross) => `Day ${cross.day}, ${formatTime(cross.time)}, judge ${cross.judgeNumber}`;
 const payloadIsDual = (payload) => payload?.stake === 'DUAL';
+/** The name of the backup saved before the hunt is rewritten, by what is rewritten. */
+const backupName = (stakes, times) => (stakes && times ? 'before stake and time scoring change' : times ? 'before time scoring change' : 'before stake change');
 
 /**
  * Typed-in points the last stake change left as they were. Kept for as long as the application is
@@ -64,7 +67,8 @@ function EditHunt() {
   const navigate = useNavigate();
   const { hunt, loading, refresh } = useHunt();
   const toast = useToast();
-  // A change of stakes waiting to be confirmed: the hunt as it will be saved, and what it changes.
+  // A change of stakes or of the time scoring waiting to be confirmed: the hunt as it will be
+  // saved, what the stakes change (`change`) and what the time scoring changes (`times`).
   const [pending, setPending] = useState(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState('');
@@ -85,6 +89,7 @@ function EditHunt() {
             president: hunt.president || '',
             masterOfHounds: hunt.masterOfHounds || '',
             huntInterval: hunt.huntInterval ?? 0,
+            intervalScoring: Boolean(hunt.intervalScoring),
             pointStep: hunt.pointStep ?? 5,
             firstDogPoints: hunt.firstDogPoints ?? 35,
             packScoring: Boolean(hunt.packScoring),
@@ -110,7 +115,7 @@ function EditHunt() {
   };
 
   /** Save the hunt and say what happened. Returns the field errors when the server refuses it. */
-  const save = async (payload, change) => {
+  const save = async (payload, change, times) => {
     // Endurance is worked out from the days' speed and drive, so a new percentage moves the totals of dogs already scored.
     const enduranceChanged =
       payload.endurancePercentDay3 !== (hunt.endurancePercentDay3 ?? emptyHunt.endurancePercentDay3) ||
@@ -123,6 +128,14 @@ function EditHunt() {
     const stillTyped = change?.kept || [];
     const done = [];
     if (moved + rescored > 0) done.push(`${plural(moved, 'dog')} changed stake and ${plural(rescored, 'cross', 'crosses')} ${rescored === 1 ? 'was' : 'were'} scored again`);
+    if (times) {
+      const differ = times.changes?.length || 0;
+      done.push(
+        `every day was scored again by ${timeScoringLabel(payload).toLowerCase()}, and ${
+          differ > 0 ? `the speed and drive changed in ${differ} of the ${times.dogDays} dogs' days` : 'no speed and drive changed'
+        }`,
+      );
+    }
     if (enduranceChanged) done.push('the total of every dog was added up again with the new endurance');
     toast.success(done.length > 0 ? `Hunt updated: ${done.join('; ')}.` : 'Hunt updated.');
     if (change) rememberKept(stillTyped);
@@ -137,26 +150,36 @@ function EditHunt() {
     const change = await HuntService.previewStakeChange(payload);
     if (change instanceof Error) return fieldErrors(change);
     const touches = (change.dogs?.length || 0) + (change.crosses?.length || 0) + (change.kept?.length || 0) > 0;
-    if (!touches) return save(payload, null);
+    // And what another time scoring (blocks or intervals, or other minutes) would do to the days
+    // already scored. Asked only when it changes; a hunt without crosses has nothing to score again.
+    const timesChanged = payload.intervalScoring !== Boolean(hunt.intervalScoring) || payload.huntInterval !== (hunt.huntInterval ?? 0);
+    let times = null;
+    if (timesChanged) {
+      const preview = await HuntService.previewTimeScoring(payload);
+      if (preview instanceof Error) return fieldErrors(preview);
+      if (preview.dogDays > 0) times = preview;
+    }
+    if (!touches && !times) return save(payload, null, null);
     setApplyError('');
-    setPending({ payload, change });
+    setPending({ payload, change: touches ? change : null, times });
     return null;
   };
 
   const confirmChange = async () => {
-    const { payload, change } = pending;
+    const { payload, change, times } = pending;
     setApplying(true);
     setApplyError('');
-    // A copy of the hunt as it is, before dogs and crosses are rewritten.
-    if (change.dogs.length + change.crosses.length > 0) {
-      const backup = await DataService.createBackup('before stake change');
+    // A copy of the hunt as it is, before dogs, crosses or days are rewritten.
+    const stakesRewrite = Boolean(change) && change.dogs.length + change.crosses.length > 0;
+    if (stakesRewrite || times) {
+      const backup = await DataService.createBackup(backupName(stakesRewrite, Boolean(times)));
       if (!backup || !backup.file) {
         setApplying(false);
         setApplyError(`${backup?.message || 'The backup could not be saved.'} Nothing was changed.`);
         return;
       }
     }
-    const errors = await save(payload, change);
+    const errors = await save(payload, change, times);
     setApplying(false);
     if (errors) {
       setApplyError(Object.values(errors).join(' '));
@@ -171,6 +194,9 @@ function EditHunt() {
   const dogs = change?.dogs || [];
   const crosses = change?.crosses || [];
   const typed = change?.kept || [];
+  const times = pending?.times;
+  const dayChanges = times?.changes || [];
+  const stakesRewrite = dogs.length + crosses.length > 0;
 
   return (
     <>
@@ -197,21 +223,28 @@ function EditHunt() {
         onSubmit={handleSubmit}
         onCancel={() => navigate('/')}
         rangesNote="Changing the ranges, or going from ranges to evens and odds or back, after dogs are registered moves every dog to the stake of its number, and the crosses already saved are scored again for the new stakes. Changing the stake of the hunt scores them again too. What changes is shown before anything is saved."
+        timeScoringNote="Blocks never give a dog less than intervals do. Going from one to the other, or changing the minutes, after crosses are entered scores every day of the hunt again: the crosses keep their points, and which of them count is decided again. What changes is shown before anything is saved."
       />
 
       <Dialog
         open={Boolean(pending)}
         onClose={() => (applying ? undefined : setPending(null))}
         size="lg"
-        title="Change the stakes of this hunt?"
-        description="The dogs and crosses already entered are brought in line with the new stakes."
+        title={change && times ? 'Change the stakes and the time scoring of this hunt?' : times ? 'Change the time scoring of this hunt?' : 'Change the stakes of this hunt?'}
+        description={
+          change && times
+            ? 'The dogs and crosses already entered are brought in line with the new stakes, and every day is scored again.'
+            : times
+              ? 'Every day already scored is scored again. The crosses keep the points they were entered with.'
+              : 'The dogs and crosses already entered are brought in line with the new stakes.'
+        }
         footer={
           <>
             <Button variant="secondary" onClick={() => setPending(null)} disabled={applying}>
               Cancel
             </Button>
             <Button variant="primary" onClick={confirmChange} loading={applying}>
-              {dogs.length + crosses.length > 0 ? 'Change stakes and save' : 'Save changes'}
+              {times ? (stakesRewrite ? 'Change both and save' : 'Score again and save') : stakesRewrite ? 'Change stakes and save' : 'Save changes'}
             </Button>
           </>
         }
@@ -219,6 +252,7 @@ function EditHunt() {
         {pending && (
           <div className="flex flex-col gap-4 text-body">
             {applyError && <Alert tone="danger">{applyError}</Alert>}
+            {change && (
             <div>
               <p className="font-medium">
                 {dogs.length > 0 ? `${plural(dogs.length, 'dog moves', 'dogs move')} to another stake` : 'No dog changes stake'}
@@ -235,6 +269,8 @@ function EditHunt() {
                 />
               )}
             </div>
+            )}
+            {change && (
             <div>
               <p className="font-medium">
                 {crosses.length > 0 ? `${plural(crosses.length, 'saved cross is', 'saved crosses are')} scored again` : 'No saved cross changes'}
@@ -257,6 +293,7 @@ function EditHunt() {
                 </p>
               )}
             </div>
+            )}
             {typed.length > 0 && (
               <Alert tone="warning" title={`${plural(typed.length, 'typed-in figure is', 'typed-in figures are')} kept`}>
                 <p>Points a judge typed over the proposal stay as typed. They are listed on this page after saving, with a link to each cross.</p>
@@ -270,10 +307,33 @@ function EditHunt() {
                 />
               </Alert>
             )}
-            {dogs.length + crosses.length > 0 && (
+            {times && (
+              <div>
+                <p className="font-medium">
+                  {timeScoringLabel(hunt)} become {timeScoringLabel(pending.payload).toLowerCase()}
+                </p>
+                <p className="mt-1 text-small text-ink-muted">
+                  Each dog&apos;s day is scored again, {times.dogDays} in all.{' '}
+                  {dayChanges.length > 0 ? `In ${dayChanges.length} of them the speed and drive changes:` : 'In none of them does the speed and drive change.'}
+                  {change ? ' The figures are worked out on the points as they are now, before the stakes change them.' : ''}
+                </p>
+                {dayChanges.length > 0 && (
+                  <Shortened
+                    items={dayChanges}
+                    render={(entry) => (
+                      <li key={`${entry.day}-${entry.dogNumber}`}>
+                        <span className="text-ink">Day {entry.day}</span>, dog <span className="font-semibold tabular text-ink">{entry.dogNumber}</span> {entry.dogName}: speed and
+                        drive <span className="tabular">{entry.from}</span> to <span className="tabular text-ink">{entry.to}</span>
+                      </li>
+                    )}
+                  />
+                )}
+              </div>
+            )}
+            {(stakesRewrite || times) && (
               <p className="text-small text-ink-muted">
-                Standings are recalculated. A backup of the hunt as it is now is saved first, named &quot;before stake change&quot; on the Backups page, so the change can be
-                undone.
+                Standings are recalculated. A backup of the hunt as it is now is saved first, named &quot;{backupName(stakesRewrite, Boolean(times))}&quot; on the Backups
+                page, so the change can be undone.
               </p>
             )}
           </div>

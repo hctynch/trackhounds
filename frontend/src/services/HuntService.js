@@ -48,6 +48,20 @@ class HuntService {
       return error;
     }
   }
+
+  /**
+   * What saving the hunt with another time scoring (blocks or intervals, or other minutes) would do
+   * to the days already scored: `dogDays`, the days of dogs that hold crosses, and `changes`, the
+   * ones whose speed and drive comes out different. Nothing is changed.
+   */
+  async previewTimeScoring(editHunt) {
+    try {
+      const response = await this.api.post('/time-scoring-change', editHunt);
+      return response.data;
+    } catch (error) {
+      return error;
+    }
+  }
 }
 
 export default new HuntService();

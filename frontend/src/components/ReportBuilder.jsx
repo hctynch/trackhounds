@@ -418,12 +418,12 @@ function ReportBuilder() {
                   <input type="checkbox" checked={definition.compact ?? Boolean(definition.landscape)} onChange={(event) => update({ compact: event.target.checked })} />
                   Smaller type, for a sheet with many columns
                 </label>
-                <Field label="Blocks" hint="A box drawn around the text, as on a score sheet filled in by hand." className="mt-1 sm:w-2/3">
+                <Field label="Boxes" hint="A box drawn around the text, as on a score sheet filled in by hand." className="mt-1 sm:w-2/3">
                   {({ id: fieldId }) => (
                     <Select id={fieldId} value={definition.blocks || 'none'} onChange={(event) => update({ blocks: event.target.value === 'none' ? undefined : event.target.value })}>
-                      <option value="none">No blocks: a rule under each row</option>
-                      <option value="first">The first column in a block (the place)</option>
-                      <option value="cells">Every cell in a block</option>
+                      <option value="none">No boxes: a rule under each row</option>
+                      <option value="first">The first column in a box (the place)</option>
+                      <option value="cells">Every cell in a box</option>
                     </Select>
                   )}
                 </Field>

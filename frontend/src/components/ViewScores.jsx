@@ -1,9 +1,10 @@
+import PropTypes from 'prop-types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuClipboardList, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { crossEntries } from '../lib/crosses';
-import { huntDays, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
+import { huntDays, isDualHunt, isIntervalScoring, scoringMinutes, showsStake, STAKE_VIEWS } from '../lib/hunt';
 import { pageCount, pageOf } from '../lib/paging';
 import { formatTime } from '../lib/time';
 import DogService from '../services/DogService';
@@ -36,6 +37,12 @@ const ORDERS = [
 const PAGE_SIZE = 50;
 const PATH = '/score-entry/view';
 
+/** The minute of the day of a time as the server sends it ("07:04:00"). */
+const minuteOfDay = (time) => {
+  const [hours, minutes] = String(time ?? '').split(':').map(Number);
+  return (hours || 0) * 60 + (minutes || 0);
+};
+
 /** What the list shows, read from the address: Edit comes back to the same day, page and filters. */
 function readView(search) {
   const params = new URLSearchParams(search);
@@ -61,6 +68,27 @@ function writeView({ day, judge, search, stakeView, order, page }) {
   const query = params.toString();
   return query ? `?${query}` : '';
 }
+
+/**
+ * Why a cross does not count in a hunt scored by intervals: the cross or two crosses of the dog,
+ * less than the hunt's minutes away, that are kept instead because they give the dog more.
+ */
+function NotKept({ times, apart }) {
+  if (times.length === 0) return <span className="text-ink-faint">No</span>;
+  return (
+    <span
+      className="whitespace-nowrap text-ink-faint"
+      title={`Less than ${apart} minutes from the dog's cross${times.length > 1 ? 'es' : ''} at ${times.join(' and ')}, which ${times.length > 1 ? 'are' : 'is'} kept: that gives the dog the higher total.`}
+    >
+      No, {times.join(' and ')} kept
+    </span>
+  );
+}
+
+NotKept.propTypes = {
+  times: PropTypes.arrayOf(PropTypes.string).isRequired,
+  apart: PropTypes.number.isRequired,
+};
 
 /**
  * The crosses of a day with their dogs grouped under them, the way the judge's card reads, a page
@@ -171,6 +199,31 @@ function ViewScores() {
     setPendingDelete(null);
   };
 
+  // By intervals a cross that does not count is close to one or two of the dog's that are kept.
+  // The kept crosses of each dog and day, so every cross left out can name the ones kept instead.
+  const byIntervals = isIntervalScoring(hunt);
+  const apart = scoringMinutes(hunt);
+  const keptTimes = useMemo(() => {
+    const kept = new Map();
+    if (!byIntervals) return kept;
+    crosses.forEach((cross) =>
+      cross.scores.forEach((score) => {
+        if (!score.counted) return;
+        const key = `${cross.day}|${score.dogNumber}`;
+        if (!kept.has(key)) kept.set(key, []);
+        kept.get(key).push(cross.time);
+      }),
+    );
+    return kept;
+  }, [crosses, byIntervals]);
+  const keptInstead = (cross, score) => {
+    const at = minuteOfDay(cross.time);
+    return (keptTimes.get(`${cross.day}|${score.dogNumber}`) || [])
+      .filter((time) => Math.abs(minuteOfDay(time) - at) < apart)
+      .sort((a, b) => minuteOfDay(a) - minuteOfDay(b))
+      .map(formatTime);
+  };
+
   const needle = search.trim();
   const matchesSearch = useCallback((score) => Boolean(needle) && String(score.dogNumber ?? '').includes(needle), [needle]);
 
@@ -216,7 +269,7 @@ function ViewScores() {
     <>
       <PageHeader
         title="Scores"
-        description="The crosses recorded in this hunt, a day at a time, with their dogs in crossing order. Counted scores are the highest in their interval. Edit opens a cross to correct its time, judge, dogs or points."
+        description={`The crosses recorded in this hunt, a day at a time, with their dogs in crossing order. ${byIntervals ? `This hunt is scored by intervals: a dog keeps one cross in any ${apart} minutes, the ones that give its highest total.` : 'A counted score is the dog\u2019s highest in its block.'} Edit opens a cross to correct its time, judge, dogs or points.`}
         actions={<SearchInput value={search} onChange={filter(setSearch)} placeholder="Find by dog number" className="w-56" />}
       />
 
@@ -300,7 +353,7 @@ function ViewScores() {
                     <th scope="col" className="w-24 px-4 py-2.5 text-right font-medium">
                       Points
                     </th>
-                    <th scope="col" className="w-40 px-4 py-2.5 text-left font-medium">
+                    <th scope="col" className={`${byIntervals ? 'w-64' : 'w-40'} px-4 py-2.5 text-left font-medium`}>
                       Counted
                     </th>
                   </tr>
@@ -373,9 +426,11 @@ function ViewScores() {
                         <td className={cell}>
                           {score.counted ? (
                             <span className="text-success-700">Yes</span>
+                          ) : byIntervals ? (
+                            <NotKept times={keptInstead(cross, score)} apart={apart} />
                           ) : (
-                            <span className="text-ink-faint" title="A higher cross of this dog in the same scoring interval counts instead.">
-                              No, interval {score.interval}
+                            <span className="text-ink-faint" title="A higher cross of this dog in the same block counts instead.">
+                              No, block {score.interval}
                             </span>
                           )}
                         </td>

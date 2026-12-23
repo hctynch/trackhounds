@@ -13,7 +13,7 @@ Every name in them is made up.
 
 ## What is in the hunt
 
-- An all age hunt of three days with pack scoring (35 down to 15), a ten minute scoring interval, and
+- An all age hunt of three days with pack scoring (35 down to 15), scored by blocks of ten minutes, and
   the president, master of hounds, city and state filled in. Every day starts at 06:30.
 - 48 dogs from 12 owners, each with sire, dam and the owner's town and state; 8 judges.
 - 688 crosses, between 228 and 232 a day, of two to eight dogs. Every dog still in the hunt scores on
@@ -28,7 +28,7 @@ Every name in them is made up.
 - **Three special awards**: Best Mouth (27), Classiest Hound (97) and Sportsmanship (154).
 - **A tie to try the tie-break on, dogs 301 and 302.** Both score 390 on every day and finish on 1404.
   On days 1 and 2 their last crossing is the same cross, at 10:22, with 302 ahead: 302 is placed first.
-  On day 3 dog 301 crosses once more at 10:26, in the same scoring interval, for fewer points than it
+  On day 3 dog 301 crosses once more at 10:26, in the same block, for fewer points than it
   already has there, so the cross does not count. It is still 301's last crossing, so 301 is placed
   first on day 3 and in the final standings (places 30 and 31).
 

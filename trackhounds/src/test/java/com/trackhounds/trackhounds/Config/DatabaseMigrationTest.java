@@ -28,7 +28,7 @@ class DatabaseMigrationTest {
   static final List<String> TABLES = List.of("hunt_entity", "judge_entity", "dogs", "days", "daily_score", "score", "scratch", "crosses", "award", "category_score", "unregistered_dog");
 
   /** The newest script in db/migration. Raise it when a script is added. */
-  static final String CURRENT = "9";
+  static final String CURRENT = "10";
 
   @TempDir
   Path temp;
@@ -49,7 +49,7 @@ class DatabaseMigrationTest {
         assertTrue(LegacySchemaMigration.tableExists(connection, table), table);
       }
       assertAll("current version recorded, text dog numbers",
-          () -> assertEquals(CURRENT, query(connection, "select max(version) from flyway_schema_history where success = 1")),
+          () -> assertEquals(CURRENT, query(connection, "select max(cast(version as integer)) from flyway_schema_history where success = 1")),
           () -> assertEquals("varchar(255)", LegacySchemaMigration.columnType(connection, "dogs", "number")));
       assertAll("the application knows which version it writes and which a file is at",
           () -> assertEquals(Integer.parseInt(CURRENT), DatabaseMigration.latestVersion()),
@@ -89,7 +89,7 @@ class DatabaseMigrationTest {
 
     try (Connection connection = DriverManager.getConnection(url(database))) {
       assertAll("baselined and upgraded without touching the data",
-          () -> assertEquals(CURRENT, query(connection, "select max(version) from flyway_schema_history where success = 1")),
+          () -> assertEquals(CURRENT, query(connection, "select max(cast(version as integer)) from flyway_schema_history where success = 1")),
           () -> assertEquals("Kept", query(connection, "select title from hunt_entity")));
     }
     assertEquals(1, backupsIn(backups), "one copy taken before the baseline");
@@ -112,7 +112,7 @@ class DatabaseMigrationTest {
           () -> assertEquals("Legacy hunt", query(connection, "select title from hunt_entity")),
           () -> assertEquals("5", query(connection, "select point_step from hunt_entity")),
           () -> assertEquals("Rex", query(connection, "select name from dogs where number = '1'")),
-          () -> assertEquals(CURRENT, query(connection, "select max(version) from flyway_schema_history where success = 1")));
+          () -> assertEquals(CURRENT, query(connection, "select max(cast(version as integer)) from flyway_schema_history where success = 1")));
     }
     assertEquals(1, backupsIn(backups), "the legacy rewrite takes the copy; the baseline does not take a second one");
   }
@@ -320,6 +320,35 @@ class DatabaseMigrationTest {
       // A hunt written without the columns, as an older page or script would, goes by its ranges too.
       statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (2, 'Later', 5)");
       assertEquals("0|0", query(connection, "select stakes_by_even_odd || '|' || even_numbers_derby from hunt_entity where id = 2"));
+    }
+  }
+
+  @Test
+  void version10LeavesEveryHuntOnBlocks() throws Exception {
+    // A hunt scored before there were intervals: a dog's day with its speed and drive.
+    Path database = temp.resolve("before-intervals.db");
+    writeThreeOhDatabase(database);
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval, stake) values (1, 'Earlier', 5, 0)");
+      statement.executeUpdate("insert into days (day, start_time) values (1, '07:00:00')");
+      statement.executeUpdate("insert into dogs (number, name, owner, points, scratched, stake) values ('4', 'Four', 'Owner Four', 77, 0, 0)");
+      statement.executeUpdate("insert into daily_score (id, associated_points, daily_score, zero_interval, day_day, dog_number) values (1, 35, 70, 0, 1, '4')");
+    }
+
+    assertTrue(DatabaseMigration.upgrade(url(database), null));
+
+    try (Connection connection = DriverManager.getConnection(url(database)); Statement statement = connection.createStatement()) {
+      assertAll("the hunt is scored by blocks as before, and no score changed",
+          () -> assertEquals("boolean", LegacySchemaMigration.columnType(connection, "hunt_entity", "interval_scoring")),
+          () -> assertEquals("INTEGER", LegacySchemaMigration.columnType(connection, "daily_score", "interval_minutes")),
+          () -> assertEquals("Earlier|5|0", query(connection, "select title || '|' || hunt_interval || '|' || interval_scoring from hunt_entity where id = 1")),
+          () -> assertEquals("70|0", query(connection, "select daily_score || '|' || interval_minutes from daily_score where id = 1")),
+          () -> assertEquals("77", query(connection, "select cast(points as integer) from dogs where number = '4'")));
+      // A hunt and a day written without the columns, as an older page or script would, are on blocks too.
+      statement.executeUpdate("insert into hunt_entity (id, title, hunt_interval) values (2, 'Later', 5)");
+      statement.executeUpdate("insert into daily_score (id, associated_points, daily_score, zero_interval, day_day, dog_number) values (2, 0, 0, 0, 1, '4')");
+      assertEquals("0", query(connection, "select interval_scoring from hunt_entity where id = 2"));
+      assertEquals("0", query(connection, "select interval_minutes from daily_score where id = 2"));
     }
   }
 

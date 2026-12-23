@@ -91,7 +91,7 @@ public class ReportDatasetService {
       }
       case "scores" -> {
         columns = scoreColumns();
-        rows = scoreRows(day, stake, dog, judge);
+        rows = scoreRows(day, stake, dog, judge, hunt != null && hunt.isIntervalScoring());
       }
       case "categoryScores" -> {
         columns = categoryScoreColumns();
@@ -346,11 +346,17 @@ public class ReportDatasetService {
     columns.add(column("scratched", "Scratched", false, null));
     columns.add(column("points", "Score", true, null));
     columns.add(column("counted", "Counted", false, null));
-    columns.add(column("interval", "Interval", true, null));
+    // The block of the day the cross fell into, counted from 1. The key is the one saved sheets
+    // know it by, from before the hunts could be scored by intervals.
+    columns.add(column("interval", "Block", true, null));
     return columns;
   }
 
-  private List<Map<String, Object>> scoreRows(Integer day, StakeType stake, String dog, Integer judge) {
+  /**
+   * @param byIntervals the hunt scores by intervals: a cross is in no block,
+   *                    so that column is empty
+   */
+  private List<Map<String, Object>> scoreRows(Integer day, StakeType stake, String dog, Integer judge, boolean byIntervals) {
     Map<String, DogEntity> dogs = dogsByNumber();
     Map<Integer, JudgeEntity> judges = judgesByNumber();
     List<Map<String, Object>> rows = new ArrayList<>();
@@ -379,7 +385,7 @@ public class ReportDatasetService {
       row.put("scratched", owner != null && owner.isScratched());
       row.put("points", score.getPoints());
       row.put("counted", score.isCounted());
-      row.put("interval", score.getTimeBucket() + 1);
+      row.put("interval", byIntervals ? null : score.getTimeBucket() + 1);
       rows.add(row);
     }
     return rows;

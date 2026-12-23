@@ -131,6 +131,7 @@ public class ReportService {
     huntFacts.put("stake", hunt.getStake());
     huntFacts.put("huntDays", hunt.getHuntDays());
     huntFacts.put("huntInterval", hunt.getHuntInterval());
+    huntFacts.put("intervalScoring", hunt.isIntervalScoring());
     huntFacts.put("firstDogPoints", hunt.getFirstDogPoints());
     huntFacts.put("pointStep", hunt.getPointStep());
     huntFacts.put("packScoring", hunt.isPackScoring());

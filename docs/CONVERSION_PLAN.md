@@ -6,7 +6,9 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-23 (iteration 20, stakes by evens and odds, a new hunt that starts without
+- Last updated: 2026-12-23 (iteration 21 is built and **not released yet**: a hunt is scored by
+  blocks or by intervals, a setting of the hunt called Time scoring; schema version 10; its
+  assumptions are A41 to A50 in the logic review. Iteration 20, stakes by evens and odds, a new hunt that starts without
   the judges, a scratched dog's scores on the Daily score sheet, and the look of the sheets with a
   Report options page, is released as `v3.7.0`, and the released jar was started as a last check;
   schema version 9; its assumptions are A31 to A40 in the logic review. Iteration 19, the endurance percentage of days 3 and 4 as a
@@ -1929,7 +1931,126 @@ Still open after the release:
   at the Standard size (A37), only two sheets print what a scratched dog earned (A36), and the
   report options stay on the computer they were set on (A39).
 
+### ✅ Iteration 21: blocks and intervals
+
+Context from the author (2026-12-23, the day `v3.7.0` was released), with a note from the hunts given
+word for word: "Currently the scoring we have would be considered block scoring, but this is another
+note we received where they'd like to introduce interval scoring. I am not sure the best approach for
+this scoring method, possibly an AI algorithm that maximizes the score. ... we may need to also update
+our wording in the program to make it clear what is using Block scoring and what is using interval
+scoring."
+
+The note, in short. Both are "scoring options for the times", decided "when the computer operator is
+setting up the new hunt".
+
+- **Blocks**, what the old program did: "the intervals are predetermined by the cast time and they are
+  the same for each hound. If cast is at 7:00 then the first block is (7:00 - 7:04). Each hound gets to
+  keep his highest score with the latest time during that block." A 35 at 7:04 and a 35 at 7:05 both
+  count. "The Blocks format will always give a total score that is equal to or higher than the
+  Intervals format."
+- **Intervals**, "the old school National Rules way": "a hound can only keep one score in ANY interval
+  of 5 minutes". A kept score at 7:07 "would be the only score you could keep from 7:03 thru 7:11".
+  "You have to make sure the hound gets the highest total possible and that means sometimes you have
+  to throw out one higher score to keep two lower scores": 35 at 7:07 with 20 at 7:04 and 20 at 7:10
+  keeps the two of 20.
+
+Done:
+
+- **The rule.** `IntervalScoring.keep` gives the crosses a dog keeps of one day. No AI and no search
+  that could stop short of the best: it is the textbook way to choose the best set of things that must
+  not overlap, and its answer is exact. The crosses are taken in order of time; for each, the best
+  total up to it is the higher of the best without it, and its points on top of the best of the
+  crosses at least the minutes before it. Working back from the last cross says which were kept. Of
+  two choices with the same total the later cross is kept.
+- **A setting of the hunt.** `HuntEntity.intervalScoring`, off for every hunt there is (schema
+  version 10, `V10__interval_scoring.sql`). The hunt form has **Time scoring**, Blocks or Intervals,
+  with the minutes under it, called Block length or Interval length by the choice, and one sentence
+  that says in the hunt's own minutes, with times on the clock, what the choice does.
+- **Scoring a day.** `DailyScore` remembers the minutes it is scored with by intervals
+  (`interval_minutes`, 0 for blocks) and decides again which crosses count whenever one is entered,
+  corrected or deleted. By blocks nothing changes but one mark: of two equal crosses in a block the
+  later is the one that counts, as the note says, where it was the one entered first.
+- **Changing it on a hunt under way.** On Edit hunt, going from blocks to intervals or back, or to
+  other minutes, scores every day of every dog again (`DogService.rescoreTimes`). The crosses keep
+  their points. Before anything is saved the page asks, with a list of each dog's day whose speed and
+  drive changes and the figure before and after (`POST /hunt/time-scoring-change`), and a backup
+  named "before time scoring change" is written first. Changed together with the stakes, there is one
+  question and one backup for both. This replaces the minutes applying "to crosses entered from then
+  on", which could leave one day scored partly by old blocks and partly by new ones.
+- **The words.** "Scoring interval" is gone from the pages and the sheets: Home and the hunt summary
+  say Time scoring with "Blocks of 5 min" or "Intervals of 5 min"; Enter scores reminds of the rule in
+  one sentence; the start time dialog says that by intervals the start time decides nothing. On the
+  Scores page a cross that does not count says why: "No, block 3" by blocks, and by intervals the
+  kept crosses it is too close to, "No, 07:04 and 07:10 kept". The Block column of the scores dataset
+  (it was called Interval) is empty by intervals. The report builder's "Blocks", the boxes around the
+  text of a sheet, is called **Boxes**, so that the word means one thing.
+- Guides: README, quick start (the setting, the two rules with the note's examples, the mistake
+  "blocks instead of intervals"), the guide in the application, the sample hunt's notes. Pictures
+  retaken where the words changed (Home, hunt settings, Enter scores, a cross being corrected, Scores,
+  the hunt summary, the report builder) and two new ones: the question before a hunt goes to
+  intervals, and the Scores page of a hunt scored by intervals. `home-dual.png` and the three
+  `javafx-*.png` were not retaken and say Scoring interval.
+
+Decisions and assumptions are in [LOGIC_REVIEW.md](LOGIC_REVIEW.md): Q54 to Q56, A41 to A50, F47 to F49.
+
+Verification (2026-12-23, from the built jar):
+
+- `./mvnw -o verify`: **251 tests, 0 failures** (235 before). New: `IntervalScoringTest` (8: the
+  note's examples; ties; and 3000 made-up days on which the total is compared with every possible
+  choice tried one by one, the kept crosses are far enough apart, every cross left out is near a kept
+  one, and blocks give as much or more), `IntervalScoringHuntTest` (7: a hunt created either way,
+  crosses entered, deleted and corrected, a hunt taken to intervals and back with the preview, other
+  minutes, the start time, the datasets), one more in `DatabaseMigrationTest`. Its three checks of
+  the current version read the version as text, where "9" sorts after "10"; they read it as a number
+  now, as the application always did. Lint: 0 errors.
+- Browser checks against the jar, each set on a pristine copy of the sample hunt as 3.6.0 left it
+  (schema version 8, upgraded on start): **361 passed, 0 failed** (28, 45, 70, 50, 12 and 84 of the
+  earlier sets, and 72 new ones).
+  - After the upgrade the hunt is on blocks of 10 minutes, and the speed and drive of all 140 dogs'
+    days is what the blocks give, worked out apart from the program.
+  - Taken to intervals on Edit hunt: the question lists the 121 days that change, the same 121 with
+    the same figures as worked out apart from the program by another method; Cancel changes nothing
+    and writes no backup; saving writes the backup first. Afterwards every one of the 140 days has the
+    highest total there is, its kept crosses are ten minutes apart or more, every cross left out is
+    near a kept one, no dog has more than by blocks, the crosses kept their points, times and judges,
+    hunting and trailing are as they were, and the three scratched dogs still stand on 0.
+  - Back to blocks: every total, place and day of all 48 dogs is what 3.7.0 showed. 176 marks moved to
+    a later equal cross in the same block.
+  - A new hunt created by intervals of 5 minutes with the note's example: 35, then 35, then 40 as the
+    three crosses are entered; the Scores page says "No, 07:04 and 07:10 kept" beside the 35; a cross
+    deleted and entered again; stakes and time scoring changed in one save; other minutes.
+- A file as 3.7.0 left it (schema version 9) is backed up and upgraded to version 10 on start, the
+  hunt on blocks.
+- The application window (JavaFX) photographed all 25 pages of a scratch copy; the hunt form shows
+  Time scoring with Blocks, Intervals and the block length.
+
+Not verified:
+
+- **A real hunt scored by intervals by hand** has not been compared with the program. The rule is
+  checked against the note's own examples and against every possible choice on made-up days; a sheet
+  from a hunt figured by the National Rules would be the proof that the note was read as it is meant,
+  above all the edge of the interval (7:07 and 7:12 both kept, 7:07 and 7:11 not).
+- In the application window the pages were photographed, not clicked: the question on Edit hunt was
+  answered in a browser only.
+- Nothing was printed. The sheets changed in one line, Time scoring on the hunt summary.
+
+Told what was built, why it takes no AI, the assumptions (A41 to A50 in the logic review; named: at
+5 minutes 7:07 and 7:12 are both kept, the later of two equal crosses is the one kept, in blocks
+too, other minutes score the whole hunt again, Boxes in the report builder), what was not tried (a
+hunt figured by hand by the National Rules, the question on Edit hunt clicked in the application
+window, paper, the installer) and that 3.4.0 to 3.7.0 refuse a file this version has opened, the
+author asked how the scores of an interval hunt are worked out. The answer was the rule and one day
+of five crosses taken through it (20 at 7:04, 35 at 7:07, 20 at 7:10, 30 at 7:13, 15 at 7:16: 65 by
+intervals of 5 minutes, from the 35 and the 30, where blocks give 100). The author then answered:
+"lets push the changes and make the release". The release is `v3.8.0`: schema version 10. The
+assumptions stand as built.
+
 ### 💡 Ideas / parking lot
+
+- Blocks and intervals, if the author says more about them: a sheet of one dog's day cross by cross,
+  with the crosses it kept and what put each of the others out, for a handler who asks; the hunt
+  figured both ways side by side before the choice is made (the question on Edit hunt lists every
+  day that changes, not the placings); the choice by stake or by day.
 
 - The sheets, if the author says more about them: whole numbers on Grand total points as on the old
   sheet; what a scratched dog earned on Overall speed and drive too, or on Home; blocks as a report
@@ -2011,14 +2132,16 @@ every page from the JavaFX window and quits.
   computers is not merged.
 - A hunt file that holds hunting and trailing scores (schema version 5) can be opened by 3.2.1 and
   earlier, which show it without those scores and without a warning. Update before loading it.
-- A hunt file this version has opened (schema version 9) is refused by 3.4.0, 3.5.0 and 3.6.0 until
-  that computer is updated. 3.3.0 and earlier open it without a warning and show it without the
+- A hunt file this version has opened (schema version 10) is refused by 3.4.0 to 3.7.0 until
+  that computer is updated, so a hunt scored by intervals is never shown by blocks there. 3.3.0 and earlier open it without a warning and show it without the
   registration numbers, without the One Day Option marks and without the kept numbers of crosses; a
   cross that holds only such a number is an empty cross there. They also work endurance out at 30
   and 40 percent whatever the hunt has set, so their sheets of a hunt with another percentage are
   wrong. Update before loading it.
 - Endurance can be set for days 3 and 4 only, in whole percent. Days 1 and 2 are 10 and 20 percent
   in every hunt.
+- Blocks or intervals is one choice for the whole hunt: a hunt cannot score one day or one stake by
+  blocks and another by intervals.
 - The report options (text size and colours) are kept on the computer they were set on. A backup, a
   past hunt and an exported hunt do not carry them.
 - At the Standard text size the longest names take two lines on the sheets with several columns of

@@ -17,17 +17,23 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
   after the 15-point place also gets 15. The judge can overwrite any value. The points sent to the server are what is stored.
 - A cross is stored as a row of its own (day, time, judge) and each dog's score carries the cross's id and the
   dog's place in it, so a cross can be listed, corrected and deleted as a whole.
-- Each dog has one `DailyScore` per hunt day. A day's crosses are placed in **time buckets** of
-  `huntInterval` minutes (the hunt's scoring interval) counted from the day's start time (`bucket = minutesSinceStart / interval`).
-  Within one bucket only the dog's **highest** cross counts (`HighestScore`); the others are stored but
-  marked `counted = false`. With `interval = 0` every cross counts.
+- Each dog has one `DailyScore` per hunt day. Which of the day's crosses count is the hunt's **time
+  scoring**: by blocks or by intervals (`HuntEntity.intervalScoring`), with the hunt's minutes
+  (`huntInterval`). The crosses that do not count are stored but marked `counted = false`. With 0
+  minutes every cross counts, either way.
+  - **Blocks** (what the program has always done): a day's crosses are placed in blocks of the hunt's
+    minutes counted from the day's start time (`block = minutesSinceStart / minutes`, `Score.timeBucket`).
+    Within one block only the dog's **highest** cross counts, and of two equal ones the later (Q55).
+  - **Intervals**: the dog keeps one cross in any stretch of the hunt's minutes, wherever it falls, so
+    two kept crosses are at least the minutes apart, and the crosses kept are the ones that give the dog
+    its **highest total** for the day (`IntervalScoring.keep`, Q56). The start time decides nothing.
 - **Speed and drive** for a day (`dailyScore`) is the sum of the counted crosses of that day.
 - **Endurance** adds a percentage of the day's speed and drive: 10 % on day 1 and 20 % on day 2 in every
   hunt, and on days 3 and 4 what the hunt sets, 30 % and 40 % unless changed (Q49). Exactly: nothing is
   rounded (455 on day 1 earns 45.5; 35 at 25 % earns 8.75).
 - **Hunting** and **trailing** scores are single entries: a judge gives one dog points at a time on a day
   (`CategoryScore`). There is no crossing order and no ladder. Every entry counts in full, whatever its time:
-  the scoring interval is a rule of crosses only. Endurance is not taken on them.
+  blocks and intervals are a rule of crosses only. Endurance is not taken on them.
 - A dog's overall **points**, its grand total, is the sum over days of speed and drive plus endurance, plus
   its hunting and trailing points. A **day** is still ranked by its speed and drive alone; the day's total
   shown beside it is everything the dog earned that day.
@@ -50,7 +56,7 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
 
 | # | Decision | Implemented as |
 | - | -------- | -------------- |
-| Q1 | The **scoring interval** (minutes) and the **point step** (points between dogs in a cross) are two different hunt settings. Only a dog's highest cross within each interval, counted from the day's start time, is scored. The point step is normally 5 but is set per hunt. | `HuntEntity.huntInterval` is the scoring interval in minutes and `HuntEntity.pointStep` (default 5) the point step. The server buckets crosses with the hunt's interval and ignores the value sent with a cross (it is only used when no hunt exists, in unit tests). The hunt form has both fields; the score entry page prefills the point step from the hunt and shows the scoring interval. |
+| Q1 | The **scoring interval** (minutes) and the **point step** (points between dogs in a cross) are two different hunt settings. Only a dog's highest cross within each interval, counted from the day's start time, is scored. The point step is normally 5 but is set per hunt. | `HuntEntity.huntInterval` is the scoring interval in minutes and `HuntEntity.pointStep` (default 5) the point step. The server buckets crosses with the hunt's interval and ignores the value sent with a cross (it is only used when no hunt exists, in unit tests). The hunt form has both fields; the score entry page prefills the point step from the hunt and shows the scoring interval. Since 2026-12-23 the minutes are the length of a block, the hunts' own word for it, and a hunt can be scored by intervals instead (Q54 to Q56). |
 | Q4 | A **scratch** flags the dog; the dog keeps its points and stays in the standings, and every report indicates that the dog was scratched. | Replaced on 2026-11-30 by Q34: a scratched dog has 0 for the totals of the hunt and is not placed. The badge and the "(scratched)" mark on the daily sheets stay. |
 | Q2 | Endurance is 10 % of the day's speed and drive **per day number** (day 3 adds 30 %). | As coded and tested. Since 2026-11-30 exactly, with the half points kept (Q33). Since 2026-12-19 the percentage of days 3 and 4 is a setting of the hunt, with 30 and 40 as what it is unless changed (Q49). |
 | Q3 | Ties are broken in favour of the **later** last cross. | As coded and tested; made precise on 2026-11-30 by Q31 and Q32. |
@@ -224,7 +230,42 @@ for the last one.
 | Q52 | On the **Daily score sheet a scratched dog shows its score** instead of 0, with the indication that it is scratched. | The dataset `dogs` has what a dog earned whether or not it stands: `earnedHuntingTotal`, `earnedTrailingTotal`, `earnedSpeedAndDrive`, `earnedEndurance`, `earnedTotal`. The Daily score sheet prints those; the Scratch column beside them is the indication. The standing columns (`total` and the others, 0 for a scratched dog) and the placings are unchanged: Q34 still decides who is placed. A36. |
 | Q53 | The text of the reports is **darker and slightly bigger**; there is **more colour**, with the headings Hunting, Trailing, Speed and drive and Endurance each in a colour that can be changed in the report options; and on some reports the text is **in blocks**, as on the example. | `ReportGenerator.jsx`: black type in a medium weight, a step larger; a heading over a group of columns is a band of the group's colour and the columns under it a light shade; the hunt is named in a band of label-and-value blocks under the title; `blocks` on a sheet draws a box around every cell or around the first column. A page **Report options** (`ReportOptions.jsx`, `/reports/options`) sets the text size and five colours, kept by `ReportStyleService` in `report-style.json` beside the database. A37 to A40. |
 
+### Blocks and intervals, 2026-12-23
+
+A note from the hunts, passed on by the author the day 3.7.0 was released: "Blocks/ Intervals: These are
+two scoring options for the times. They want both options to be added in. So that would be something
+that would need to be decided when the computer operator is setting up the new hunt." What the program
+did until now is what the note calls blocks; the word it used for it, scoring interval, is the hunts'
+word for the other.
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q54 | A hunt is scored by **blocks or by intervals**, chosen when the hunt is set up. | `HuntEntity.intervalScoring` (schema version 10, off for every hunt there is, so every hunt stays on blocks). The hunt form has **Time scoring** with Blocks and Intervals and the minutes under it, named "Block length" or "Interval length" by the choice, and says in the hunt's own minutes what each does. Home, Enter scores, the Scores page and the hunt summary name the time scoring of the hunt ("Blocks of 5 min", "Intervals of 5 min"). A41, A45. |
+| Q55 | **Blocks**: "the intervals are predetermined by the cast time and they are the same for each hound. If cast is at 7:00 then the first block is 7:00 to 7:04. Each hound gets to keep his highest score with the latest time during that block." A score in one block has no bearing on the next: 35 at 7:04 and 35 at 7:05 both count. | As the program scored before (`DailyScore`, `Score.timeBucket`). One thing follows the note more closely: of two crosses with the same points in a block, the **later** is now the one marked as counted; it was the one entered first. No total, place or tie-break depends on it (A44). |
+| Q56 | **Intervals**, "the old school National Rules way": "a hound can only keep one score in ANY interval of 5 minutes". The intervals are not set by the cast time: "if you keep a 35 point score at 7:07 then that would mean it would be the only score you could keep from 7:03 thru 7:11". The hound gets **the highest total possible**, "and that means sometimes you have to throw out one higher score to keep two lower scores": 35 at 7:07 with 20 at 7:04 and 20 at 7:10 keeps the two of 20. | `IntervalScoring.keep`, called by `DailyScore` whenever a cross of the dog's day is entered, corrected or deleted. The answer is **exact**, not an estimate and not a search that might stop early: the crosses are taken in order of time, and for each one the best total up to it is the higher of the best without it and its points on top of the best of the crosses at least the minutes before it; working back from the last cross says which were kept. A day of a hundred crosses is a hundred steps. `IntervalScoringTest` checks it against every possible choice, tried one by one, on 3000 made-up days, and checks the note's own sentence that blocks never give less than intervals. A42 to A44, A47, A48. |
+
 ## 3. Questions still open
+
+From 2026-12-23, blocks and intervals (Q54 to Q56 above). The note said how each is scored; these are
+the choices of the build, **built on an assumption** and listed to the author with the summary of the
+work. A44 and A46 change something a hunt of today would see.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A41 | The **minutes are one setting** for both ways: the number the hunt already had is the length of a block, or of an interval when the hunt is scored by intervals. Any whole number of minutes, 5 when a hunt is created; 0 means every cross counts, as before. | `HuntEntity.huntInterval`, `HuntForm.jsx` |
+| A42 | **Far enough apart is the minutes or more, by the clock**: with 5 minutes, 7:07 and 7:12 are both kept and 7:07 and 7:11 are not, which is the note's "7:03 thru 7:11". Seconds do not count. An interval does not run from one day into the next: each day of a dog is scored by itself. | `IntervalScoring.keep`, `minuteOf` |
+| A43 | **Two crosses of a dog at the same minute** (two judges at one crossing) are in one interval, so one of them is kept, the higher. By blocks it was so already. | `IntervalScoring.keep` |
+| A44 | **When two choices give the same total, the later cross is kept**, in both ways of scoring: the note says "highest score with the latest time" of blocks, and the same is done for intervals (35 at 7:07 and 35 at 7:09 keeps 7:09). By blocks this is new: the cross entered first was marked until now. It changes which of two equal crosses reads "Yes" under Counted, and nothing else: the totals are the same, and ties between dogs are broken by the last crossing whether it counted or not (Q31). A hunt scored before keeps its marks until one of its days is scored again. | `DailyScore.beats`, `IntervalScoring.keep` |
+| A45 | The choice **can be corrected after crosses are entered**, on Edit hunt. "When the operator is setting up the new hunt" is when it is meant to be made; a hunt set up the wrong way must not have to be typed in again. Every day of every dog is then scored again; the crosses keep their points, times and judges. Before anything is saved the page lists each dog's day whose speed and drive changes, with the figure before and after, and a backup named "before time scoring change" is written first. A hunt without crosses is saved without the question. | `HuntService.editHunt`, `DogService.rescoreTimes`, `EditHunt.jsx` |
+| A46 | **Changing the minutes scores every day again too.** Until now other minutes applied to crosses entered from then on, and the crosses already saved stayed in the blocks they had, so a day could end up scored partly one way and partly the other (F48). Which crosses count belongs to the hunt as a whole. The same question and backup as for A45. | `HuntEntity.timesScoredLike`, `HuntService.editHunt` |
+| A47 | Intervals are **a rule of crosses**, like blocks: speed and drive, and endurance through it. Hunting and trailing scores count in full whatever their time (Q40). Stakes, pack scoring and the points of a cross are not touched: the rule only chooses among the points that were entered. | `DailyScore` |
+| A48 | By intervals **the start time of a day decides nothing** about which crosses count. It is still set with the first cross, no cross can be before it, and it is printed; correcting it changes no score, and the page says so. | `DogService.changeStartTime`, `lib/hunt.js` |
+| A49 | **Why a cross does not count** is said on the Scores page: by blocks the block it lost ("No, block 3"), by intervals the kept cross or two crosses of the dog it is less than the minutes from ("No, 07:04 and 07:10 kept"). Every cross that is left out is close to one that is kept; a test checks it. The printed sheets say Counted yes or no, as before; the column of the scores dataset that numbers the block, called Interval until now, is called **Block** and is empty by intervals. | `ViewScores.jsx`, `ReportDatasetService` |
+| A50 | **The boxes of the sheets are called boxes.** The report builder said "Blocks" for the box drawn around the text (Q53, A40), three days before the hunts' note used the word for a way of scoring. The setting is called Boxes now; saved sheets are not affected. | `ReportBuilder.jsx` |
+
+Not asked and **not built**: a sheet that prints, for a hunt scored by intervals, which kept crosses put
+each other cross out (the Scores page shows it, cross by cross); and the same hunt shown both ways side
+by side (Edit hunt shows the difference before a change, dog and day by dog and day).
 
 From 2026-12-23, the four notes (Q50 to Q53 above). The notes said what is wanted; these are the choices
 of the build, **built on an assumption** and listed to the author with the summary of the work. A36 and
@@ -366,6 +407,9 @@ single point. They stand as built.
 | F44 | The judges of a hunt were still there in the next one, although Create a hunt and the guide said a new hunt clears them. | A new hunt deletes the judges with the dogs, scores and scratches (Q51, A35). |
 | F45 | The Daily score sheet printed 0 for every total of a scratched dog, so what the dog had scored could not be read from the sheet that lists every dog. | The sheet, and All dogs, all days, print what the dog earned, with the scratch beside it; the placings are unchanged (Q52, A36). |
 | F46 | The sheets were set in a thin dark grey at a size that was hard to read on paper, every heading had the same pale background, and nothing was boxed as on the sheets the hunts are used to. | Black type a step larger and heavier, headings in colour with one each for Hunting, Trailing, Speed and drive and Endurance, blocks on five sheets, and a Report options page for the size and the colours (Q53, A37 to A40). |
+| F47 | A hunt run by the National Rules, with one score kept in any interval of the minutes, could not be scored: the program only knew blocks counted from the start time. | Time scoring is a setting of the hunt, Blocks or Intervals; by intervals each dog's day keeps the crosses that give its highest total, worked out exactly (Q54 to Q56, A41 to A44). |
+| F48 | Other minutes on Edit hunt applied to crosses entered from then on. The crosses already saved kept their old block numbers and new crosses of the same day got new ones, so one day could be scored partly by blocks of 5 and partly by blocks of 10, with block numbers that meant two things. | A change of the time scoring, the minutes included, scores every day of every dog again, after a list of what changes and a backup (A45, A46). |
+| F49 | The pages called the block length the "scoring interval", the hunts' word for the other way of scoring, and the report builder called the boxes of a sheet "blocks". | Time scoring, Block length or Interval length, "No, block 3" on the Scores page, the Block column of the scores dataset, Boxes in the report builder (A49, A50). |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 

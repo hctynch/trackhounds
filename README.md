@@ -133,7 +133,7 @@ opens the in-app guide, including where this installation keeps its data.
 
 #### Home
 
-The dashboard for the current hunt: how many dogs and judges are registered, the stake and point interval, and the
+The dashboard for the current hunt: how many dogs and judges are registered, the stake and the time scoring, and the
 overall and daily standings (the grand total, and each day ranked by speed and drive). A dual hunt adds a `Both stakes / All age / Derby`
 switch, and dogs are tagged with their stake whenever the list mixes stakes. `Edit hunt` and `New hunt` live in the page header.
 Creating a new hunt clears the current one: its dogs, judges, scores, scratches and awards. A dog's number gives its
@@ -145,6 +145,25 @@ change before anything is saved, writes a backup first, and leaves points a judg
 Endurance adds 10 % of a day's speed and drive on day 1 and 20 % on day 2; for days 3 and 4 the hunt sets the
 percentage itself (30 and 40 unless changed), when it is created or later on `Edit hunt`, where a change adds the total
 of every dog up again.
+
+The hunt also says how the times of the crosses are scored, under `Time scoring`: by **blocks** or by **intervals**,
+with the minutes (normally 5).
+
+- **Blocks**: each day is cut into blocks of those minutes from its start time. With 5 minutes and a start at 7:00 the
+  blocks are 7:00 to 7:04, 7:05 to 7:09, and so on. A dog keeps its highest cross in each block; of two equal ones, the
+  later. A 35 at 7:04 and a 35 at 7:05 both count, because they are in two blocks.
+- **Intervals**: a dog keeps one cross in any stretch of those minutes, wherever it falls. A cross kept at 7:07 is the
+  only one kept from 7:03 to 7:11; the next can be kept at 7:12. The program keeps the crosses that give the dog its
+  highest total for the day, which sometimes means dropping a high cross for two lower ones either side of it: with 35
+  at 7:07, 20 at 7:04 and 20 at 7:10, the two of 20 are kept (40), not the 35. The answer is worked out exactly, every
+  time a cross of that dog and day is entered, corrected or deleted.
+
+Blocks never give a dog less than intervals do. The choice is made when the hunt is created and can be corrected on
+`Edit hunt`, as can the minutes: every day of the hunt is then scored again. The crosses keep the points they were
+entered with; which of them count is decided again. The page lists each dog's day whose speed and drive would change
+before anything is saved, and writes a backup first.
+
+![The question before a hunt goes from blocks to intervals](docs/screenshots/time-scoring-change.png)
 
 #### Dogs
 
@@ -183,10 +202,14 @@ and **Judge list** prints the judges on their own, without scores.
   time, the judge, the dog and the points; Enter moves from box to box and saves. The scores of the day are listed
   beside the form, where each can be corrected or deleted. Every score counts in full and goes on the dog's grand total.
 - **View scores**: the crosses of a day with their dogs grouped under them, 50 to a page, opening on the latest day
-  scored. Filterable by day, judge, dog or stake, with whether each score counted. A cross is edited or deleted as a
-  whole, and the list comes back to the same day and page afterwards.
+  scored. Filterable by day, judge, dog or stake, with whether each score counted. A score that did not count says why:
+  by blocks, the block it lost to a higher cross (`No, block 3`); by intervals, the kept cross or two crosses of the dog
+  it is too close to (`No, 07:04 and 07:10 kept`). A cross is edited or deleted as a whole, and the list comes back to
+  the same day and page afterwards.
 
 ![Scores grouped by cross](docs/screenshots/scores.png)
+
+![The scores of a hunt scored by intervals](docs/screenshots/scores-intervals.png)
 
 ![Entering a cross](docs/screenshots/score-entry.png)
 
@@ -232,7 +255,7 @@ the totals it earned, with the scratch beside them. A dog entered as a One Day O
 beside its name on every sheet.
 
 The sheets are set in black type with headings in colour: Hunting, Trailing, Speed and drive and Endurance each have
-a colour of their own, and the hunt is named in a band under the title. Some sheets are set in blocks: a box around
+a colour of their own, and the hunt is named in a band under the title. Some sheets are set in boxes: a box around
 every cell on the Daily score sheet and All dogs, all days, and around the place on Grand total points and the daily
 sheets. `Report options` on the Reports page sets the size of the text (Smaller, Standard, Larger) and the five
 colours, from a row of colours or a colour code of your own, with a sample sheet that follows as you choose. The
@@ -240,7 +263,7 @@ options are kept with the application (`report-style.json` in the data folder) a
 
 `New report` opens the **report builder**: choose the rows (dogs, scores, hunting and trailing scores, scratches, judges, awards or unregistered dogs in crosses), tick the columns in
 print order, decide which filters are fixed and which are asked when the sheet is opened (day, stake, number of rows,
-a dog or a judge), a sort and a title, whether the page is turned sideways, whether the type is smaller and whether the sheet is set in blocks, and watch the sheet in the live preview. Saved reports appear under
+a dog or a judge), a sort and a title, whether the page is turned sideways, whether the type is smaller and whether the sheet is set in boxes, and watch the sheet in the live preview. Saved reports appear under
 `Custom reports` and survive a new hunt. Every built-in sheet has a `Customise` button that opens the builder with
 that sheet filled in.
 

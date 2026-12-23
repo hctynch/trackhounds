@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { LuCircle, LuCircleCheck, LuFolderInput, LuPencil, LuPlus, LuTrophy, LuUsb } from 'react-icons/lu';
 import { Link, useNavigate } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
-import { dayOptions, endurancePercent, huntLocation, isDualHunt, showsStake, STAKE_VIEWS } from '../lib/hunt';
+import { dayOptions, endurancePercent, huntLocation, isDualHunt, showsStake, STAKE_VIEWS, timeScoringLabel } from '../lib/hunt';
 import DataService from '../services/DataService';
 import DogService from '../services/DogService';
 import JudgeService from '../services/JudgeService';
@@ -314,7 +314,7 @@ function Home() {
         <Fact label="Dogs registered" value={dogTotal} />
         <Fact label="Judges" value={judgeTotal} />
         <Fact label="Stake" value={STAKE_LABELS[hunt?.stake] || 'Not set'} />
-        <Fact label="Scoring interval" value={`${hunt?.huntInterval ?? 0} min`} />
+        <Fact label="Time scoring" value={timeScoringLabel(hunt)} />
         <Fact label={hunt?.packScoring ? 'Pack scoring' : 'Point step'} value={hunt?.packScoring ? `${hunt.firstDogPoints} to ${hunt.packMinimumPoints}` : (hunt?.pointStep ?? 5)} />
       </Panel>
 

@@ -24,6 +24,7 @@ import com.trackhounds.trackhounds.Dto.CategoryPoints;
 import com.trackhounds.trackhounds.Dto.CrossScore;
 import com.trackhounds.trackhounds.Dto.DogSummary;
 import com.trackhounds.trackhounds.Dto.ScoreDto;
+import com.trackhounds.trackhounds.Dto.TimeScoringChange;
 import com.trackhounds.trackhounds.Entity.CrossEntity;
 import com.trackhounds.trackhounds.Entity.DailyScore;
 import com.trackhounds.trackhounds.Entity.Days;
@@ -515,6 +516,62 @@ public class DogService {
     }
   }
 
+  /**
+   * What scoring the times of the crosses as the given hunt does would change
+   * in the days already scored. Nothing is changed.
+   *
+   * @param rules the hunt with the time scoring to follow: blocks or
+   *              intervals, and the minutes
+   * @return the days of dogs that hold crosses, and the ones whose speed and
+   *         drive would come out different
+   */
+  public TimeScoringChange previewTimeScoring(HuntEntity rules) {
+    return scoreTimes(rules, false);
+  }
+
+  /**
+   * Score every day of every dog again under the time scoring of the hunt as
+   * given, and add the totals up again. Called when the hunt goes from blocks
+   * to intervals or back, or takes other minutes. The crosses keep the points
+   * they were entered with; what changes is which of them count.
+   *
+   * @param rules the hunt with the time scoring to follow
+   * @return what changed
+   */
+  public TimeScoringChange rescoreTimes(HuntEntity rules) {
+    TimeScoringChange change = scoreTimes(rules, true);
+    refreshAllPoints(rules);
+    return change;
+  }
+
+  private TimeScoringChange scoreTimes(HuntEntity rules, boolean write) {
+    int minutes = rules.getHuntInterval();
+    boolean byIntervals = rules.isIntervalScoring();
+    int dogDays = 0;
+    List<TimeScoringChange.DayChange> changes = new ArrayList<>();
+    for (DogEntity dog : dogRepository.findAll()) {
+      for (DailyScore dailyScore : dog.getScores()) {
+        if (dailyScore.getScores().isEmpty()) {
+          continue;
+        }
+        dogDays++;
+        LocalTime startTime = dailyScore.getDay().getStartTime();
+        int before = dailyScore.getDailyScore();
+        int after = dailyScore.speedAndDriveUnder(startTime, minutes, byIntervals);
+        if (write) {
+          dailyScore.rebucket(startTime, minutes, byIntervals);
+          dailyScoreRepository.save(dailyScore);
+        }
+        if (before != after) {
+          changes.add(new TimeScoringChange.DayChange(dog.getNumber(), dog.getName(), dailyScore.getDay().getDay(), before, after));
+        }
+      }
+    }
+    changes.sort(Comparator.comparingInt(TimeScoringChange.DayChange::day)
+        .thenComparing(TimeScoringChange.DayChange::dogNumber, DogEntity.NUMBER_ORDER));
+    return new TimeScoringChange(dogDays, List.copyOf(changes));
+  }
+
   /** {@link #refreshPoints(DogEntity)} for a dog known by its number; nothing happens when it is not registered. */
   public void refreshPoints(String dogNumber) {
     if (dogNumber != null) {
@@ -741,7 +798,7 @@ public class DogService {
 
   /**
    * Store the dogs of a checked cross: one score per dog, in crossing order,
-   * each added to the dog's day and counted or not by the scoring interval.
+   * each added to the dog's day and counted or not by the hunt's time scoring.
    */
   private void writeScores(CrossEntity cross, ScoreDto score, CheckedCross checked) {
     LocalTime startTime = checked.startTime();
@@ -749,10 +806,11 @@ public class DogService {
     if (day.getStartTime() == null)
       day.setStartTime(startTime);
     day = daysRepository.save(day);
-    // The scoring interval (minutes) is a property of the hunt, not of the cross.
-    // The value sent with the cross is only used when no hunt exists (unit tests).
+    // How the times are scored (blocks or intervals, and the minutes) is a property of the hunt,
+    // not of the cross. The value sent with the cross is only used when no hunt exists (unit tests).
     List<HuntEntity> hunts = huntRepository.findAll();
     int scoringInterval = hunts.isEmpty() ? score.getInterval() : hunts.get(0).getHuntInterval();
+    boolean byIntervals = !hunts.isEmpty() && hunts.get(0).isIntervalScoring();
     // A cross can hold nothing but a number that is not registered: then there is no dog to score.
     int scored = score.getDogNumbers() == null ? 0 : score.getDogNumbers().length;
     for (int i = 0; i < scored; i++) {
@@ -770,7 +828,7 @@ public class DogService {
       s.setCrossId(cross.getId());
       s.setCrossPosition(i);
       s = scoreRepository.save(s);
-      dailyScore.addScore(s, startTime, scoringInterval);
+      dailyScore.addScore(s, startTime, scoringInterval, byIntervals);
       scoreRepository.save(s);
       dailyScoreRepository.save(dailyScore);
       dog.setPoints(calculateTotalPoints(dog));
@@ -1157,8 +1215,9 @@ public class DogService {
 
   /**
    * Correct a day's start time after crosses have been entered. Every cross of
-   * that day is re-sorted into scoring intervals from the new time and the
-   * dogs' points are recalculated.
+   * that day is sorted into blocks again from the new time and the dogs'
+   * points are recalculated. In a hunt scored by intervals the start time does
+   * not decide which crosses count, so only the time itself changes.
    *
    * @param day       hunt day
    * @param startTime new start time
@@ -1180,8 +1239,10 @@ public class DogService {
     daysRepository.save(days);
     List<HuntEntity> hunts = huntRepository.findAll();
     int scoringInterval = hunts.isEmpty() ? 0 : hunts.get(0).getHuntInterval();
+    // By intervals the start time decides nothing: the same crosses count as before.
+    boolean byIntervals = !hunts.isEmpty() && hunts.get(0).isIntervalScoring();
     for (DailyScore dailyScore : dailyScoreRepository.findAllByDayDay(day)) {
-      dailyScore.rebucket(startTime, scoringInterval);
+      dailyScore.rebucket(startTime, scoringInterval, byIntervals);
       dailyScoreRepository.save(dailyScore);
       DogEntity dog = dailyScore.getDog();
       if (dog != null) {

@@ -43,13 +43,21 @@ public class HuntEntity {
      */
     private StakeType stake;
     /**
-     * The interval of the hunt.
-     */
-    /**
-     * Scoring interval in minutes. Counted from the day's start time, only a
-     * dog's highest cross within each interval is scored.
+     * The minutes the times of the crosses are scored with: the length of a
+     * block, or of an interval when {@link #intervalScoring} is on. With 0
+     * every cross counts.
      */
     private int huntInterval;
+    /**
+     * How the times of the crosses are scored. Off, by blocks: each day is cut
+     * into blocks of {@link #huntInterval} minutes from its start time, and a
+     * dog keeps its highest cross in each block. On, by intervals: a dog keeps
+     * one cross in any stretch of those minutes, wherever it falls, and the
+     * crosses kept are the ones that give the dog its highest total for the
+     * day ({@link IntervalScoring}).
+     */
+    @org.hibernate.annotations.ColumnDefault("0")
+    private boolean intervalScoring = false;
     /**
      * Points deducted for each following dog in a cross (the first dog gets the
      * first-dog points entered with the cross). Normally 5, but set per hunt.
@@ -181,6 +189,14 @@ public class HuntEntity {
             return evenNumbersDerby == other.evenNumbersDerby;
         }
         return java.util.Arrays.equals(stakeRange, other.stakeRange) && java.util.Arrays.equals(stakeTypeRange, other.stakeTypeRange);
+    }
+
+    /**
+     * Whether this hunt scores the times of its crosses as another does: both
+     * by blocks or both by intervals, with the same minutes.
+     */
+    public boolean timesScoredLike(HuntEntity other) {
+        return intervalScoring == other.intervalScoring && huntInterval == other.huntInterval;
     }
 
     /** The highest percentage the endurance of a day can be set to. */

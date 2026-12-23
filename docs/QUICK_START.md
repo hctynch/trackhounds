@@ -26,7 +26,7 @@ Home → **Create a hunt**.
 | City, state      | Where the hunt is held. Printed at the top of every report as the location.                   |
 | President, Master of Hounds | Printed on the hunt summary.                                                       |
 | Days             | 1 to 4. Reports and the score entry only offer these days.                                    |
-| Scoring interval | Minutes. Counted from the day's start time, only a dog's highest cross per interval is scored. |
+| Time scoring     | **Blocks** or **Intervals**, and the minutes (normally 5). **Blocks**: each day is cut into blocks of those minutes from its start time (7:00 to 7:04, 7:05 to 7:09, and so on), and a dog keeps its highest cross in each block. **Intervals**: a dog keeps one cross in any stretch of those minutes, wherever it falls (a cross kept at 7:07 is the only one kept from 7:03 to 7:11), and the program keeps the crosses that give the dog its highest total for the day. Blocks never give a dog less than intervals do. With 0 minutes every cross counts. |
 | First-dog points | Points for the first dog in a cross (normally 35).                                            |
 | Point step       | How many points fewer each following dog gets (normally 5).                                   |
 | Scoring method   | **Standard**: points count down to zero (35, 30, 25, 20, 15, 10, 5, 0). **Pack scoring**: points stop at the minimum (normally 15) and every dog after that also gets it (35, 30, 25, 20, 15, 15, 15). |
@@ -90,10 +90,11 @@ owner and no scores.
 
 ### 4. Enter the first cross and set the start time
 
-**Scores → Enter scores**. Pick the day and type the day's start time with the first cross; every
-later cross that day is scored in intervals from it. Times can be typed without the colon: `0600`
+**Scores → Enter scores**. Pick the day and type the day's start time with the first cross; in a
+hunt scored by blocks, every later cross that day falls into a block counted from it. Times can be typed without the colon: `0600`
 and `06:00` are the same time, and so are `1300` and `13:00`. If the start time turns out to be wrong, use
-**Change start time**: the day's crosses are re-sorted and every dog's points are recalculated.
+**Change start time**: by blocks, the day's crosses are sorted into blocks again and every dog's points
+are recalculated. By intervals the start time does not decide which crosses count.
 
 ### 5. Enter each cross
 
@@ -129,7 +130,7 @@ form and the day, then type the time, the judge, the dog and the points.
 - The scores of the chosen day are listed beside the form, the one entered last on top. The pencil
   opens a score to correct it (any part of it, also whether it is hunting or trailing); the bin
   deletes it.
-- Every score counts in full, whatever its time: the scoring interval is a rule of crosses only.
+- Every score counts in full, whatever its time: blocks and intervals are a rule of crosses only.
 
 ![Entering a hunting score](screenshots/hunting-trailing.png)
 
@@ -178,7 +179,7 @@ sheet, on the hunt summary, under the placings on **Grand total points**, and be
 | Judge list                | The judges in number order: number and name, and the member PIN when one is entered. No scores. |
 | Scores for one dog/judge  | Every cross, and whether it counted, for checking a query.                             |
 | Hunting and trailing scores | Every hunting and trailing score with its time, dog, judge and points, for one day or all of them: the list to check against the judges' cards. |
-| Custom reports            | Your own sheets from the report builder (**New report**, or **Customise** on any sheet). A sheet can be set in blocks there: a box around every cell, or around the place only. |
+| Custom reports            | Your own sheets from the report builder (**New report**, or **Customise** on any sheet). A sheet can be set in boxes there: a box around every cell, or around the place only. |
 
 ![The hunt summary](screenshots/report-hunt-summary.png)
 
@@ -247,12 +248,13 @@ empty: no dogs, judges, scores, scratches or awards. Report options and your own
 | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | A wrong cross          | **View scores** shows one day at a time, 50 crosses to a page, and opens on the latest day scored: choose the day, or type the dog or judge number, to find the cross. **Edit** on the cross: correct its day, time, judge, dogs or points and save. To take one dog out, empty its row. **Delete** removes the whole cross. Points are recalculated for every dog. |
 | A dog number nobody knows | A number in a cross that is not registered and was skipped has no points. **Judges** lists these crosses beside each judge, and **Reports → Unregistered dogs in crosses** prints them. When the judge has said which dog it was, click the cross on the Judges page: it opens with the number back in its row. Type the right number over it, or **Register dog** if the dog only was not registered, or empty the row if no dog was there, and save. The dog gets the points of its place and the cross leaves the list. Registering the dog on Add dogs does not score it: open the cross and save it once. |
-| A wrong start time     | **Enter scores → Change start time**. The day's crosses are re-sorted into intervals from the new time. |
+| A wrong start time     | **Enter scores → Change start time**. By blocks, the day's crosses are sorted into blocks again from the new time. By intervals only the time changes: the same crosses count. |
+| Blocks instead of intervals, or the wrong minutes | Home → **Edit hunt** → choose **Blocks** or **Intervals** under Time scoring, or correct the minutes, and save. Every day of the hunt is scored again: the crosses keep their points, and which of them count is decided again. Before anything is saved you are shown each dog's day whose speed and drive changes, with the figure before and after, and a backup named "before time scoring change" is written first. |
 | A wrong dog number     | **All dogs** → edit the dog → change the number. Its scores and scratches move with it.                 |
 | Scratched by mistake   | **Scratch sheet** → remove the scratch. The dog's totals and place come back.                           |
 | A wrong hunting or trailing score | **Hunting and trailing** → find it in the list of its day (type the dog number in the search) → the pencil corrects it, the bin deletes it. The dog's total is recalculated. |
 | Wrong number ranges, or evens and odds the wrong way round | Home → **Edit hunt** → correct the ranges, turn the evens and odds round, or go from one to the other, and save. Every registered dog takes the stake of its number, and in a dual hunt the crosses already saved are scored again on the right ladders. Before anything is saved you are shown which dogs move and which crosses change, and a backup named "before stake change" is written first. Points a judge typed in by hand stay as typed; they are listed afterwards with a link to each cross. Changing the stake of the hunt itself (to or from dual) does the same. |
-| Other wrong hunt settings | Home → **Edit hunt**. The scoring interval, first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. The endurance percentage of day 3 or 4 is different: changing it adds the total of every dog up again, and the crosses stay as they were entered. |
+| Other wrong hunt settings | Home → **Edit hunt**. The first-dog points, point step and scoring method apply to crosses entered from then on; crosses already saved keep their points. The endurance percentage of day 3 or 4 is different: changing it adds the total of every dog up again, and the crosses stay as they were entered. |
 | Wrong dog details      | **All dogs** → edit the dog (name, registration number, stake, One Day Option, owner, sire, dam).        |
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
@@ -271,13 +273,34 @@ Correcting the number ranges says what it will change before it is saved:
 
 ![Correcting the number ranges](screenshots/stake-change.png)
 
+Going from blocks to intervals, or back, or to other minutes, does the same: it lists each dog's day
+whose speed and drive would change, and nothing is saved until you say so.
+
+![Going from blocks to intervals](screenshots/time-scoring-change.png)
+
 ## How points are worked out
 
 - Each cross awards the first dog the first-dog points and every following dog the point step less,
   down to zero. With **pack scoring** the points stop at the hunt's minimum (normally 15) and every
   dog after that also receives the minimum.
-- Within each scoring interval from the day's start time, only a dog's highest cross counts. The
-  **Scores for one dog** report shows every cross and whether it counted.
+- Which crosses count is the hunt's **time scoring**, with its minutes (normally 5).
+  - By **blocks**, each day is cut into blocks from its start time: 7:00 to 7:04, 7:05 to 7:09, and
+    so on for a start at 7:00. A dog keeps its highest cross in each block, and of two equal ones the
+    later. What a dog scored in one block has no bearing on the next: a 35 at 7:04 and a 35 at 7:05
+    both count.
+  - By **intervals**, a dog keeps one cross in any stretch of those minutes, wherever it falls. A
+    cross kept at 7:07 is the only one kept from 7:03 to 7:11, and the next can be kept at 7:12. The
+    program keeps the crosses that give the dog its highest total for the day, and that can mean
+    dropping a high cross for two lower ones either side of it: with 35 at 7:07, 20 at 7:04 and 20
+    at 7:10, the two of 20 are kept, 40 points instead of 35. Of two choices with the same total,
+    the one with the later cross is kept.
+  - Blocks never give a dog less than intervals do.
+  - **View scores** says of every cross that did not count why: the block it lost, or the kept
+    crosses it is too close to. The **Scores for one dog** report shows every cross and whether it
+    counted.
+
+  ![The scores of a hunt scored by intervals](screenshots/scores-intervals.png)
+
 - **Speed and drive** for a day is the sum of the counted crosses. **Endurance** adds a share of it:
   10 % on day 1, 20 % on day 2, and on days 3 and 4 the percentage the hunt sets (30 % and 40 %
   unless it was changed when the hunt was created, or later on **Edit hunt**). Nothing is rounded:

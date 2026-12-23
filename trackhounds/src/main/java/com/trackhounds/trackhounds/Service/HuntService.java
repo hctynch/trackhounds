@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.trackhounds.trackhounds.Dto.StakeChange;
+import com.trackhounds.trackhounds.Dto.TimeScoringChange;
 import com.trackhounds.trackhounds.Entity.HuntEntity;
 import com.trackhounds.trackhounds.Exception.TrackHoundsAPIException;
 import com.trackhounds.trackhounds.Repository.HuntRepository;
@@ -52,7 +53,7 @@ public class HuntService {
             errs.put("title", "Title cannot be empty.");
         }
         if (hunt.getHuntInterval() < 0) {
-            errs.put("interval", "Interval cannot be negative.");
+            errs.put("interval", "The minutes cannot be negative.");
         }
         if (hunt.getPointStep() < 0) {
             errs.put("pointStep", "The point step cannot be negative.");
@@ -151,14 +152,36 @@ public class HuntService {
     }
 
     /**
+     * What saving these values would do to the days already scored when they
+     * change how the times of the crosses are scored (blocks or intervals, or
+     * the minutes): the days of dogs whose speed and drive comes out
+     * different. Nothing is changed. The page shows this before the hunt is
+     * saved.
+     *
+     * @param entity the hunt as it would be saved
+     * @throws TrackHoundsAPIException if the values would be refused on saving
+     * @return the changes; nothing when the time scoring stays as it is
+     */
+    public TimeScoringChange previewTimeScoring(HuntEntity entity) {
+        checkEdit(entity);
+        if (huntRepository.findAll().get(0).timesScoredLike(entity)) {
+            return TimeScoringChange.NONE;
+        }
+        return dogService.previewTimeScoring(entity);
+    }
+
+    /**
      * Update the current hunt. When the number ranges or the stake of the hunt
      * change, or the hunt goes from number ranges to evens and odds or back, the
      * registered dogs take the stake of their number and the saved
      * crosses they are in are scored again ({@link StakeChangeService}). When
-     * the endurance percentage of a day changes, the total of every dog is added
-     * up again: endurance is worked out from the days' speed and drive, not
-     * stored with a cross. Every other setting only applies to what is entered
-     * from now on.
+     * the time scoring changes (blocks or intervals, or the minutes), every day
+     * of every dog is scored again: which crosses count belongs to the hunt as
+     * a whole, and a hunt with some days on one rule and some on another is
+     * right under neither. When the endurance percentage of a day changes, the
+     * total of every dog is added up again: endurance is worked out from the
+     * days' speed and drive, not stored with a cross. Every other setting only
+     * applies to what is entered from now on.
      *
      * @param entity the hunt with its new values
      * @throws TrackHoundsAPIException if the edited fields are invalid
@@ -172,7 +195,9 @@ public class HuntService {
         hunt.setTitle(entity.getTitle());
         hunt.setDates(entity.getDates());
         hunt.setStake(entity.getStake());
+        boolean timesChanged = !hunt.timesScoredLike(entity);
         hunt.setHuntInterval(entity.getHuntInterval());
+        hunt.setIntervalScoring(entity.isIntervalScoring());
         hunt.setPointStep(entity.getPointStep());
         hunt.setFirstDogPoints(entity.getFirstDogPoints());
         hunt.setHuntDays(entity.getHuntDays());
@@ -191,7 +216,11 @@ public class HuntService {
         hunt.setStakesByEvenOdd(entity.isStakesByEvenOdd());
         hunt.setEvenNumbersDerby(entity.isEvenNumbersDerby());
         HuntEntity saved = huntRepository.save(hunt);
-        if (enduranceChanged) {
+        if (timesChanged) {
+            // After the stake change above, so the points it rewrote are the ones the days are
+            // scored on. Every total is added up again with it, under the new percentages too.
+            dogService.rescoreTimes(saved);
+        } else if (enduranceChanged) {
             // After the stake change above, which adds its dogs up under the percentages as they were.
             dogService.refreshAllPoints(saved);
         }
@@ -207,7 +236,7 @@ public class HuntService {
             errs.put("title", "Title cannot be empty.");
         }
         if (entity.getHuntInterval() < 0) {
-            errs.put("interval", "Interval must be greater than 0.");
+            errs.put("interval", "The minutes cannot be negative.");
         }
         if (entity.getPointStep() < 0) {
             errs.put("pointStep", "The point step cannot be negative.");

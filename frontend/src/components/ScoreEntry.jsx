@@ -4,7 +4,7 @@ import { LuPencil, LuPlus, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useHunt } from '../hooks/useHunt';
 import { crossEntries, listNumbers } from '../lib/crosses';
-import { dayOptions, ladderPoints, lowestCrossPoints, showsStake, stakeForNumber, stakeSourceHint } from '../lib/hunt';
+import { dayOptions, ladderPoints, lowestCrossPoints, notCountedReason, showsStake, stakeForNumber, stakeSourceHint, startTimeEffect, timeScoringLabel, timeScoringReminder } from '../lib/hunt';
 import { TIME_HELP, formatTime, parseTime } from '../lib/time';
 import DogService from '../services/DogService';
 import {
@@ -60,7 +60,7 @@ function CrossDogs({ cross, hunt }) {
           <span
             key={entry.key}
             className={`inline-flex items-center gap-1 ${entry.counted ? '' : 'text-ink-faint'}`}
-            title={`${entry.dogName ? `${entry.dogName}. ` : ''}${entry.counted ? 'Counted' : 'Not counted: a higher cross in the same interval'}`}
+            title={`${entry.dogName ? `${entry.dogName}. ` : ''}${entry.counted ? 'Counted' : `Not counted: ${notCountedReason(hunt)}`}`}
           >
             {entry.dogNumber}
             {showsStake(hunt, entry.stake) && <StakeBadge stake={entry.stake} />}
@@ -97,6 +97,7 @@ function ScoreEntry({ crossId }) {
   const { hunt, loading: huntLoading } = useHunt();
   const huntExists = Boolean(hunt);
   const huntType = hunt?.stake || 'ALL_AGE';
+  // Sent with a cross for a server without a hunt; with one, the server scores by the hunt's own time scoring.
   const scoringInterval = hunt?.huntInterval ?? 0;
   const lowest = lowestCrossPoints(hunt);
   const editing = Boolean(crossId);
@@ -512,7 +513,7 @@ function ScoreEntry({ crossId }) {
       scores: included.map(pointsOf),
       unregisteredNumbers: setAside.map((entry) => entry.number),
       unregisteredPositions: setAside.map((entry) => entry.position),
-      // Buckets use the hunt's scoring interval; the server reads it from the hunt.
+      // The server scores by the hunt's time scoring (blocks or intervals, and the minutes).
       interval: scoringInterval,
     };
     const result = editing ? await DogService.updateCross(crossId, cross) : await DogService.postCross(cross);
@@ -617,7 +618,7 @@ function ScoreEntry({ crossId }) {
     if (typeof result === 'string') {
       setStartTime(formatTime(result));
       setChangingStart(false);
-      toast.success(`Day ${selectedDay} now starts at ${formatTime(result)}. Crosses were re-sorted into scoring intervals.`);
+      toast.success(`Day ${selectedDay} now starts at ${formatTime(result)}. ${hunt?.intervalScoring ? 'By intervals the same crosses count as before.' : 'The crosses were sorted into blocks again.'}`);
       setRefreshTick((tick) => tick + 1);
       return;
     }
@@ -767,7 +768,7 @@ function ScoreEntry({ crossId }) {
             </div>
             <div className="flex flex-col gap-1 text-small text-ink-muted">
               <p>
-                Scoring interval: <span className="tabular text-ink">{scoringInterval} min</span>. Only a dog&apos;s highest cross in each interval counts.
+                Time scoring: <span className="tabular text-ink">{timeScoringLabel(hunt)}</span>. {timeScoringReminder(hunt)}
               </p>
               {hunt?.packScoring && (
                 <p>
@@ -1022,7 +1023,7 @@ function ScoreEntry({ crossId }) {
         open={changingStart}
         onClose={() => setChangingStart(false)}
         title={`Change the start time of day ${selectedDay}`}
-        description="Every cross of the day is re-sorted into scoring intervals from the new time. The new time cannot be later than the first cross."
+        description={`${startTimeEffect(hunt)} The new time cannot be later than the first cross.`}
         size="sm"
         footer={
           <>

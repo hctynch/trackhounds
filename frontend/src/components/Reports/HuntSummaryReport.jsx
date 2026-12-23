@@ -1,5 +1,5 @@
 import ReportService from '../../services/ReportService';
-import { huntLocation, ladderPreview } from '../../lib/hunt';
+import { huntLocation, ladderPreview, timeScoringLabel } from '../../lib/hunt';
 import { STAKE_LABELS } from '../ui';
 import { dogLabel } from './format';
 
@@ -29,7 +29,8 @@ const HuntSummaryReport = {
         { label: 'Master of Hounds', value: hunt.masterOfHounds },
         { label: 'Stake', value: stakeLabel(hunt.stake) },
         { label: 'Days', value: hunt.huntDays },
-        { label: 'Scoring interval', value: `${hunt.huntInterval} min` },
+        // Blocks from each day's start time, or intervals wherever the crosses fall, and the minutes.
+        { label: 'Time scoring', value: timeScoringLabel(hunt) },
         {
           label: hunt.packScoring ? 'Points (pack scoring)' : 'Points',
           value: hunt.packScoring
