@@ -6,10 +6,10 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-23 (iteration 20 is built and **not released yet**: stakes by evens and
-  odds, a new hunt that starts without the judges, a scratched dog's scores on the Daily score
-  sheet, and the look of the sheets with a Report options page; schema version 9; its assumptions
-  are A31 to A40 in the logic review. Iteration 19, the endurance percentage of days 3 and 4 as a
+- Last updated: 2026-12-23 (iteration 20, stakes by evens and odds, a new hunt that starts without
+  the judges, a scratched dog's scores on the Daily score sheet, and the look of the sheets with a
+  Report options page, is released as `v3.7.0`, and the released jar was started as a last check;
+  schema version 9; its assumptions are A31 to A40 in the logic review. Iteration 19, the endurance percentage of days 3 and 4 as a
   setting of the hunt, is released as `v3.6.0`, and the released jar was started as a last check;
   schema version 8; its assumptions are A26 to A30 in the logic review. Iterations 17
   and 18 are released together as `v3.5.0`, and the
@@ -1898,6 +1898,37 @@ answered: "It looks good to me, go ahead." The release is `v3.7.0`: schema versi
 assumptions stand as built. The whole numbers were not taken up, so the totals print exactly, as
 before.
 
+Released as `v3.7.0` (2026-12-23):
+
+- The iteration is one commit, `d0bb451`; Build and Test passed on it before the tag was pushed.
+- Build and Release published the installer `TrackHounds-3.7.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release, which is what Check for updates looks at.
+- The released jar was downloaded and started the same day. It reports 3.7.0. On a copy of the
+  sample hunt as the released 3.6.0 had left it (schema version 8) it wrote a backup and applied
+  version 9; the hunt is on its number ranges, every dog has the stake it had, the 8 judges are
+  there, and all 48 totals and placings are the ones 3.5.0 and 3.6.0 showed for that file. The
+  three scratched dogs stand on 0 with what they earned beside it (66, 516 and 1034.5). The report
+  options answer with the usual look; a size and a colour were saved and are in
+  `report-style.json`, and a colour that is not a code was refused. Through the released server
+  the hunt was made dual by evens and odds: every dog with an even number is all age and every dog
+  with an odd number derby; set back to its ranges and one stake, every total, place and stake is
+  what it started with. A new hunt created on evens and odds left no judges and no dogs, and the
+  report options were still what was saved. A file that the build of this working tree had
+  upgraded was accepted with nothing pending, so the scripts of the release and of the working
+  tree are the same to Flyway. Its page bundle holds the switch of the hunt form, the sentence
+  about 0 and 00, the Report options page, the blocks of the builder and the warning that names
+  the judges; its stylesheet holds the print rule that keeps the colours.
+
+Still open after the release:
+
+- **Paper**: no sheet of this version has been printed on a printer, in colour or in black and
+  white, and not from the application window. The released installer and portable zip were not
+  started, only the jar.
+- **Whole numbers on the Top 40 sheet**, as the old program prints them: asked, not answered.
+- The assumptions A31 to A40. The ones most likely to need a word: the longest names take two lines
+  at the Standard size (A37), only two sheets print what a scratched dog earned (A36), and the
+  report options stay on the computer they were set on (A39).
+
 ### 💡 Ideas / parking lot
 
 - The sheets, if the author says more about them: whole numbers on Grand total points as on the old
@@ -1954,7 +1985,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.6.0 && git push origin v3.6.0       # CI builds and publishes the release (v3.6.0 was 2026-12-19)
+git tag v3.7.0 && git push origin v3.7.0       # CI builds and publishes the release (v3.7.0 was 2026-12-23)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
