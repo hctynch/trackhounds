@@ -7,7 +7,9 @@ note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
 - Last updated: 2026-12-26 (iteration 22, an updater in the program, is released as `v3.9.0`, and
-  the released jar was started as a last check: a
+  the released jar was started as a last check; `v3.9.1` follows it, with nothing changed, as the
+  version for an installed 3.9.0 to find, and the released 3.9.0 finds and downloads it; the live
+  test on the author's computer is still to come: a
   look for a new version at start-up with a notice on Home, the installer downloaded on a click and
   compared with the SHA-256 GitHub lists, and installed on a second click by a helper once the
   program has closed; 269 tests and 87 browser checks pass, the real application window and a real
@@ -2353,6 +2355,19 @@ Released as `v3.9.0` (2026-12-26):
 - What it is for: an installed 3.9.0 finds it when it starts, and two clicks download and install
   it. That is the first time the whole chain runs in one piece, from GitHub's answer to a running
   new version, and with the installer as GitHub's build made it.
+- Released the same day: its commit is `05d692f`, Build and Test passed on it before the tag, and
+  Build and Release published the three files. GitHub lists it as the latest release, with its line
+  of what is new at the head of its notes. Its jar was downloaded and started: 14 checks, none
+  failed, the same as for 3.9.0.
+- **The released 3.9.0 finds it.** The jar of 3.9.0 from GitHub, started on a scratch folder and
+  asked to check, was offered 3.9.1 with the line of what is new read from the real notes; taken
+  for an installed copy in a scratch folder, it downloaded the installer of 3.9.1 from GitHub,
+  149,201,408 bytes, and the file matched the SHA-256 GitHub lists. It was deleted afterwards and
+  not installed. 18 checks, none failed.
+- **Still to come: the live test itself**, on the author's computer: 3.9.0 installed by hand from
+  its own release page (the "latest" page leads to 3.9.1 by now), started, and the notice followed
+  through Download update and Install and restart. It is also the first look at what a `/passive`
+  run does beside the leftover 3.0.0 registration.
 
 ### ⏳ Iteration 23: dog entries by scan
 
