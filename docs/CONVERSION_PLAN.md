@@ -10,7 +10,9 @@ note anything that was learned.
   the installer has deleted the data folder since 3.0**: the program was installed into the folder its
   data is in, and jpackage's installer removes the folder of the version it replaces with everything
   in it. 3.9.2 is released, and its installer kept the files of a released 3.8.0 on GitHub's runner
-  before it was published: the program in a folder of its own,
+  before it was published; the author's installation went to it with its data untouched; 3.9.3
+  follows with nothing changed, for the author to try an update from a fixed version: the program in
+  a folder of its own,
   `%LOCALAPPDATA%\TrackHoundsProgram`, an installer that makes older versions leave what is not
   theirs, a helper that keeps nothing open, and a check in the release workflow that installs an old
   release with files in its folder and runs the new installer over it; 272 tests pass, and a trial
@@ -2593,6 +2595,15 @@ so I can run a test".
 - It changes nothing in the program: its line in `docs/WHATS_NEW.md` and this record.
 - What it is for: the first update of a real installation from a fixed version, through the new
   helper. An installed 3.9.2 is to find it, download it, install it and come back by itself as 3.9.3.
+- Released the same day: its commit is `36214f1`, Build and Test passed on it before the tag, and
+  Build and Release tried its installer over the released 3.8.0 on the runner again (the step ended
+  well, in 35 seconds) and published the three files. GitHub lists it as the latest release. Its jar
+  was downloaded and started: 14 checks, none failed.
+- **The released 3.9.2 is offered 3.9.3.** Started from its jar on a scratch folder, it showed the
+  line of what is new from the real notes and downloaded the installer of 3.9.3, 149,213,696 bytes,
+  which matched the SHA-256 GitHub lists. It was deleted afterwards and not installed. 18 checks,
+  none failed.
+- **Still to come: the author's test**, 3.9.2 to 3.9.3 on the installed copy.
 
 ### ⏳ Iteration 23: dog entries by scan
 
