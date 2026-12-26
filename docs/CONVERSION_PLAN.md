@@ -2566,6 +2566,34 @@ Still open after the release:
 - Not seen: the installer with its pages, the console window that may flash, a computer with
   nothing else on it, any computer but the author's and GitHub's runner.
 
+The author's installation taken to 3.9.2, as its logs show it (2026-12-26, read when the author asked
+for a 3.9.3 to test with):
+
+- Started again, the 3.9.0 program was offered 3.9.2, cleared the downloaded 3.9.1 away, downloaded
+  3.9.2 and had it installed. **The installer ended with 0, Windows had 3.9.2 installed in
+  `%LOCALAPPDATA%\TrackHoundsProgram`, and nothing in the data folder was touched**: the database is
+  the file of 00:23, and the five backups are there. It is the first run of the fixed installer over
+  a real installation.
+- **Then the old helper started the old program again, and that said the update was not installed.**
+  Not as A67 had it: the old launcher was still in the data folder, kept by Windows as a file
+  another program uses (the entry of 3.0.0 that was never cleared), so the helper of 3.9.0 found
+  something to start. The message was wrong; the new version was installed. Where the installer takes
+  the old launcher with it, the old helper starts nothing. Either way TrackHounds has to be started
+  from its shortcut once, which leads to the new program. Only a 3.9.0 or 3.9.1 can meet this, and
+  those were on offer for an hour and a half.
+- Started from its own folder two minutes later, after the installer had been run once more, 3.9.2
+  cleared the old program out of the data folder (the runtime, 210 files and 109 MB; the app folder,
+  4 files and 110 MB; the launcher) and found itself the latest version. Nothing else was removed.
+- Windows still lists the 3.0.0 of 2026-09-12 beside 3.9.2. The old helper's script and log are
+  still in `updates`; they are cleared after the next update.
+
+`v3.9.3`, a second version to test with (2026-12-26), asked for by the author: "Push a quick 3.9.3
+so I can run a test".
+
+- It changes nothing in the program: its line in `docs/WHATS_NEW.md` and this record.
+- What it is for: the first update of a real installation from a fixed version, through the new
+  helper. An installed 3.9.2 is to find it, download it, install it and come back by itself as 3.9.3.
+
 ### ⏳ Iteration 23: dog entries by scan
 
 Planned 2026-12-25. Nothing is built.

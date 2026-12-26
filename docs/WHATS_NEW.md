@@ -7,6 +7,10 @@ under the heading "What is new". TrackHounds shows that list in its notice about
 before a tag is pushed, add `## <version>` and a short list in plain words: what somebody at the
 score table can now do, not how it was built.
 
+## 3.9.3
+
+- Nothing changes at the score table. This version is here to try the updater on an installed 3.9.2: the notice, the download, the install, and TrackHounds coming back by itself.
+
 ## 3.9.2
 
 - **Installing a new version no longer deletes the hunt.** Every version up to 3.9.1 was installed into the folder that also holds the data, and a newer installer run over it removed that folder with everything in it: the database, the backups and the past hunts. From 3.9.2 the program has a folder of its own, and its installer leaves what an older version has in its folder. Run the 3.9.2 installer over the old version. Do not uninstall the old version first: that still removes its data.
