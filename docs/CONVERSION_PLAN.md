@@ -2345,6 +2345,15 @@ Released as `v3.9.0` (2026-12-26):
   the latest version.
 - 3.9.0 is the last version that has to be installed by hand.
 
+`v3.9.1`, the live test of the updater (2026-12-26), asked for by the author with the release
+("pushed out a 3.9.1 as a test"):
+
+- It changes nothing in the program. Its commit adds its line to `docs/WHATS_NEW.md` and this
+  record, so that the notice has something to say.
+- What it is for: an installed 3.9.0 finds it when it starts, and two clicks download and install
+  it. That is the first time the whole chain runs in one piece, from GitHub's answer to a running
+  new version, and with the installer as GitHub's build made it.
+
 ### ⏳ Iteration 23: dog entries by scan
 
 Planned 2026-12-25. Nothing is built.

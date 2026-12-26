@@ -7,6 +7,10 @@ under the heading "What is new". TrackHounds shows that list in its notice about
 before a tag is pushed, add `## <version>` and a short list in plain words: what somebody at the
 score table can now do, not how it was built.
 
+## 3.9.1
+
+- Nothing changes at the score table. This version is here so that TrackHounds 3.9.0 has an update to find: it is the first version to arrive through the updater.
+
 ## 3.9.0
 
 - **Updates from inside TrackHounds.** When a newer version is out, Home says so. One click downloads it and another installs it: TrackHounds saves a backup, closes, installs the new version and starts again.
