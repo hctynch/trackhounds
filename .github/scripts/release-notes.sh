@@ -26,11 +26,13 @@ sed "s/@VERSION@/$VERSION/g" <<'EOF'
 
 ### Download Instructions (Windows)
 
-- **Already installed?** TrackHounds 3.9.0 and later update themselves: Home says when a new version is out,
+- **Already installed?** TrackHounds 3.9.2 and later update themselves: Home says when a new version is out,
   and **Docs and help → Check for updates** asks at any time.
-- **Installer**: download `TrackHounds-@VERSION@.exe` and run it.
+- **Installer**: download `TrackHounds-@VERSION@.exe` and run it, over an older TrackHounds if there is one.
   Windows SmartScreen may warn that the publisher is unknown: click *More info* then *Run anyway*.
-  The installer upgrades an existing installation in place and keeps your data.
+  The installer replaces the program and keeps your data.
+- **Coming from 3.9.1 or earlier?** Run this installer over it. Do **not** uninstall the old version first:
+  uninstalling a version up to 3.9.1 removes its data folder with the hunt, the backups and the past hunts.
 - **Portable**: download `TrackHounds-@VERSION@-win-portable.zip`,
   extract it anywhere and run `TrackHounds\TrackHounds.exe`.
 

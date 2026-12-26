@@ -91,6 +91,7 @@ class UpdateServiceTest {
   /** The folder taken for the one TrackHounds is installed in. */
   private Path installed;
   private final List<List<String>> started = new CopyOnWriteArrayList<>();
+  private final List<Path> startedIn = new CopyOnWriteArrayList<>();
   private final List<String> closed = new CopyOnWriteArrayList<>();
   private HttpServer server;
 
@@ -147,7 +148,10 @@ class UpdateServiceTest {
   private UpdateService updater(String currentVersion) {
     properties.getUpdate().setCurrentVersion(currentVersion);
     UpdateService updater = new UpdateService(properties, buildProperties, launcher, new InstalledCopy(properties), dataService, context, mapper);
-    updater.starter = (command, directory, log) -> started.add(command);
+    updater.starter = (command, directory) -> {
+      started.add(command);
+      startedIn.add(directory);
+    };
     updater.closer = closed::add;
     updater.closeAfter = Duration.ZERO;
     return updater;
@@ -601,13 +605,17 @@ class UpdateServiceTest {
     afterDownload(updater);
     Path folder = updater.updatesDir();
     Files.writeString(folder.resolve(UpdateService.RESULT_FILE), "1603");
+    Files.writeString(folder.resolve(UpdateService.HELPER_LOG), "the log of an earlier try");
 
     Map<String, Object> installing = updater.install();
     for (int i = 0; i < 200 && closed.isEmpty(); i++) {
       Thread.sleep(10);
     }
     JsonNode note = mapper.readTree(Files.readString(folder.resolve(UpdateService.PENDING_FILE)));
-    String helper = Files.readString(folder.resolve(UpdateService.HELPER_FILE));
+    Path helperFile = UpdateService.helperFile();
+    String helper = Files.readString(helperFile);
+    Path temporary = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
+    Path usual = InstalledCopy.usualFolder(Path.of("TrackHounds.exe"), System.getenv("LOCALAPPDATA"));
     List<String> backups;
     try (Stream<Path> files = Files.list(dataService.backupsDir())) {
       backups = files.map(path -> path.getFileName().toString()).filter(name -> name.contains("before-update")).toList();
@@ -626,9 +634,14 @@ class UpdateServiceTest {
         () -> assertEquals("3.9.0", note.get("to").asText()),
         () -> assertFalse(Files.exists(folder.resolve(UpdateService.RESULT_FILE)), "the result of an earlier try is not left to be read as this one's"),
         () -> assertEquals(1, started.size()),
-        () -> assertEquals(List.of(folder.resolve(UpdateService.HELPER_FILE).toString(), String.valueOf(ProcessHandle.current().pid()),
+        () -> assertFalse(Files.exists(folder.resolve(UpdateService.HELPER_LOG)), "nor the log of an earlier try"),
+        () -> assertEquals(List.of(helperFile.toString(), String.valueOf(ProcessHandle.current().pid()),
             folder.resolve("TrackHounds-3.9.0.exe").toString(), spaces ? "PAGES" : "NAMED_FOLDER", spaces ? "-" : copy.toString(),
-            copy.resolve("TrackHounds.exe").toString(), folder.resolve(UpdateService.RESULT_FILE).toString()), started.get(0)),
+            copy.resolve("TrackHounds.exe").toString(), folder.resolve(UpdateService.RESULT_FILE).toString(), folder.resolve(UpdateService.HELPER_LOG).toString(),
+            usual == null ? "-" : usual.resolve("TrackHounds.exe").toString()), started.get(0)),
+        () -> assertEquals(temporary, helperFile.getParent(), "the helper is not written into the data folder: the installer may be clearing a folder around it"),
+        () -> assertEquals(List.of(temporary), startedIn, "and it does not work in the data folder either"),
+        () -> assertFalse(Files.exists(folder.resolve(UpdateService.HELPER_FILE))),
         () -> assertEquals(UpdateService.HELPER_SCRIPT, helper),
         () -> assertFalse(helper.replace("\r\n", "").contains("\n"), "every line of the batch file ends in CR LF"),
         () -> assertEquals(List.of("3.9.0"), closed, "the program closes once the helper is started"),
@@ -639,30 +652,43 @@ class UpdateServiceTest {
   @Test
   void theInstallerIsRunAsTheFolderAllows() {
     Path local = Path.of("home", "AppData", "Local").toAbsolutePath();
-    Path usual = local.resolve("TrackHounds");
+    Path usual = InstalledCopy.usualFolder(Path.of("anywhere", "TrackHounds.exe"), local.toString());
+    Path data = local.resolve("TrackHounds");
     Path other = Path.of("programs", "TrackHounds").toAbsolutePath();
     Path spaced = Path.of("my programs", "TrackHounds").toAbsolutePath();
-    Path helper = Path.of("updates", "install-update.cmd");
-    Path installer = Path.of("updates", "TrackHounds-3.9.0.exe");
+    Path helper = Path.of("temp", "install-update.cmd");
+    Path installer = Path.of("updates", "TrackHounds-3.9.2.exe");
     Path result = Path.of("updates", "update-result.txt");
+    Path log = Path.of("updates", "install-update.log");
     boolean spacesInThePath = other.toString().chars().anyMatch(Character::isWhitespace);
-
-    InstalledCopy.Mode inPlace = InstalledCopy.mode(usual, local.toString());
-    InstalledCopy.Mode elsewhere = InstalledCopy.mode(other, local.toString());
-    InstalledCopy.Mode withSpace = InstalledCopy.mode(spaced, local.toString());
-    InstalledCopy.Mode noLocalFolder = InstalledCopy.mode(spaced, null);
+    InstalledCopy.Mode named = spacesInThePath ? InstalledCopy.Mode.PAGES : InstalledCopy.Mode.NAMED_FOLDER;
 
     assertAll(
-        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, inPlace, "where the installer puts the program by itself: no folder is named"),
-        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, InstalledCopy.mode(usual, local + "\\"), "a trailing separator is the same folder"),
-        () -> assertEquals(spacesInThePath ? InstalledCopy.Mode.PAGES : InstalledCopy.Mode.NAMED_FOLDER, elsewhere),
-        () -> assertEquals(InstalledCopy.Mode.PAGES, withSpace, "a space cannot go on the installer's command line: its pages are shown"),
-        () -> assertEquals(InstalledCopy.Mode.PAGES, noLocalFolder),
-        () -> assertEquals(List.of(helper.toString(), "41", installer.toString(), "USUAL_FOLDER", "-", usual.resolve("TrackHounds.exe").toString(), result.toString()),
-            UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(usual.resolve("TrackHounds.exe"), usual, InstalledCopy.Mode.USUAL_FOLDER), result)),
-        () -> assertEquals("-", UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(spaced.resolve("TrackHounds.exe"), spaced, InstalledCopy.Mode.PAGES), result).get(4)),
+        () -> assertEquals(local.resolve("TrackHoundsProgram"), usual, "where the installer puts the program by itself: a folder of its own beside the data"),
+        () -> assertNull(InstalledCopy.usualFolder(Path.of("TrackHounds.exe"), null)),
+        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, InstalledCopy.mode(usual, usual, data), "in its usual folder no folder is named"),
+        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, InstalledCopy.mode(Path.of(usual + "\\"), usual, data), "a trailing separator is the same folder"),
+        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, InstalledCopy.mode(data, usual, data),
+            "a program in the data folder itself, as up to 3.9.1: no folder is named, so the installer takes it out of there"),
+        () -> assertEquals(InstalledCopy.Mode.USUAL_FOLDER, InstalledCopy.mode(other, usual, other.resolve("data")), "the same for a data folder further inside the program's"),
+        () -> assertEquals(named, InstalledCopy.mode(other, usual, data), "a folder of the user's own, the data elsewhere: the folder is named"),
+        () -> assertEquals(named, InstalledCopy.mode(other, usual, Path.of(other + "Data")), "a data folder whose name only begins like the program's is not inside it"),
+        () -> assertEquals(named, InstalledCopy.mode(other, usual, null)),
+        () -> assertEquals(InstalledCopy.Mode.PAGES, InstalledCopy.mode(spaced, usual, data), "a space cannot go on the installer's command line: its pages are shown"),
+        () -> assertEquals(InstalledCopy.Mode.PAGES, InstalledCopy.mode(spaced, null, null)),
+        () -> assertTrue(InstalledCopy.inside(data.resolve("backups"), data)),
+        () -> assertTrue(InstalledCopy.inside(data, data)),
+        () -> assertFalse(InstalledCopy.inside(data, data.resolve("app"))),
+        () -> assertEquals(List.of(helper.toString(), "41", installer.toString(), "USUAL_FOLDER", "-", data.resolve("TrackHounds.exe").toString(), result.toString(), log.toString(),
+            usual.resolve("TrackHounds.exe").toString()),
+            UpdateService.helperCommand(helper, 41, installer,
+                new InstalledCopy.Location(data.resolve("TrackHounds.exe"), data, InstalledCopy.Mode.USUAL_FOLDER, usual.resolve("TrackHounds.exe")), result, log),
+            "the helper is told where the program will be if the installer moves it"),
+        () -> assertEquals(List.of("-", "-"), List.of(
+            UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(spaced.resolve("TrackHounds.exe"), spaced, InstalledCopy.Mode.PAGES, null), result, log).get(4),
+            UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(spaced.resolve("TrackHounds.exe"), spaced, InstalledCopy.Mode.PAGES, null), result, log).get(8))),
         () -> assertEquals(other.toString(),
-            UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(other.resolve("TrackHounds.exe"), other, InstalledCopy.Mode.NAMED_FOLDER), result).get(4)));
+            UpdateService.helperCommand(helper, 41, installer, new InstalledCopy.Location(other.resolve("TrackHounds.exe"), other, InstalledCopy.Mode.NAMED_FOLDER, null), result, log).get(4)));
   }
 
   @Test
@@ -696,30 +722,61 @@ class UpdateServiceTest {
     Path result = folder.resolve(UpdateService.RESULT_FILE);
     Path log = folder.resolve(UpdateService.HELPER_LOG);
     Files.writeString(helper, UpdateService.HELPER_SCRIPT, StandardCharsets.US_ASCII);
+    Path system = Path.of(System.getenv("SystemRoot"), "System32");
     // "where.exe" stands in for the installer: handed "/passive" it ends at once with code 2.
-    Path installer = Path.of(System.getenv("SystemRoot"), "System32", "where.exe");
+    Path installer = system.resolve("where.exe");
     // The program to wait for: something that runs for about three seconds.
-    Process program = new ProcessBuilder(Path.of(System.getenv("SystemRoot"), "System32", "ping.exe").toString(), "-n", "4", "127.0.0.1").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-    InstalledCopy.Location copy = new InstalledCopy.Location(folder.resolve("TrackHounds.exe"), folder, InstalledCopy.Mode.USUAL_FOLDER);
+    Process program = new ProcessBuilder(system.resolve("ping.exe").toString(), "-n", "4", "127.0.0.1").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    // Neither the program nor a program in the usual folder is there afterwards.
+    InstalledCopy.Location copy = new InstalledCopy.Location(folder.resolve("TrackHounds.exe"), folder, InstalledCopy.Mode.USUAL_FOLDER, folder.resolve("usual").resolve("TrackHounds.exe"));
 
-    Process running = new ProcessBuilder(UpdateService.helperCommand(helper, program.pid(), installer, copy, result))
-        .directory(folder.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    Process running = new ProcessBuilder(UpdateService.helperCommand(helper, program.pid(), installer, copy, result, log))
+        .directory(system.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
     running.getOutputStream().close();
     boolean wroteBeforeTheProgramEnded = false;
+    boolean logCouldBeMoved = false;
     while (program.isAlive()) {
       wroteBeforeTheProgramEnded |= Files.exists(result);
+      if (!logCouldBeMoved && Files.exists(log)) {
+        // The helper keeps its log closed between two lines: it can be moved away while the helper waits.
+        try {
+          Files.move(log, log.resolveSibling("moved.log"));
+          logCouldBeMoved = true;
+        } catch (IOException e) {
+          // Caught in the moment of a write: the next round tries again.
+        }
+      }
       Thread.sleep(50);
     }
     boolean ended = running.waitFor(30, TimeUnit.SECONDS);
-    String output = Files.readString(log);
+    String before = Files.exists(log.resolveSibling("moved.log")) ? Files.readString(log.resolveSibling("moved.log")) : "";
+    String output = Files.exists(log) ? Files.readString(log) : "";
+    String code = Files.exists(result) ? Files.readString(result).trim() : "no result file";
     boolean early = wroteBeforeTheProgramEnded;
+    boolean moved = logCouldBeMoved;
+
+    // The program was moved by the installer: it is in the usual folder now, and that is the one started.
+    Files.deleteIfExists(log);
+    Files.deleteIfExists(result);
+    // (The process to wait for is the one that has just ended.)
+    Process again = new ProcessBuilder(UpdateService.helperCommand(helper, program.pid(), installer,
+        new InstalledCopy.Location(folder.resolve("TrackHounds.exe"), folder, InstalledCopy.Mode.USUAL_FOLDER, installer), result, log))
+        .directory(system.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    again.getOutputStream().close();
+    boolean endedAgain = again.waitFor(30, TimeUnit.SECONDS);
+    String second = Files.exists(log) ? Files.readString(log) : "";
 
     assertAll(
         () -> assertTrue(ended, "the helper ends by itself"),
         () -> assertFalse(early, "the installer is not started while the program runs"),
-        () -> assertTrue(Files.exists(result), output),
-        () -> assertEquals("2", Files.readString(result).trim(), "the code the installer ended with: " + output),
+        () -> assertTrue(moved, "the helper holds no file open while it waits"),
+        () -> assertTrue(before.contains("Waiting for TrackHounds, process " + program.pid() + ", to close."), before),
+        () -> assertEquals("2", code, "the code the installer ended with: " + output),
         () -> assertTrue(output.contains("TrackHounds has closed after"), output),
+        () -> assertTrue(output.contains("The installer ended with code 2."), output),
+        () -> assertTrue(output.contains("The program was not found afterwards, so it was not started again."), output),
+        () -> assertTrue(endedAgain),
+        () -> assertTrue(second.contains("The program is in its usual folder now: \"" + installer + "\""), second),
         () -> assertEquals("The installer ended with code 2.", UpdateService.whyNotInstalled("2")));
   }
 

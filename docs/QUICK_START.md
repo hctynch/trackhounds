@@ -215,6 +215,10 @@ the end of every day. A backup can be restored from the same page, and a safety 
 data is taken before any restore. For a copy outside this computer, export the hunt to a flash drive
 (next step).
 
+A newer TrackHounds is installed by running its installer over the old one. Never uninstall a version
+up to 3.9.1 first: that removes its data folder, backups and past hunts with it. The installers
+before 3.9.2 removed it even on an upgrade; from 3.9.2 on the data stays.
+
 ### 12. Take the hunt to another computer
 
 One person exports, the other imports. The hunt travels as one file.

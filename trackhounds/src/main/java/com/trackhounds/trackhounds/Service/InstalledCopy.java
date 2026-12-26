@@ -42,7 +42,12 @@ public class InstalledCopy {
    * How the installer is run over a copy.
    */
   public enum Mode {
-    /** In the folder the installer picks by itself: a progress bar and no questions. */
+    /**
+     * In the folder the installer picks by itself, {@code %LOCALAPPDATA%\TrackHoundsProgram}:
+     * a progress bar and no questions. Also for a copy that has the data folder
+     * inside its own folder, wherever that is: no folder is named, so the
+     * installer puts the program where it belongs and the two come apart.
+     */
     USUAL_FOLDER,
     /** In another folder, which the installer is told: a progress bar and no questions. */
     NAMED_FOLDER,
@@ -57,11 +62,14 @@ public class InstalledCopy {
   /**
    * An installed copy.
    *
-   * @param launcher {@code TrackHounds.exe}
-   * @param folder   the folder it is installed in
-   * @param mode     how the installer is run over it
+   * @param launcher      {@code TrackHounds.exe}
+   * @param folder        the folder it is installed in
+   * @param mode          how the installer is run over it
+   * @param usualLauncher {@code TrackHounds.exe} in the folder the installer picks
+   *                      by itself, where the program is after an update that
+   *                      named no folder; null when that folder is not known
    */
-  public record Location(Path launcher, Path folder, Mode mode) {
+  public record Location(Path launcher, Path folder, Mode mode, Path usualLauncher) {
   }
 
   private final TrackhoundsProperties properties;
@@ -101,7 +109,7 @@ public class InstalledCopy {
     if (assumed != null) {
       Path folder = assumed.toAbsolutePath().normalize();
       LOG.info("Taking {} for the folder this copy is installed in (trackhounds.update.assume-installed-at)", folder);
-      return Optional.of(new Location(folder.resolve("TrackHounds.exe"), folder, mode(folder, System.getenv("LOCALAPPDATA"))));
+      return Optional.of(location(folder.resolve("TrackHounds.exe"), folder));
     }
     Optional<Path> launcher = launcher(System.getProperty("os.name"), System.getProperty("trackhounds.launcher"), System.getProperty("jpackage.app-path"));
     if (launcher.isEmpty()) {
@@ -114,7 +122,16 @@ public class InstalledCopy {
       whyNot = "portable";
       return Optional.empty();
     }
-    return Optional.of(new Location(launcher.get(), folder, mode(folder, System.getenv("LOCALAPPDATA"))));
+    return Optional.of(location(launcher.get(), folder));
+  }
+
+  private Location location(Path launcher, Path folder) {
+    Path usual = usualFolder(launcher, System.getenv("LOCALAPPDATA"));
+    Mode mode = mode(folder, usual, properties.getDataDir());
+    if (mode == Mode.USUAL_FOLDER && usual != null && !samePath(folder.toString(), usual.toString())) {
+      LOG.info("The data folder {} is inside the program's folder {}: the next update names no folder, so the program goes to {}", properties.getDataDir(), folder, usual);
+    }
+    return new Location(launcher, folder, mode, usual == null ? null : usual.resolve(launcher.getFileName().toString()));
   }
 
   /** The packaged launcher this process was started by, when there is one. */
@@ -137,18 +154,54 @@ public class InstalledCopy {
     return Optional.of(launcher);
   }
 
+  /** What the installer adds to the program's name for its folder ({@code app.win.installDir} in pom.xml). */
+  static final String PROGRAM_FOLDER_ENDING = "Program";
+
   /**
-   * How the installer is run over a copy in {@code folder}. The installer for
-   * one user puts the program into {@code %LOCALAPPDATA%\<name>} by itself, so
-   * a copy there needs no folder named. Anywhere else the folder is named,
-   * which the installer's command line can only take without a space in it.
+   * The folder the installer puts the program into by itself:
+   * {@code %LOCALAPPDATA%\<name>Program}, the name being the launcher's
+   * without its ending. Up to 3.9.1 it was {@code %LOCALAPPDATA%\<name>}, the
+   * data folder itself.
+   *
+   * @return null when {@code %LOCALAPPDATA%} is not known
    */
-  static Mode mode(Path folder, String localAppData) {
-    if (localAppData != null && !localAppData.isBlank() && folder.getParent() != null
-        && samePath(folder.getParent().toString(), localAppData)) {
+  static Path usualFolder(Path launcher, String localAppData) {
+    if (localAppData == null || localAppData.isBlank()) {
+      return null;
+    }
+    String file = launcher.getFileName().toString();
+    int dot = file.lastIndexOf('.');
+    return Path.of(localAppData, (dot > 0 ? file.substring(0, dot) : file) + PROGRAM_FOLDER_ENDING);
+  }
+
+  /**
+   * How the installer is run over a copy in {@code folder}.
+   * <p>
+   * A copy in the folder the installer picks by itself needs no folder named.
+   * Neither is one named for a copy whose folder holds the data folder (as
+   * every copy did up to 3.9.1): the installer removes the folder of the
+   * version it replaces, so the program is let go to the usual folder, apart
+   * from the data. Anywhere else the folder is named, which the installer's
+   * command line can only take without a space in it.
+   *
+   * @param usualFolder {@link #usualFolder}, or null
+   * @param dataDir     the data folder, or null
+   */
+  static Mode mode(Path folder, Path usualFolder, Path dataDir) {
+    if (usualFolder != null && samePath(folder.toString(), usualFolder.toString())) {
+      return Mode.USUAL_FOLDER;
+    }
+    if (dataDir != null && inside(dataDir, folder)) {
       return Mode.USUAL_FOLDER;
     }
     return folder.toString().chars().anyMatch(Character::isWhitespace) ? Mode.PAGES : Mode.NAMED_FOLDER;
+  }
+
+  /** Whether {@code path} is {@code folder} or lies inside it. */
+  static boolean inside(Path path, Path folder) {
+    String inner = trimmed(path.toAbsolutePath().normalize().toString()).toLowerCase(Locale.ROOT);
+    String outer = trimmed(folder.toAbsolutePath().normalize().toString()).toLowerCase(Locale.ROOT);
+    return inner.equals(outer) || inner.startsWith(outer.endsWith("\\") ? outer : outer + "\\");
   }
 
   /**

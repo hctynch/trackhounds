@@ -264,7 +264,7 @@ function Docs() {
                 <div>
                   <p className="font-medium text-ink">Update</p>
                   <p className="mt-0.5 text-ink-muted">
-                    When TrackHounds starts it asks GitHub once whether there is a newer version, and says so on Home when there is. The question names nothing about the hunt or this computer, and without internet nothing happens. Downloading and installing only follow a click: TrackHounds fetches the installer, saves a backup, closes, installs and starts again, and your data is kept. A copy that runs from the portable folder gets its new version from the download page instead. By hand, running a newer installer over the existing installation does the same.
+                    When TrackHounds starts it asks GitHub once whether there is a newer version, and says so on Home when there is. The question names nothing about the hunt or this computer, and without internet nothing happens. Downloading and installing only follow a click: TrackHounds fetches the installer, saves a backup, closes, installs and starts again, and your data is kept. A copy that runs from the portable folder gets its new version from the download page instead. By hand, running a newer installer over the existing installation does the same. Since 3.9.2 the program is in a folder of its own, apart from the data folder, so installing, updating or removing it leaves your data where it is. Versions up to 3.9.1 were installed into the data folder: never uninstall one of those to make room for a newer version, because that removes the data with it; run the newer installer over it.
                   </p>
                   <UpdatePanel />
                 </div>

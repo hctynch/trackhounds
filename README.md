@@ -72,6 +72,7 @@ guide is on the `Docs and help` page inside the application.
 
    - Windows may show _"Windows protected your PC"_ because the installer is not code-signed. Click `More info` and then `Run anyway`.
    - TrackHounds installs for the current user (no administrator password needed) and adds shortcuts to the Desktop and Start menu.
+   - The program goes into `%LOCALAPPDATA%\TrackHoundsProgram`. Your data is kept apart from it, in `%LOCALAPPDATA%\TrackHounds`.
    - Later versions arrive from inside TrackHounds: see [Update](#update).
 
 3. **Start TrackHounds**
@@ -86,7 +87,16 @@ guide is on the `Docs and help` page inside the application.
 
 ### Update
 
-From version 3.9.0 on, TrackHounds updates itself. Nothing is downloaded or installed without a click.
+From version 3.9.2 on, TrackHounds updates itself. Nothing is downloaded or installed without a click.
+
+> **Coming from 3.9.1 or earlier: read this first.** Those versions were installed into the data folder, and the
+> installers of that time removed that folder with everything in it when a newer version replaced an older one: the
+> database, the backups and the past hunts. The installer of 3.9.2 and later does not. **Run it over the old version**
+> and the data stays where it is. **Do not uninstall a version up to 3.9.1 by hand**: that still removes its data.
+> To be on the safe side, copy `%LOCALAPPDATA%\TrackHounds` somewhere else before you start.
+>
+> 3.9.0 and 3.9.1 already show the notice below, but their updater could not install anything (the installer ended
+> with code 1603). With 3.9.2 on offer it can; afterwards start TrackHounds once yourself from its shortcut.
 
 ![The notice of a new version on Home](docs/screenshots/update-notice.png)
 
@@ -135,6 +145,9 @@ Everything TrackHounds stores lives in one folder:
   open it again later from the same page. A hunt file from another computer can be imported the same way.
 - **Start over**: create a new hunt, or close TrackHounds and delete (or rename) `trackhounds.db`.
 - The tray icon menu and the `Docs` page open the data folder; the `Docs` page also opens the log file.
+- The program itself is not in this folder. Since 3.9.2 it is in `%LOCALAPPDATA%\TrackHoundsProgram`, and uninstalling
+  TrackHounds removes that folder and leaves this one. (Up to 3.9.1 the program was in the data folder, and uninstalling
+  removed both.) A 3.9.2 or later that finds the old program's `app` and `runtime` folders in the data folder clears them away.
 
 ### Upgrading from version 2
 
@@ -361,6 +374,12 @@ cd trackhounds
 ./mvnw package -DskipTests -Papp-image,win-installer # + target/dist/TrackHounds-<version>.exe (needs WiX 3.x)
 ```
 
+The installer puts the program into `%LOCALAPPDATA%\TrackHoundsProgram` (`app.win.installDir`), never into the data folder:
+jpackage's installer removes the folder of the version it replaces with everything in it. For the versions up to 3.9.1,
+which were installed into the data folder, the build adds a step to jpackage's installer template that makes them leave
+what is not theirs ([keep-user-files.xml](trackhounds/src/main/jpackage/wix/keep-user-files.xml)); the template is taken
+out of the JDK that runs the build, and the build stops if the step did not get in.
+
 The `win-installer` profile needs the [WiX Toolset 3.x](https://github.com/wixtoolset/wix3/releases) on the `PATH`
 (`candle.exe`/`light.exe`); GitHub's `windows-latest` runners have it preinstalled.
 
@@ -369,6 +388,10 @@ The `win-installer` profile needs the [WiX Toolset 3.x](https://github.com/wixto
 Before the tag, add the release to [docs/WHATS_NEW.md](docs/WHATS_NEW.md): `## X.Y.Z` and a short list in plain words. Then
 push a tag `vX.Y.Z`. The [release workflow](.github/workflows/release.yml) builds the installer and the portable zip on
 Windows and attaches them to a GitHub release, with that list in the release's notes under "What is new".
+
+Before it publishes anything, the workflow tries the installer on its throw-away computer
+([installer-check.ps1](.github/scripts/installer-check.ps1)): it installs release 3.8.0, puts files into its folder as a hunt
+would, runs the new installer over it, and stops the release if a file is gone.
 
 The updater of installed copies depends on three things of a release: GitHub lists it as the latest release (a tag with a
 qualifier, such as `v3.9.0-rc.1`, is a pre-release and is not offered), the installer is named `TrackHounds-X.Y.Z.exe`, and

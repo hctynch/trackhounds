@@ -6,10 +6,18 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-26 (iteration 22, an updater in the program, is released as `v3.9.0`, and
+- Last updated: 2026-12-26 (**the live test of the updater failed, and found that every upgrade with
+  the installer has deleted the data folder since 3.0**: the program was installed into the folder its
+  data is in, and jpackage's installer removes the folder of the version it replaces with everything
+  in it. 3.9.2 is built and not released: the program in a folder of its own,
+  `%LOCALAPPDATA%\TrackHoundsProgram`, an installer that makes older versions leave what is not
+  theirs, a helper that keeps nothing open, and a check in the release workflow that installs an old
+  release with files in its folder and runs the new installer over it; 272 tests pass, and a trial
+  copy laid out as real installations are kept its hunt through an update by its own updater, a
+  second update and an uninstall. See "The live test" and "3.9.2" in iteration 22. Before that:
+  iteration 22, an updater in the program, is released as `v3.9.0`, and
   the released jar was started as a last check; `v3.9.1` follows it, with nothing changed, as the
-  version for an installed 3.9.0 to find, and the released 3.9.0 finds and downloads it; the live
-  test on the author's computer is still to come: a
+  version for an installed 3.9.0 to find, and the released 3.9.0 finds and downloads it: a
   look for a new version at start-up with a notice on Home, the installer downloaded on a click and
   compared with the SHA-256 GitHub lists, and installed on a second click by a helper once the
   program has closed; 269 tests and 87 browser checks pass, the real application window and a real
@@ -111,10 +119,17 @@ TrackHounds.exe (jpackage launcher + private JRE)
    (`.trackhounds.url`). A second launch opens a window on the running instance and exits.
 7. **Port**: 8080 if free (stable, bookmarkable), otherwise any free port; bound to `127.0.0.1` only.
 8. **Data directory** (`%LOCALAPPDATA%\TrackHounds`, overridable) holds the database, logs and the browser
-   profile so a backup is a single folder copy.
+   profile so a backup is a single folder copy. **The program is never installed into it** (since 3.9.2:
+   `%LOCALAPPDATA%\TrackHoundsProgram`). Up to 3.9.1 it was, without anybody having decided so: it is the
+   folder jpackage picks for an installation for one user, and jpackage's installer removes the folder of a
+   version it replaces with everything in it. Every upgrade with the installer deleted the data
+   (iteration 22, the live test).
 9. **Packaging with `jpackage`** (part of the JDK) through `jpackage-maven-plugin`: `app-image` profile
    (portable folder, works on any machine with a JDK) and `win-installer` profile (`.exe`, needs WiX 3.x,
    built in CI). A fixed `winUpgradeUuid` lets new installers upgrade in place. Per-user install: no admin.
+   Since 3.9.2 the build adds a step to jpackage's installer template that makes older versions leave
+   what is not theirs, and the release workflow tries the installer over an old release with files in its
+   folder before it publishes.
 10. **An updater of its own, on a click (since iteration 22; "no auto-update" before).** Version 2 used
     `electron-updater`. Version 3.0 to 3.8 updated by hand, with a "check for updates" button since
     iteration 10. From 3.9 the program asks GitHub once at start-up whether a newer version exists and
@@ -208,7 +223,9 @@ Done (2026-09-07):
 Still to do:
 
 - Push tag `v3.0.0-rc.1`, install the CI-built `.exe` on a machine without Java/Docker, test install →
-  use → upgrade → uninstall; confirm data survives the upgrade.
+  use → upgrade → uninstall; confirm data survives the upgrade. **This was never done on an installed
+  copy, and the data did not survive**: found on 2026-12-26 (iteration 22, the live test), fixed in 3.9.2,
+  and tried by the release workflow at every release since.
 
 Learned from the first tag build (2026-09-07): Windows installers accept only a numeric
 `MAJOR[.MINOR[.BUILD]]` version, so jpackage rejected the tag version `3.0.0-rc.1` outright. The build
@@ -2105,7 +2122,7 @@ Still open after the release:
   is the one marked as counted in blocks too (A44), other minutes score the whole hunt again
   (A46), and the report builder says Boxes where it said Blocks (A50).
 
-### ✅ Iteration 22: an updater in the program
+### 🔄 Iteration 22: an updater in the program
 
 Built 2026-12-25 and 26.
 
@@ -2364,10 +2381,159 @@ Released as `v3.9.0` (2026-12-26):
   for an installed copy in a scratch folder, it downloaded the installer of 3.9.1 from GitHub,
   149,201,408 bytes, and the file matched the SHA-256 GitHub lists. It was deleted afterwards and
   not installed. 18 checks, none failed.
-- **Still to come: the live test itself**, on the author's computer: 3.9.0 installed by hand from
-  its own release page (the "latest" page leads to 3.9.1 by now), started, and the notice followed
-  through Download update and Install and restart. It is also the first look at what a `/passive`
-  run does beside the leftover 3.0.0 registration.
+- **The live test was made the same night and failed**: see the next section.
+
+#### The live test, and what it found (2026-12-26)
+
+The author installed 3.9.0 by hand over 3.8.0, started it, was offered 3.9.1, and clicked Download
+update and Install and restart: "i'm getting installer error code 1603, and it isn't updating. It is
+downloading the latest release but there is an issue uninstalling the old and installing the new."
+
+What Windows Installer's own record and the files on the author's computer showed:
+
+- **The update failed on the helper's own log.** "Error 1306. Another application has exclusive
+  access to the file ...\TrackHounds\updates\install-update.log". The installer jpackage builds
+  removes the folder of the version it replaces **with everything in it** (a `RemoveFolderEx` on the
+  install folder, in every TrackHounds installer back to 3.0.0). The helper had its log open in
+  `updates`, inside that folder, so the removal stopped there and the installation was rolled back
+  with 1603. A second click then ended with 0 in one second without changing the program: Windows
+  had 3.9.1 registered, while the launcher's settings still named the jar of 3.9.0 (after a rolled
+  back removal the installer takes files of the same name for changed by the user and keeps them).
+- **The trial copy of the day before had not shown it**, because its data was in a scratch folder
+  apart from the program: the one thing in which it differed from a real installation, where the
+  two were the same folder.
+- **The larger finding: every upgrade with the installer has deleted the data, since 3.0.** The data
+  folder, `%LOCALAPPDATA%\TrackHounds`, was also the folder jpackage installs into for one user. On
+  the author's computer the database was a new file seconds after each of the two installer runs of
+  that night (22:55 for 3.8.0, 00:23 for 3.9.0), and the backups and past hunts that were there on
+  2026-12-01 were gone. Tried on a trial copy laid out as released, with a database, a backup, a past
+  hunt and the report options in its folder: after the next version's installer **all four were
+  gone**. "Your data is kept" in the README, the release notes and the guide was not true of an
+  upgrade with the installer. Iteration 4 had "confirm data survives the upgrade" as still to do; it
+  was never done on an installed copy, only with jars on scratch folders.
+- On the author's computer nothing of value was lost that night: the database was an empty one,
+  and the failed update was rolled back, so the open log protected the folder it stood in.
+- The author's installed copy is left in between: Windows has 3.9.1 registered, the program is
+  3.9.0. Nothing was done to it.
+
+#### 3.9.2: the program in a folder of its own
+
+Built 2026-12-26 after the live test.
+
+Done:
+
+- **The program is installed into `%LOCALAPPDATA%\TrackHoundsProgram`**, apart from the data, which
+  stays in `%LOCALAPPDATA%\TrackHounds` as documented. Whatever the installer removes of a version
+  from now on is the program's own folder. An uninstall leaves the data.
+- **The installer makes older versions leave what is not theirs.** Each installed version remembers
+  its folder for the removal in the registry (a value `RM_RF...` under
+  `HKCU\Software\Hunt Tynch\TrackHounds\<version>`). Before the new installer removes the older
+  versions it deletes those values, and an older version then removes only its own files. If a value
+  cannot be deleted the installation stops before anything is removed: no upgrade rather than a
+  deleted hunt. So 3.9.2 can be run over any version back to 3.0.0 and the data stays.
+- **The new version clears the old program out of the data folder.** The installer does not always
+  take all of the old version with it: jpackage gives the same file the same identity in every
+  program it packages, so Windows keeps a file "another program uses" (on the author's computer an
+  entry of 3.0.0 that was never cleared, 3.9.1, and an unrelated program packaged the same way).
+  About 105 MB of Java runtime stay in the data folder then. At start-up a program that runs from
+  its own folder removes `runtime`, `app` and the old launcher from the data folder, and only when
+  they are recognisably the program: a Java runtime, an `app` folder with nothing but what the
+  installer puts there, the launcher by its name.
+- **The helper stands in nobody's way.** It is written to the temporary folder and works there, its
+  output is thrown away, and it appends each line of its log and closes the file again. It is told
+  where the program is after an update that moves it, and starts it there.
+- **A copy whose data folder is inside its program's folder is updated without a folder being
+  named**, so the installer puts the program into its own folder and the two come apart.
+- **The updater of 3.9.0 and 3.9.1 works with the 3.9.2 installer**: nothing is removed from the
+  folder their helper has its log in. Their helper then looks for the program at the old place and
+  starts nothing; the user starts TrackHounds once from its shortcut. From 3.9.2 on it comes back by
+  itself.
+- **The release workflow tries the installer before it publishes** (`installer-check.ps1`): release
+  3.8.0 is installed on GitHub's throw-away computer, files are put into its folder as a hunt would,
+  the new installer is run over it, and the release stops if a file is gone, if the program is not
+  in its own folder, or if an uninstall takes the files.
+- The guides say where the program is, that an upgrade keeps the data from 3.9.2 on, and that a
+  version up to 3.9.1 must never be uninstalled to make room for a newer one. `docs/WHATS_NEW.md`
+  has the three lines of 3.9.2, the first of which is the deleted data.
+
+How it is built:
+
+- `pom.xml`: `app.win.installDir` is `${app.name}Program`, one level under `%LOCALAPPDATA%` (with two
+  levels the installer does not link for an installation for one user: jpackage writes no removal
+  for the folder in between, ICE64).
+- `src/main/jpackage/wix/keep-user-files.xml` holds the installer's step: a plain "run a program
+  and check its code" action of Windows Installer (PowerShell removing the `RM_RF*` values and
+  ending with the number left), scheduled before `RemoveExistingProducts`. The build takes jpackage's
+  own `main.wxs` out of the JDK that runs it (`jimage extract`), puts these lines in before
+  `</Product>`, hands the result to jpackage as a resource, and stops if the lines are not in. No
+  copy of the JDK's template is kept in the repository. The lines use nothing of a WiX extension, so
+  they build with WiX 3, which GitHub's runner has, and with WiX 6, which the author's computer also
+  has and which jpackage of JDK 25 prefers when both are on the PATH.
+- `InstalledCopy`: the usual folder is `%LOCALAPPDATA%\<name>Program`; `mode` names no folder for a
+  copy there, or for one that has the data folder inside its own.
+- `OldProgramFiles` clears the data folder at start-up. `UpdateService`: the helper script v2,
+  `helperFile()` in the temporary folder, the helper's command line with the log and the usual
+  launcher, and the old helper script removed after an update.
+
+Verification (2026-12-26). Everything with installers was done on trial copies under another name,
+TrackHoundsTrial, built with the JDK and the toolset of the release (Temurin 25.0.5, WiX 3): the old
+one from the code of 3.9.1, the fixed ones from the working tree.
+
+- **The defect, shown**: a copy as released with a database, the report options, a backup and a
+  past hunt in its folder, replaced by an installer as released: all four gone.
+- **The remedy, shown by hand first**: the same, with the old version's `RM_RF` value deleted before
+  the installer ran: all four still there.
+- `./mvnw -o package`: **272 tests, 0 failures** (269 before). New: `OldProgramFilesTest` (3: the old
+  program removed and the data untouched; a program that runs from the data folder left alone;
+  folders named `runtime` or `app` that are somebody's own left alone). `UpdateServiceTest` follows
+  the new folder, the data-inside-the-program rule, the helper in the temporary folder, its own log
+  written line by line and movable while it waits, and the start of a program that was moved.
+- **A real layout, end to end, 27 checks, none failed**: the old version installed as released, with
+  the sample hunt, a backup, a past hunt and the report options in its folder, updated itself through
+  its own updater with the fixed installer: **the installer ended with 0, not 1603**, although the
+  old helper had its log open in the folder; one version installed, in the program's own folder;
+  **the hunt, the backup, the past hunt and the report options still there**. Started from its own
+  folder, the fixed version said that it was updated, showed every total of the hunt as before, and
+  cleared 109 MB of the old program out of the data folder and nothing else. It then updated itself
+  to a newer fixed version through the new helper in 10.2 seconds. Uninstalled, its folder was gone
+  and the data folder untouched.
+- **The release workflow's check, run here against the trial copy, 11 checks each**: passes as the
+  updater runs installers (`/passive`), with no window at all (`/qn`, as on GitHub's runner), and
+  with the installer built by WiX 6. **Against an installer as released it fails**, naming the five
+  files that are gone, and ends with 1.
+- The author's own TrackHounds was not touched by any of this: the same two entries with Windows
+  and the same database file as after the live test.
+
+Not verified:
+
+- **The real program under its real name.** Every trial was a copy under another name, because the
+  author's installation must not be replaced without a word. The first real run is the author's own
+  computer, and GitHub's runner when 3.9.2 is built (the check installs the released 3.8.0 there and
+  runs the new installer over it).
+- **A computer with nothing else on it.** Here the old program's runtime always stayed in the data
+  folder until the new version cleared it, because Windows counts other programs as users of the same
+  files. On a computer with one TrackHounds and nothing else packaged that way the installer should
+  take all of the old version itself; that was reasoned from the installer's log, not seen.
+- **The installer's pages.** The trials ran the installers without pages; the step runs in the part
+  of the installation that is the same with them.
+- **A console window that flashes** for a moment when the installer runs its step: expected, since
+  the step starts PowerShell; whether and how long it shows was not looked at.
+- **What the installer does beside the leftover 3.0.0 entry** on the author's computer.
+
+Told what the live test found (the helper's open log, and that every upgrade with the installer
+deleted the data), what was built, how it was tried and in what the trials differ from the real
+thing (a copy under another name, a computer with other programs on it, installers run without their
+pages), the two things a user would notice (a console window that may flash, and a start by hand
+after an update from 3.9.0 or 3.9.1), and the three things to decide (the release, the author's own
+installation, what the hunts are told), the author answered: "release it". The release is `v3.9.2`.
+
+Still the author's:
+
+- **What the hunts are told.** Anybody who installed a newer version over an older one has lost what
+  was in the data folder at that time, backups and past hunts included, unless it was exported or
+  copied elsewhere. 3.9.2 is the first installer that is safe to run over a hunt.
+- **The author's own installation**, which is in between two versions: with 3.9.2 on offer its
+  updater should take it; otherwise the 3.9.2 installer run by hand.
 
 ### ⏳ Iteration 23: dog entries by scan
 
@@ -2540,6 +2706,11 @@ every page from the JavaFX window and quits.
 
 ## 5. Known limitations
 
+- **Installing a newer version over 3.9.1 or earlier with an installer older than 3.9.2 deletes the
+  data folder**, and so does uninstalling a version up to 3.9.1. The installer of 3.9.2 and later keeps
+  it. Hunts lost that way cannot be brought back by the program: the backups were in the same folder.
+- After an update from 3.9.0 or 3.9.1 through their own updater, TrackHounds has to be started once by
+  hand: their helper looks for the program in the old place.
 - Unsigned installer: SmartScreen shows a warning on first run.
 - The updater needs an internet connection and a copy that the installer put on the computer. The
   portable folder is sent to the download page. The first version that has the updater (3.9.0) still

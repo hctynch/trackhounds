@@ -140,10 +140,10 @@ public class UpdateService {
   record Outcome(String outcome, String version, String from, String code, String message) {
   }
 
-  /** Starts the helper script; replaced in the tests. */
+  /** Starts the helper script in a working folder; replaced in the tests. */
   @FunctionalInterface
   interface Starter {
-    void start(List<String> command, Path directory, Path log) throws IOException;
+    void start(List<String> command, Path directory) throws IOException;
   }
 
   private final TrackhoundsProperties properties;
@@ -841,8 +841,9 @@ public class UpdateService {
       throw refused("The downloaded installer is not whole any more. Download it again.");
     }
     Path result = dir.resolve(RESULT_FILE);
-    Path helper = dir.resolve(HELPER_FILE);
-    List<String> command = helperCommand(helper, ProcessHandle.current().pid(), installer, copy, result);
+    Path log = dir.resolve(HELPER_LOG);
+    Path helper = helperFile();
+    List<String> command = helperCommand(helper, ProcessHandle.current().pid(), installer, copy, result, log);
     for (String part : command) {
       if (part.indexOf('"') >= 0 || part.indexOf('%') >= 0) {
         throw refused("The folder TrackHounds is in has a % or a quotation mark in its name, which the installer cannot be handed from here. Use the download page.");
@@ -857,13 +858,14 @@ public class UpdateService {
     }
     try {
       Files.deleteIfExists(result);
+      Files.deleteIfExists(log);
       Files.writeString(helper, HELPER_SCRIPT, StandardCharsets.US_ASCII);
       Map<String, Object> pending = new LinkedHashMap<>();
       pending.put("from", currentVersion());
       pending.put("to", version);
       pending.put("at", Instant.now().toString());
       Files.writeString(dir.resolve(PENDING_FILE), mapper.writeValueAsString(pending));
-      starter.start(command, dir, dir.resolve(HELPER_LOG));
+      starter.start(command, helper.getParent());
     } catch (IOException | RuntimeException e) {
       LOG.warn("The installer could not be started", e);
       try {
@@ -883,15 +885,34 @@ public class UpdateService {
     return status();
   }
 
-  /** The helper's command line: itself, the process to wait for, the installer, how to run it, the folder, the program to start again, the result file. */
-  static List<String> helperCommand(Path helper, long pid, Path installer, InstalledCopy.Location copy, Path result) {
-    return List.of(helper.toString(), String.valueOf(pid), installer.toString(), copy.mode().name(),
-        copy.mode() == InstalledCopy.Mode.NAMED_FOLDER ? copy.folder().toString() : "-", copy.launcher().toString(), result.toString());
+  /**
+   * Where the helper script is written: the temporary folder, not the data
+   * folder. While the installer runs, nothing of the helper may be in a folder
+   * the installer could remove: not the script, not its working folder, and no
+   * file it keeps open. (3.9.0 and 3.9.1 had all three in the updates folder,
+   * which was inside the program's folder then, and the installer failed on
+   * the helper's open log with code 1603.)
+   */
+  static Path helperFile() {
+    return Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize().resolve(HELPER_FILE);
   }
 
-  private static void startHelper(List<String> command, Path directory, Path log) throws IOException {
+  /**
+   * The helper's command line: itself, the process to wait for, the installer,
+   * how to run it, the folder, the program to start again, the result file,
+   * the log, and the program in the folder the installer picks by itself (for
+   * an update that moves the program there). "-" stands for nothing.
+   */
+  static List<String> helperCommand(Path helper, long pid, Path installer, InstalledCopy.Location copy, Path result, Path log) {
+    return List.of(helper.toString(), String.valueOf(pid), installer.toString(), copy.mode().name(),
+        copy.mode() == InstalledCopy.Mode.NAMED_FOLDER ? copy.folder().toString() : "-", copy.launcher().toString(), result.toString(), log.toString(),
+        copy.usualLauncher() == null ? "-" : copy.usualLauncher().toString());
+  }
+
+  /** Start the helper with nothing of it tied to this process or to a file: its output is thrown away, it writes its log itself. */
+  private static void startHelper(List<String> command, Path directory) throws IOException {
     Process process = new ProcessBuilder(command).directory(directory.toFile())
-        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.to(log.toFile())).start();
+        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
     process.getOutputStream().close();
   }
 
@@ -915,14 +936,20 @@ public class UpdateService {
    * where another program's {@code find} comes first on the PATH, the plain
    * name would run that one, and the helper would take TrackHounds for closed
    * while it still runs.
+   * <p>
+   * It keeps no file open: every line of its log is appended and the file
+   * closed again, so that nothing of the helper stands in the installer's way.
+   * After the installer it starts the program where it was; when an update
+   * has moved the program to the folder the installer picks by itself, it
+   * starts it there.
    */
   static final String HELPER_SCRIPT = String.join("\r\n",
       "@echo off",
       "rem TrackHounds update helper. TrackHounds writes and starts this file when an update is",
       "rem installed; it is not meant to be started by hand.",
-      "rem   install-update.cmd <process id> <installer> <mode> <folder> <program> <result file>",
+      "rem   install-update.cmd <process id> <installer> <mode> <folder> <program> <result file> <log> <program in the usual folder>",
       "rem It waits until TrackHounds has closed, runs the installer, writes the code the installer",
-      "rem ended with to the result file and starts TrackHounds again.",
+      "rem ended with to the result file and starts TrackHounds again. It keeps no file open.",
       "setlocal enableextensions disabledelayedexpansion",
       "set \"APP_PID=%~1\"",
       "set \"INSTALLER=%~2\"",
@@ -930,8 +957,11 @@ public class UpdateService {
       "set \"FOLDER=%~4\"",
       "set \"PROGRAM=%~5\"",
       "set \"RESULT=%~6\"",
+      "set \"LOG=%~7\"",
+      "set \"USUAL=%~8\"",
       "set \"SYS=%SystemRoot%\\System32\"",
       "set /a WAITED=0",
+      ">>\"%LOG%\" echo Waiting for TrackHounds, process %APP_PID%, to close.",
       "",
       ":wait",
       "\"%SYS%\\tasklist.exe\" /FI \"PID eq %APP_PID%\" /NH 2>nul | \"%SYS%\\find.exe\" \"%APP_PID%\" >nul",
@@ -942,12 +972,12 @@ public class UpdateService {
       "goto wait",
       "",
       ":stuck",
-      "echo TrackHounds, process %APP_PID%, did not close: the installer was not started.",
+      ">>\"%LOG%\" echo TrackHounds, process %APP_PID%, did not close: the installer was not started.",
       ">\"%RESULT%\" echo " + NOT_CLOSED,
       "goto done",
       "",
       ":closed",
-      "echo TrackHounds has closed after %WAITED% s. Starting the installer, mode %MODE%.",
+      ">>\"%LOG%\" echo TrackHounds has closed after %WAITED% s. Starting the installer, mode %MODE%.",
       "if /I \"%MODE%\"==\"PAGES\" goto pages",
       "if /I \"%MODE%\"==\"NAMED_FOLDER\" goto named",
       "start \"\" /wait \"%INSTALLER%\" /passive",
@@ -959,9 +989,17 @@ public class UpdateService {
       "start \"\" /wait \"%INSTALLER%\"",
       ":installed",
       "set \"CODE=%ERRORLEVEL%\"",
-      "echo The installer ended with code %CODE%.",
+      ">>\"%LOG%\" echo The installer ended with code %CODE%.",
       ">\"%RESULT%\" echo %CODE%",
-      "if exist \"%PROGRAM%\" start \"\" \"%PROGRAM%\"",
+      "if exist \"%PROGRAM%\" goto restart",
+      "if exist \"%USUAL%\" goto moved",
+      ">>\"%LOG%\" echo The program was not found afterwards, so it was not started again.",
+      "goto done",
+      ":moved",
+      ">>\"%LOG%\" echo The program is in its usual folder now: \"%USUAL%\"",
+      "set \"PROGRAM=%USUAL%\"",
+      ":restart",
+      "start \"\" \"%PROGRAM%\"",
       "",
       ":done",
       "endlocal",
@@ -1014,6 +1052,12 @@ public class UpdateService {
     }
     if (found != null && "updated".equals(found.outcome())) {
       removeInstallers(null);
+      try {
+        // 3.9.0 and 3.9.1 wrote the helper script into the updates folder; it has done its work.
+        Files.deleteIfExists(dir.resolve(HELPER_FILE));
+      } catch (IOException e) {
+        LOG.info("The helper script of an earlier version could not be removed: {}", e.toString());
+      }
     }
     synchronized (lock) {
       outcome = found;

@@ -48,6 +48,15 @@
 		<app.license>${project.basedir}/../LICENSE.txt</app.license>
 		<!-- Stable id so a newer installer upgrades an older install instead of installing side by side. -->
 		<app.win.upgradeUuid>4f494e68-67d0-4c4a-ba5c-2170267c70ba</app.win.upgradeUuid>
+		<!--
+		  Where the installer puts the program, under %LOCALAPPDATA%: a folder of its own, never the data
+		  folder (%LOCALAPPDATA%\TrackHounds). One level only: for an installation for one user jpackage
+		  does not write the removal of a folder in between, and the installer does not link (ICE64).
+		  InstalledCopy.PROGRAM_FOLDER_ENDING is the same word.
+		-->
+		<app.win.installDir>${app.name}Program</app.win.installDir>
+		<!-- jpackage's installer template with TrackHounds' lines added (profile win-installer). -->
+		<jpackage.wix>${project.build.directory}/jpackage-wix</jpackage.wix>
 		<jpackage.input>${project.build.directory}/jpackage-input</jpackage.input>
 		<jpackage.destination>${project.build.directory}/dist</jpackage.destination>
 	</properties>
@@ -433,6 +442,55 @@
 			<id>win-installer</id>
 			<build>
 				<plugins>
+					<!--
+					  The installer must not let an older version take the user's files with it: see
+					  src/main/jpackage/wix/keep-user-files.xml. Its lines go into jpackage's own installer
+					  template, main.wxs, which is taken out of the JDK that runs this build so that it is always
+					  the template of that JDK, and handed back to jpackage as a resource (resourceDir below).
+					  The build stops if the lines did not get in.
+					-->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-antrun-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>installer-keeps-user-files</id>
+								<phase>package</phase>
+								<goals>
+									<goal>run</goal>
+								</goals>
+								<configuration>
+									<target>
+										<delete dir="${jpackage.wix}" quiet="true"/>
+										<delete dir="${jpackage.wix}-jdk" quiet="true"/>
+										<mkdir dir="${jpackage.wix}"/>
+										<mkdir dir="${jpackage.wix}-jdk"/>
+										<exec executable="${java.home}/bin/jimage" failonerror="true">
+											<arg value="extract"/>
+											<arg value="--dir"/>
+											<arg value="${jpackage.wix}-jdk"/>
+											<arg value="--include"/>
+											<arg value="regex:.*jdk/jpackage/internal/resources/main\.wxs"/>
+											<arg value="${java.home}/lib/modules"/>
+										</exec>
+										<copy file="${jpackage.wix}-jdk/jdk.jpackage/jdk/jpackage/internal/resources/main.wxs" tofile="${jpackage.wix}/main.wxs"/>
+										<loadfile property="th.keep.user.files" srcFile="${project.basedir}/src/main/jpackage/wix/keep-user-files.xml"/>
+										<replace file="${jpackage.wix}/main.wxs" token="&lt;/Product&gt;" value="${th.keep.user.files}&#10;  &lt;/Product&gt;"/>
+										<fail message="The lines of keep-user-files.xml did not get into jpackage's main.wxs: an installer built without them lets an older version delete the user's data. The template of this JDK may have changed.">
+											<condition>
+												<not>
+													<and>
+														<resourcecontains resource="${jpackage.wix}/main.wxs" substring="ThForgetOldFolders"/>
+														<resourcecontains resource="${jpackage.wix}/main.wxs" substring="RemoveExistingProducts"/>
+													</and>
+												</not>
+											</condition>
+										</fail>
+									</target>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
 					<plugin>
 						<groupId>org.panteleyev</groupId>
 						<artifactId>jpackage-maven-plugin</artifactId>
@@ -460,6 +518,13 @@
 									<winMenuGroup>${app.name}</winMenuGroup>
 									<winDirChooser>true</winDirChooser>
 									<winPerUserInstall>true</winPerUserInstall>
+									<!--
+									  The program goes into %LOCALAPPDATA%\TrackHoundsProgram, apart from its data in
+									  %LOCALAPPDATA%\TrackHounds. Up to 3.9.1 both were the same folder, and the installer
+									  removes the program's folder with everything in it.
+									-->
+									<installDir>${app.win.installDir}</installDir>
+									<resourceDir>${jpackage.wix}</resourceDir>
 									<winUpgradeUuid>${app.win.upgradeUuid}</winUpgradeUuid>
 								</configuration>
 							</execution>

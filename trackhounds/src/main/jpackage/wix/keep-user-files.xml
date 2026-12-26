@@ -1,0 +1,35 @@
+    <!--
+      TrackHounds: an older version must not take the user's files with it.
+
+      The installer jpackage builds removes the folder of a version WITH EVERYTHING IN IT when
+      that version is uninstalled (RemoveFolderEx on INSTALLDIR), and an upgrade uninstalls the
+      older version. Up to 3.9.1 the program was installed into %LOCALAPPDATA%\TrackHounds, the
+      folder it also keeps its data in, so every upgrade deleted the database, the backups and the
+      past hunts.
+
+      Each installed version remembers its folder for that removal in the registry, as a value
+      named RM_RF... under HKCU\Software\<vendor>\<name>\<version>. Before this installer removes
+      the older versions (RemoveExistingProducts), those values are deleted: an older version then
+      removes only the files that are its own, and whatever else is in its folder stays.
+
+      The command ends with the number of such values that are still there, so anything but 0
+      stops the installation before a version is removed (Return="check"): better no upgrade than
+      a deleted hunt. On a computer without an older version there is nothing to delete.
+
+      It is a plain "run this program" action of Windows Installer and uses nothing of a WiX
+      extension, so the same lines build with WiX 3 and with WiX 4 and later (jpackage converts
+      its template for those; conditions in a Custom element are converted with it, which is why
+      SetProperty below has none).
+
+      These lines are put into jpackage's own main.wxs when the installer is built (pom.xml,
+      profile win-installer). The version being installed writes its own value afterwards, so a
+      real uninstall still removes the program's folder; since 3.9.2 that is
+      %LOCALAPPDATA%\TrackHoundsProgram, and the data is not in it.
+    -->
+    <SetProperty Id="ThPowerShell" Sequence="execute" Before="ThForgetOldFolders"
+      Value="[System64Folder]WindowsPowerShell\v1.0\powershell.exe" />
+    <CustomAction Id="ThForgetOldFolders" Property="ThPowerShell" Execute="immediate" Return="check"
+      ExeCommand='-NoProfile -NonInteractive -WindowStyle Hidden -Command "Remove-ItemProperty -Path &apos;HKCU:\Software\$(var.JpAppVendor)\$(var.JpAppName)\*&apos; -Name RM_RF* -EA 0; exit @(Get-ItemProperty -Path &apos;HKCU:\Software\$(var.JpAppVendor)\$(var.JpAppName)\*&apos; -Name RM_RF* -EA 0).Count"' />
+    <InstallExecuteSequence>
+      <Custom Action="ThForgetOldFolders" Before="RemoveExistingProducts">NOT Installed</Custom>
+    </InstallExecuteSequence>
