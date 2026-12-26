@@ -6,7 +6,8 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-26 (iteration 22, an updater in the program, is built and not released: a
+- Last updated: 2026-12-26 (iteration 22, an updater in the program, is released as `v3.9.0`, and
+  the released jar was started as a last check: a
   look for a new version at start-up with a notice on Home, the installer downloaded on a click and
   compared with the SHA-256 GitHub lists, and installed on a second click by a helper once the
   program has closed; 269 tests and 87 browser checks pass, the real application window and a real
@@ -2326,6 +2327,23 @@ has something to find, download and install, which is the whole chain in one pie
 stand as built; A52, the warning during a hunt, was not spoken to.
 
 Not built: the update by flash drive (point 6 of the plan).
+
+Released as `v3.9.0` (2026-12-26):
+
+- The iteration is one commit, `724a959`; Build and Test passed on it before the tag was pushed. It
+  runs on Linux, where the 18 new tests ran for the first time (the one that runs the helper is for
+  Windows and is left out there).
+- Build and Release published the installer `TrackHounds-3.9.0.exe`, the portable zip and the jar,
+  and GitHub lists it as the latest release. The new step of the workflow did its work: the notes
+  of the release open with "What is new" and the two lines of `docs/WHATS_NEW.md`. GitHub lists the
+  installer with its size and a SHA-256, in the project's own downloads, which is what the updater
+  takes.
+- The released jar was downloaded and started the same day: 14 checks, none failed. It reports
+  3.9.0. On a copy of the sample hunt it wrote a backup and brought the file up to date, the 48 dogs
+  answer, and every total is what the build of the working tree shows for the same file. Its pages
+  hold the updater. Nothing is asked before a page or a click asks; asked, GitHub says that this is
+  the latest version.
+- 3.9.0 is the last version that has to be installed by hand.
 
 ### ⏳ Iteration 23: dog entries by scan
 
