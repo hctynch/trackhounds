@@ -47,6 +47,9 @@ expect "UI served from the jar" 200 "$BASE/"
 expect "CSV template"           200 "$BASE/dogs-template.csv"
 expect "no hunt yet"            404 "$BASE/hunt"
 expect "empty dog list"         200 "$BASE/dogs"
+expect "updater"                200 "$BASE/app/update"
+# Nothing has asked for a newer version: that takes a page, or a click on Check for updates.
+grep -q '"state":"idle"' <(curl -s "$BASE/app/update") || { echo "the updater should be idle on a server nobody has opened"; curl -s "$BASE/app/update"; exit 1; }
 grep -q '"version":"' <(curl -s "$BASE/app/info") || { echo "app info has no version"; exit 1; }
 grep -Eq "Successfully applied [0-9]+ migrations?" "$DATA/run-first.log" || { echo "the schema scripts were not applied on the empty database"; cat "$DATA/run-first.log"; exit 1; }
 stop

@@ -4,6 +4,7 @@ export { default as Button, IconButton } from './Button';
 export { default as DataTable } from './DataTable';
 export { ConfirmDialog, Dialog } from './Dialog';
 export { default as EmptyState } from './EmptyState';
+export { default as ExternalLink } from './ExternalLink';
 export { CellInput, Field, Input, Select, TimeInput } from './Field';
 export { default as PageHeader } from './PageHeader';
 export { default as Pagination } from './Pagination';

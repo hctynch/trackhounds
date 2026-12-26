@@ -38,6 +38,34 @@ public class TrackhoundsProperties {
     /** Settings for moving a hunt to another computer. */
     private Transfer transfer = new Transfer();
 
+    /** Settings for looking for a new version and installing it. */
+    private Update update = new Update();
+
+    /**
+     * Settings for the updater. All three are for trying it out and for the
+     * tests: an installed copy needs none of them.
+     */
+    @Getter
+    @Setter
+    public static class Update {
+        /**
+         * Where the latest release is asked for, instead of GitHub: an address
+         * that answers as GitHub's "latest release" does, or a folder that holds
+         * such an answer as {@code latest.json} with the installer beside it.
+         */
+        private String feed = "";
+
+        /** The version this copy takes itself for, instead of the one it was built as. */
+        private String currentVersion = "";
+
+        /**
+         * A folder to be taken for the one this copy is installed in, with
+         * {@code TrackHounds.exe} in it, although Windows has nothing registered
+         * there.
+         */
+        private Path assumeInstalledAt;
+    }
+
     /**
      * Settings for exporting a hunt to a flash drive and importing one from it.
      */

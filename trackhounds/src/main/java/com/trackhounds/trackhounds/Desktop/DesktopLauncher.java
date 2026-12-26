@@ -237,13 +237,24 @@ public class DesktopLauncher {
      * exit the JVM.
      */
     public void shutdown() {
+        shutdown("TrackHounds is closing");
+    }
+
+    /**
+     * Close the application and tell the pages why.
+     *
+     * @param reason what the pages are told with the {@code shutdown} event;
+     *               {@code update:<version>} when the program closes to have a
+     *               new version installed, which the page words differently
+     */
+    public void shutdown(String reason) {
         if (!shuttingDown.compareAndSet(false, true)) {
             return;
         }
         Thread thread = new Thread(() -> {
             clients.forEach((clientId, emitter) -> {
                 try {
-                    emitter.send(SseEmitter.event().name("shutdown").data("TrackHounds is closing"));
+                    emitter.send(SseEmitter.event().name("shutdown").data(reason));
                     emitter.complete();
                 } catch (IOException | IllegalStateException ignored) {
                     // The page is already gone.

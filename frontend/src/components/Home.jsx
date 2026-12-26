@@ -8,6 +8,7 @@ import DataService from '../services/DataService';
 import DogService from '../services/DogService';
 import JudgeService from '../services/JudgeService';
 import { ExportHuntDialog, ImportHuntDialog } from './HuntTransfer';
+import { UpdateNotice } from './Update';
 import { Badge, Button, DataTable, Dialog, EmptyState, PageHeader, Panel, PanelHeader, STAKE_LABELS, SegmentedControl, StakeBadge, useToast } from './ui';
 
 /** The top ten for one stake view: every dog, or one stake of a dual hunt. */
@@ -181,6 +182,7 @@ function Home() {
   if (!loading && !hunt) {
     return (
       <>
+        <UpdateNotice />
         <PageHeader title="Welcome to TrackHounds" description="Set up a hunt to start registering dogs, judges and scores." />
         <Panel>
           <EmptyState
@@ -253,6 +255,7 @@ function Home() {
 
   return (
     <>
+      <UpdateNotice />
       <PageHeader
         title={hunt?.title || 'Hunt'}
         description={[hunt?.dates, huntLocation(hunt)].filter(Boolean).join(' · ') || undefined}

@@ -6,7 +6,15 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-23 (iteration 21, a hunt scored by blocks or by intervals, a setting of the
+- Last updated: 2026-12-26 (iteration 22, an updater in the program, is built and not released: a
+  look for a new version at start-up with a notice on Home, the installer downloaded on a click and
+  compared with the SHA-256 GitHub lists, and installed on a second click by a helper once the
+  program has closed; 269 tests and 87 browser checks pass, the real application window and a real
+  download from GitHub were tried, and the real installer was run by the updater on a trial copy
+  of the program under another name, which updated itself in ten seconds; its assumptions are A51 to
+  A62 in the logic review. Iteration 23, dog entries by scan, as
+  a QR code on an entry form and as a printed list read from a picture, is planned and not built;
+  the author's answers of 2026-12-25 are with each. Before that, 2026-12-23: iteration 21, a hunt scored by blocks or by intervals, a setting of the
   hunt called Time scoring, is released as `v3.8.0`, and the released jar was started as a last
   check; schema version 10; its assumptions are A41 to A50 in the logic review. Iteration 20, stakes by evens and odds, a new hunt that starts without
   the judges, a scratched dog's scores on the Daily score sheet, and the look of the sheets with a
@@ -38,7 +46,7 @@ note anything that was learned.
 | --------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Runs on ordinary Windows machines             | `jpackage` installer / portable zip with a private Java runtime; no prerequisites       |
 | No Docker, no database server                 | SQLite file database (`trackhounds.db`) accessed in-process through JDBC + Hibernate   |
-| No internet connection required               | Nothing is downloaded at runtime; no update checks, telemetry or CDN assets            |
+| No internet connection required               | A hunt needs none: no telemetry, no CDN assets. Since iteration 22 one question goes out when the program starts, whether a newer version exists; offline it is silent, it can be switched off, and nothing is downloaded without a click |
 | Only Java + SQLite at runtime                 | One JVM process: Spring Boot (embedded Tomcat) + SQLite. The UI is static HTML/JS/CSS  |
 | One executable / installer at the end         | `TrackHounds-<version>.exe` (installer) and `TrackHounds-<version>-win-portable.zip`   |
 | Keep the existing features and scoring rules  | Business logic, entities and the React UI were kept; 62 existing tests still pass      |
@@ -58,7 +66,7 @@ Electron shell (Node)  ──HTTP──▶  Spring Boot in Docker  ──JDBC─
 ```
 TrackHounds.exe (jpackage launcher + private JRE)
 └── one JVM process
-    ├── Spring Boot: REST API (/dogs, /category-scores, /hunt, /judges, /awards, /reports, /data, /app/info, /actuator/health)
+    ├── Spring Boot: REST API (/dogs, /category-scores, /hunt, /judges, /awards, /reports, /data, /app/info, /app/update, /actuator/health)
     │   └── serves the compiled React UI from the jar at http://127.0.0.1:<port>/
     ├── SQLite database  %LOCALAPPDATA%\TrackHounds\trackhounds.db   (Hibernate community dialect)
     └── Desktop launcher: single-instance lock, system tray icon, application window
@@ -104,9 +112,12 @@ TrackHounds.exe (jpackage launcher + private JRE)
 9. **Packaging with `jpackage`** (part of the JDK) through `jpackage-maven-plugin`: `app-image` profile
    (portable folder, works on any machine with a JDK) and `win-installer` profile (`.exe`, needs WiX 3.x,
    built in CI). A fixed `winUpgradeUuid` lets new installers upgrade in place. Per-user install: no admin.
-10. **No auto-update.** Version 2 used `electron-updater`. Version 3 updates manually via the installer;
-    an optional, user-triggered "check for updates" can be added later (iteration 10). SmartScreen warnings
-    remain because code signing was dropped for cost reasons.
+10. **An updater of its own, on a click (since iteration 22; "no auto-update" before).** Version 2 used
+    `electron-updater`. Version 3.0 to 3.8 updated by hand, with a "check for updates" button since
+    iteration 10. From 3.9 the program asks GitHub once at start-up whether a newer version exists and
+    says so; the installer is fetched and run only on a click, by the program itself: no updater library,
+    the installer jpackage builds is the update. SmartScreen warnings remain on a first install because
+    code signing was dropped for cost reasons.
 11. **Version 3.0.0** (major bump: different installation and data location). Maven `pom.xml` is the
     single source of the version; the release workflow sets it from the git tag.
 
@@ -556,7 +567,9 @@ Also decided: no Mac or Linux work for now (iteration 10). Options as originally
   from a null and from an http origin alike), so the call moved to the server: `GET /app/latest-release`
   asks GitHub with Java's HttpClient, only when the button is clicked. Nothing happens without the click.
   The "Open the download page" link goes through the window bridge (`openExternal`), as every external
-  link on the Docs page now does.
+  link on the Docs page now does. Iteration 22 built the updater on top of this: the endpoint is
+  `/app/update` now, the comparison of versions is the server's, and the look is also made once at
+  start-up.
 - Code signing: decided 2026-09-12 to **stay unsigned for now**. The SmartScreen workaround stays
   documented in the README. Options priced at the time, for when the budget allows: Azure Trusted Signing
   (about 10 USD a month, identity validation, signs from CI), SignPath Foundation (free for eligible open
@@ -2089,7 +2102,327 @@ Still open after the release:
   is the one marked as counted in blocks too (A44), other minutes score the whole hunt again
   (A46), and the report builder says Boxes where it said Blocks (A50).
 
+### ✅ Iteration 22: an updater in the program
+
+Built 2026-12-25 and 26.
+
+Context from the author (2026-12-25): "I also wonder if we should build an updater into the program
+itself because currently you have to manually go to the github link download the newest release and
+then install it." After the plan: "Lets work on iteration 22".
+
+Decided (author, 2026-12-25, asked with the choice "only when clicked, as now" beside it):
+**TrackHounds looks for a new version when it starts and shows a notice. Nothing is downloaded or
+installed without a click.** This takes back key decision 10 ("No auto-update") and the words "no
+update checks" in the table of section 1, which are reworded.
+
+What was found before building:
+
+- **The installer can be run without its pages.** `TrackHounds-<version>.exe` is jpackage's wrapper:
+  it unpacks `main.msi` and runs `msiexec /i main.msi` followed by whatever arguments it was started
+  with (read in OpenJDK's `MsiWrapper.cpp`). So `/passive` gives a progress bar and no questions.
+- **A folder with a space in its path cannot be named to it.** The wrapper puts quotation marks
+  round the whole of an argument that holds a space (`Executor.cpp`), which is not how Windows
+  Installer takes `INSTALLDIR="..."`. So the folder is only named when it has to be and can be.
+- **No administrator is asked.** On the author's computer Windows Installer has TrackHounds
+  registered for the user account, not the computer, and the files are in
+  `%LOCALAPPDATA%\TrackHounds`, which is also the data folder. The installer owns `TrackHounds.exe`,
+  `app\` and `runtime\` there; the database, the backups, the past hunts and the logs are not its
+  files.
+- **The program has to close first.** It keeps its jar (115 MB) and its runtime open, and those are
+  what the installer replaces.
+- **GitHub lists each file of a release with its size and a SHA-256** (since June 2025), in the
+  answer the update check already read.
+- **The window cannot fetch anything itself** (iteration 10), so the server downloads.
+- **A leftover on the author's computer:** Windows Installer still has a TrackHounds 3.0.0 of
+  2026-09-12 registered beside 3.8.0, for the same folder. Its files are gone and every version
+  between was replaced as it should be. Left alone; why it stayed is not known.
+
+Done:
+
+- **The notice on Home.** Four seconds after a page is up it asks the server for the look at
+  start-up; the server asks GitHub once in the life of the program, however many windows or reloads
+  there are. With a newer version Home shows a panel above the hunt: "Version 3.9.0 is available",
+  which version this is, the size of the download, what is new, a link to the release,
+  **Download update** and **Later**. Without an answer nothing is shown and nothing is said.
+- **Later** puts the panel away until TrackHounds is started again. A small brass mark stays on
+  Docs and help in the rail, and that page goes on offering the version.
+- **Docs and help**, Installing and updating: **Check for updates** asks at any time and says what
+  went wrong when nobody answers; what it found is offered under it; and a box, "Look for a new
+  version when TrackHounds starts", on unless turned off, kept in `settings.json` in the data folder.
+- **Download update** fetches the installer into `<data folder>\updates` in the background. The
+  page shows a bar with the megabytes and a **Stop** button, and the work goes on meanwhile. A
+  download that breaks off keeps what arrived, says so, and **Download again** asks for the rest
+  only. A download that stands still for a minute is given up the same way. Before the file counts,
+  its size and SHA-256 are compared with what GitHub lists; a file that differs is deleted and the
+  page says so.
+- **Install and restart** is a second click, with a question first: what will happen, and, when a
+  hunt is open, that a computer taking the hunt over by flash drive needs the same version. Then a
+  backup "before update to 3.9.0" is written, a helper is started, and TrackHounds closes. The helper
+  waits for the program to end, runs the installer, writes down the code it ended with and starts
+  TrackHounds again.
+- **The new version says once that it was updated**, and from which version; the installer and the
+  notes are cleared away. **When the installer fails or is cancelled, the version from before comes
+  back** and says why, with the installer's code; the download is kept and offered again.
+- **How the installer is run** follows the folder: in the folder it picks by itself, `/passive` and
+  nothing else, the path every update by hand has taken; in a folder of the user's choosing,
+  `/passive INSTALLDIR=<folder>`; in such a folder with a space in its path, with its pages showing,
+  and the question says to choose the same folder.
+- **A copy the installer did not put there** (the portable folder, a jar) gets the notice with
+  **Open the download page** in place of the download, and a sentence that says why.
+- **What is new** in the notice comes from `docs/WHATS_NEW.md`, a new file with a short list for each
+  release in plain words. The release workflow puts the list of the tag's version into the release's
+  notes under "What is new" (`.github/scripts/release-notes.sh`), and the updater reads it from there.
+- The guides (README, quick start, the guide in the application) describe the updater, the data
+  folder's two new entries and what to do when an update was not installed.
+
+How it is built:
+
+- `UpdateService` holds where the updater stands (idle, checking, current, available, downloading,
+  ready, installing) for every page, and does the asking, the fetching and the comparing with
+  Java's own HTTP client. `UpdateController` is `/app/update`: `GET` for the state, `POST /check`
+  (`?atStart=true` for the look at start-up), `/download`, `/cancel`, `/install`, `/later`,
+  `/acknowledge`, and `PUT /settings`. `GET /app/latest-release` and the version comparison in the
+  page are gone; the comparison is the server's (`compareVersions`), with the same rules.
+- From GitHub's answer only the file named `TrackHounds-<version>.exe` is taken, from the project's
+  own downloads, and only with a size and a SHA-256 listed. The release page linked to has to be the
+  project's.
+- `InstalledCopy` knows an installed copy by the packaged launcher (`-Dtrackhounds.launcher=jpackage`
+  and the path the launcher names) and by Windows listing its folder as an install location
+  (`reg query ... /s /f <folder> /d` over the uninstall entries of the user and of the computer).
+- The helper is a batch file, `updates\install-update.cmd`, written at each install. It holds no
+  path: the process to wait for, the installer, the mode, the folder, the program and the result
+  file are its arguments. It calls Windows' own tools by their whole path. Its output is
+  `updates\install-update.log`.
+- What came of an install is read at the next start from `updates\pending-update.json` (from, to)
+  and `updates\update-result.txt` (the installer's code, or `not-closed`). That the running version
+  is the one that was to be installed is what counts as updated.
+- `DesktopLauncher.shutdown(reason)` tells the pages why the program closes; with
+  `update:<version>` the notice of a browser window says that TrackHounds comes back by itself.
+- The pages: `hooks/useUpdate.jsx` (one state for the notice, the mark and the Docs page, asked for
+  again every 0.7 s while the updater is at work), `components/Update.jsx` (the notice, the offer,
+  the question before the install), `services/UpdateService.js`, the mark in `Sidebar.jsx`.
+  `ExternalLink` moved to `components/ui`.
+- Three switches for trying it, as `--trackhounds.transfer.drives` is for the flash drives:
+  `--trackhounds.update.feed` (a folder or an address that answers as GitHub does),
+  `--trackhounds.update.current-version` and `--trackhounds.update.assume-installed-at`.
+- No schema change. A root `.gitattributes` keeps `*.sh` on Unix line ends, because the release
+  workflow runs the notes script with bash on Windows.
+
+Found by the tests on the way:
+
+- **The helper took TrackHounds for closed while it ran**, on a computer where another program's
+  `find` comes before Windows' own on the PATH (Git's, on the author's computer): `tasklist | find`
+  ran the wrong `find`. The helper calls `tasklist.exe`, `find.exe` and `ping.exe` by their whole
+  path under `%SystemRoot%\System32`, and `InstalledCopy` calls `reg.exe` the same way.
+
+Decisions and assumptions are in [LOGIC_REVIEW.md](LOGIC_REVIEW.md): Q57, A51 to A62.
+
+Verification (2026-12-26, from the built jar):
+
+- `./mvnw -o package`: **269 tests, 0 failures** (251 before). New: `UpdateServiceTest` (18), with a
+  made-up release in a folder and, where the way a download goes wrong matters, a small server on
+  the same computer: the comparison of versions; what is new read from the notes; GitHub's answer
+  with the installer at another address, without a SHA-256, with a release page outside the project;
+  newer, the same and older; the look at start-up made once, silent, and not made when switched
+  off; what a click says when nobody answers; a download compared and an older installer cleared
+  away; a file that is not the one listed, deleted; a download cut off and taken up from the same
+  byte; one stopped and one that stands still; a copy the installer did not put there; the install
+  (backup, note, helper and its arguments, the program told to close, a second click refused); how
+  the installer is run for each kind of folder; what makes a copy an installed one; what the next
+  start says for an update that worked, was cancelled, never started or changed nothing; and the
+  endpoints as the pages use them. On Windows one test runs the helper itself: it waits for a
+  process, runs a stand-in for the installer and writes down its code. Lint: 0 errors.
+- **In a browser against the jar, 87 checks, none failed**, with a made-up release 3.9.0 served on
+  the same computer and two small programs standing in for the installer and for `TrackHounds.exe`,
+  which note how they were called. On the sample hunt (48 dogs), in folders with spaces in their
+  names, and with Git's `find` ahead of Windows' on the PATH:
+  - the notice on Home four seconds after the page is up, with the version, the size, what is new
+    and the link; the mark in the rail; GitHub asked once, and not again by a reload or a second
+    window; Later, through a reload, with the mark staying and the Docs page still offering;
+  - on the Docs page the box saved to `settings.json` and back; Check for updates asking again; a
+    download cut after 3 MB, kept, and taken up from that byte; the megabytes and Stop while it
+    runs; ready, with the installer whole in the updates folder;
+  - the question before the install with the hunt named, Not now, then yes: TrackHounds closed
+    1.6 seconds after the click, the helper waited for it, ran the installer once with `/passive`
+    and nothing else, wrote down its code and started the program again; a backup "before update to
+    3.9.0" was there; the next start as 3.9.0 said that it was updated and from which version, the
+    installer and the notes were gone, OK took the note away for good, and the hunt was as it was;
+  - a copy in a folder of its own: the installer handed `/passive INSTALLDIR=<folder>`; an installer
+    ending with 1602: the program started again all the same, said that the update was not
+    installed and why, and offered the kept download again without fetching it; a folder with a
+    space: the question says that the installer will show its pages, and it was run with no
+    arguments;
+  - a copy the installer did not put there: the notice with Open the download page and the reason,
+    a download refused; nobody answering: nothing shown at start-up, the reason on a click; the
+    look switched off: GitHub not asked at start-up, through a restart; a release listed with a
+    wrong SHA-256: the file deleted, the page saying so, nothing left to run.
+- **The real application window** (JavaFX, started as the desktop application on a scratch folder):
+  14 checks, none failed. The window's own page asked for the look at start-up, and the newer
+  version was found with GitHub asked once and by nothing else. With the download and the install
+  asked for through the server, the desktop application closed by itself through its launcher, the
+  helper waited for it, ran the installer once with `/passive` and started the program again, and
+  the lock of the data folder was free. The capture run of the window photographed all 26 pages
+  with a newer version on offer: the notice on Home and the mark in the rail are drawn as in Edge.
+- **GitHub itself**, with the jar taking itself for the 3.0.0 it is built as and a scratch folder:
+  10 checks, none failed. The latest release is 3.8.0, listed with its installer of 149,160,448
+  bytes and a SHA-256. The download was stopped after 24.6 MB, taken up again, and GitHub sent the
+  rest only; the file matched the SHA-256. It was deleted afterwards, and nothing was installed. The
+  notes of 3.8.0 have no list of what is new, so its notice would show the link alone.
+- **The real installer, run by the updater**, after the author's word ("Yes, with a trial copy"):
+  two installers of the program were built under another name, TrackHoundsTrial, with an upgrade
+  identity of their own, as versions 3.8.90 and 3.8.91, so that Windows keeps them apart from
+  TrackHounds; the trial ran on a scratch data folder handed over in the environment. Two runs, 25
+  checks each, none failed:
+  - in the folder the installer picks itself: the installer of 3.8.90 run with `/passive` ended
+    with 0; the installed program started, its window asked for the look at start-up and found
+    3.8.91; **Windows and the launcher made it an installed copy**, to be updated without a folder
+    named; the installer of 138 MB was downloaded and matched its SHA-256; on install the program
+    closed by itself, the installer ran without a question, and **the new version was running 9.9
+    seconds after the click**, as another process on the same data folder. It said that it was
+    updated and from which version; Windows had one version installed, 3.8.91, in the same folder,
+    with the new jar and not the old one; the backup was there; the helper's log read "TrackHounds
+    has closed after 2 s" and "The installer ended with code 0".
+  - in a folder of its own without a space: the same, with `INSTALLDIR=<folder>` handed to the
+    installer at the first install and by the helper at the update, and the new version in that
+    same folder, 10.3 seconds after the click.
+  - Neither SmartScreen nor Windows Defender stepped in at any point. The installer the program
+    fetched came from this computer, not from GitHub; nothing about how the file is written differs.
+  - Afterwards the trial was uninstalled, its folder, its shortcuts and its entries with Windows
+    were gone, and the installed TrackHounds 3.8.0 and its data folder were as before: no file of
+    it was written during the whole iteration.
+- The smoke test of the jar (`.github/scripts/smoke.sh`, which now also asks for the updater's
+  state): passes.
+- `docs/screenshots/update-notice.png` is new, from the sample hunt.
+
+Not verified:
+
+- **The whole of it in one piece, from GitHub to a running new version.** Each half is seen: a real
+  download from GitHub into a scratch folder, and a real install of a file fetched from this
+  computer. The first update that does both is the one after 3.9.0.
+- **An installer that fails or is cancelled for real.** What the helper and the next start do with
+  the installer's code is checked with the stand-in (1602); a real installer was not made to fail.
+- **A folder of the user's own with a space in its path**, where the installer shows its pages:
+  checked with the stand-in only, since its pages need clicking.
+- **A slow or metered line.** The downloads here ran on this computer or over a fast connection
+  (149 MB from GitHub in 8 seconds).
+- **In the application window the notice was photographed, not clicked**: the download and the
+  install were asked for through the server while the window was open.
+- **Another computer.** Everything here ran on the author's computer. A user name with a space or
+  with other than plain letters in it is covered by the tests and the stand-in trial (folders with
+  spaces), not by a real install.
+- **The release workflow's new step** runs on GitHub when a tag is pushed. The script it calls was
+  run here for 3.9.0, for an earlier version and for a version without a list.
+- **The leftover 3.0.0 registration** on the author's computer, and what a `/passive` run does with
+  it.
+
+Told what was built, how it was checked, what was not seen (the whole chain in one piece from GitHub
+to a running new version, a real installer that fails, a folder with a space, another computer, the
+release workflow's new step) and the assumptions (A51 to A62; named: the notes of what is new, the
+warning during a hunt in place of holding the install back, two clicks, Later with the mark
+staying), the author answered: "Can we do a live test and push make release 3.9 and then pushed out
+a 3.9.1 as a test?" The release is `v3.9.0`: a new feature, no change to the database. A `v3.9.1`
+follows it at once and changes nothing at the score table: it is there so that an installed 3.9.0
+has something to find, download and install, which is the whole chain in one piece. The assumptions
+stand as built; A52, the warning during a hunt, was not spoken to.
+
+Not built: the update by flash drive (point 6 of the plan).
+
+### ⏳ Iteration 23: dog entries by scan
+
+Planned 2026-12-25. Nothing is built.
+
+Context from the author (2026-12-25): "One future request is the ability to "scan" in dog entries. I
+use the term scan loosely because we would need to decide what this means, I doubt we could easily
+connect to an external camera so we'd have to figure out how to do this."
+
+Decided (author, 2026-12-25, four questions in one dialog):
+
+- **How entries reach the score keeper today:** handwritten entry forms, and typed or printed lists.
+- **The two ways taken:** a QR code on an entry form, and a printed list read from a picture. Not
+  taken: picking returning dogs from past hunts, and an online AI reader for handwriting.
+- **The dog's number is on the entry already.** It is not given out by the score keeper.
+- What follows from the three, and has to be said plainly: **a form filled in by hand is read by
+  neither way.** It is typed, as now. The form with the code is what takes the place of the
+  handwritten form, hunt by hunt, as owners take to it.
+
+What was found before planning:
+
+- **No camera in the window.** The JavaFX window's WebKit gives a page no camera. A camera library
+  for Java brings native code for each kind of computer, the kind of packaging risk WebView2 was
+  turned down for in iteration 9. The author's computer has neither a camera nor a scanner to try
+  one with. So "scan" is one of two things: a handheld scanner that types what it reads, or a
+  picture file chosen in a file window, which the window can already do (CSV import, hunt import).
+- **Windows reads printed text itself.** Windows 10 and 11 carry a text recognizer
+  (`Windows.Media.Ocr`), reached from Java by running PowerShell, with nothing installed and nothing
+  sent anywhere. Tried on the author's computer on the picture of the Dog list sheet
+  (`docs/screenshots/report-dog-list.png`, 14 dogs with number, name, sire, dam and owner): every
+  word right, in 0.2 seconds, each with its place on the page. That was a clean picture taken from
+  the screen. A photo of paper will be worse, and it does not read handwriting.
+- **A QR code needs no native code either.** Reading one out of a picture is plain Java (ZXing,
+  about half a megabyte); drawing one is a small script shipped with the pages.
+- **Add dogs already has the way in.** A CSV file becomes rows in the grid, the rows that could not
+  be read are listed, and nothing is saved before the score keeper has looked. Both ways put their
+  rows there.
+
+Plan, part A, **the entry form with a code**:
+
+1. **The form** is one page in one file that needs no server and no internet: the owner types owner,
+   town and state once, then each dog (number, name, stake, sire, dam, registration number, One Day
+   Option), and the page prints an entry form with a QR code on it that holds the same rows. The
+   same file can stand on a public address for owners to open and be sent round by a club; what is
+   typed stays in the owner's browser. It can also save the rows as a CSV file in the columns Import
+   CSV reads today, for an entry that comes by email.
+2. **The code** holds a mark for the format, the owner once and a line for each dog, in capital
+   letters and digits only, so that a scanner types it right whatever the keyboard is set to, with a
+   check sum so that a code read wrong is refused and not half taken. A long entry prints two codes,
+   "1 of 2".
+3. **At the table**, Add dogs gets **Scan entry**:
+   - with a handheld scanner: a USB scanner for QR codes (about 30 to 50 dollars) plugs in as a
+     keyboard and types the code into the box, from paper or from a phone's screen;
+   - without one: a picture of the form (JPG or PNG) is chosen, and the server finds the code in it.
+   Either way the dogs appear as rows in the grid, as from a CSV file: a number that is registered
+   already or twice in the grid is marked, a dog without a stake gets it from its number by the
+   hunt's rule, and Save is the score keeper's.
+
+Plan, part B, **a printed list from a picture**:
+
+1. Add dogs gets **Read a list from a picture**: a JPG or PNG is chosen, Windows' recognizer reads
+   it, and the words are put back into lines by their place on the page (the recognizer answers
+   column by column, as the trial showed).
+2. A heading row named as the CSV import knows them (number, name, sire, dam, owner, ...) decides the
+   columns. Without one the score keeper says which column is what, over the first lines as read.
+3. The rows go into the grid marked as read from a picture, with their count, to be read over
+   against the sheet. The recognizer gives no measure of how sure it is, so no single cell can be
+   pointed at. A dog number that is not digits is refused as in a CSV file.
+4. Limits to say on the page: typed or printed text; a straight, sharp, evenly lit picture, best
+   from a flatbed scanner; no handwriting. Where the recognizer is missing the button says so.
+
+Order: part A first, then part B. Neither changes the database.
+
+To settle before or while building:
+
+- **A scanner in the hand.** One has to be bought and tried: what it sends at the end of a code, how
+  it does with a long one.
+- **How many dogs go into one code** that a phone photo and a cheap scanner still read. Reckoned at
+  15 to 20 with sire and dam; not tried.
+- **A real entry form and a real typed list** from a hunt, to see which boxes the form needs and how
+  the lists are laid out, and a photo of a printed list through the recognizer. They stay out of the
+  repository; the tests use made-up names.
+- **Where owners get the form:** a public page, a file the club sends, or both. Not yet asked.
+- **PDF files** (a list that came by email): reading them needs a library that draws the page first.
+  Pictures first.
+
 ### 💡 Ideas / parking lot
+
+- The updater, if the author says more about it: the update carried by flash drive (the installer put
+  beside an exported hunt, and Import on a computer with an older version offering to install it),
+  for computers at a hunt without internet; holding the install back while a hunt is open in place
+  of the warning; Check for updates in the tray menu; the notes of the releases before 3.9.0 given
+  their list of what is new.
+
+- Dog entries, if the author says more about them: the two ways not taken on 2026-12-25, returning
+  dogs picked from the past hunts on the computer by name or registration number, and an online
+  reader for handwritten forms (needs internet at the table and a paid account).
 
 - Blocks and intervals, if the author says more about them: a sheet of one dog's day cross by cross,
   with the crosses it kept and what put each of the others out, for a handler who asks; the hunt
@@ -2150,18 +2483,29 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.8.0 && git push origin v3.8.0       # CI builds and publishes the release (v3.8.0 was 2026-12-23)
+git tag v3.9.0 && git push origin v3.9.0       # CI builds and publishes the release (add the version to docs/WHATS_NEW.md first)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
 `--trackhounds.desktop.enabled=false`, `--trackhounds.desktop.window=javafx|browser`,
-`--trackhounds.transfer.drives=<folder>` (a folder offered as if it were a flash drive) (also as system
+`--trackhounds.transfer.drives=<folder>` (a folder offered as if it were a flash drive),
+`--trackhounds.update.feed=<folder or address>` (asked for the latest release in place of GitHub: GitHub's
+answer as `latest.json` with the installer beside it), `--trackhounds.update.current-version=<version>` (the
+version the copy takes itself for) and `--trackhounds.update.assume-installed-at=<folder>` (taken for the
+folder the copy is installed in), the three for trying the updater (also as system
 properties or `TRACKHOUNDS_*` environment variables); `-Dtrackhounds.desktop.capture=<dir>` saves a PNG of
 every page from the JavaFX window and quits.
 
 ## 5. Known limitations
 
 - Unsigned installer: SmartScreen shows a warning on first run.
+- The updater needs an internet connection and a copy that the installer put on the computer. The
+  portable folder is sent to the download page. The first version that has the updater (3.9.0) still
+  has to be installed by hand.
+- An update is not held back while a hunt is open: the question before it warns that a second
+  computer needs the same version, and leaves the choice.
+- A copy installed in a folder of the user's own whose path has a space in it is updated with the
+  installer's pages showing, and the folder has to be chosen there again.
 - The application window is a JavaFX WebView and needs no browser. Only if JavaFX cannot start (which
   has not been seen on Windows) does the UI open in Edge or Chrome app mode, or in the default browser,
   where the app is closed from the tray icon.

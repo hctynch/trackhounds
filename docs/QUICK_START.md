@@ -11,6 +11,11 @@ TrackHounds, and the Home page shows a checklist until the hunt is set up.
 2. Open TrackHounds from the Desktop or Start menu shortcut. The window opens and a tray icon appears
    next to the clock. Nothing else is needed: no internet, no Docker, no Java to install.
 3. Close the window to quit. Everything is saved as you work.
+4. When a newer version is out, Home says so (TrackHounds asks GitHub once when it starts, if the
+   computer is online). **Download update** fetches it while you work; **Install and restart** then
+   saves a backup, closes TrackHounds, installs the new version and starts it again. Nothing is
+   downloaded or installed without a click, and **Later** puts the notice away. Do this before a
+   hunt, not in the middle of one: a second computer that takes the hunt over needs the same version.
 
 ![The Home page](screenshots/home.png)
 
@@ -234,7 +239,8 @@ One person exports, the other imports. The hunt travels as one file.
 - A file that holds fewer scores than the same hunt open on the computer is called an older copy
   before it is opened. **Keep in past hunts only** files it away without opening it.
 - A file written by a newer version of TrackHounds is not opened: update the computer first
-  (**Docs and help → Check for updates**).
+  (**Docs and help → Check for updates**, then **Download update** and **Install and restart**;
+  it needs an internet connection).
 
 ### 13. Start the next hunt
 
@@ -259,6 +265,7 @@ empty: no dogs, judges, scores, scratches or awards. Report options and your own
 | Something went badly   | **Backups** → restore the last backup, or the safety copy taken before a restore.                       |
 | Need last year's hunt  | **Backups** → past hunts → **Open**. The current hunt is saved to past hunts first.                     |
 | A hunt file will not open | **Import a hunt** says the file was written by a newer version: update TrackHounds on this computer (**Docs and help → Check for updates**) and import it again. |
+| An update was not installed | Home says why once TrackHounds is back, and the version from before is still there with all its data. **Install and restart** again (the download is kept), or download the installer from the latest release and run it with TrackHounds closed. |
 | Imported the wrong file | **Backups** → past hunts → **Open** the hunt that was open before; it was saved there when the file was opened. |
 
 Correcting a cross opens it on the score entry page, filled in as it was saved:

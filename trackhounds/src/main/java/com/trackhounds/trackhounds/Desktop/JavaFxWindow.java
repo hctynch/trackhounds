@@ -82,7 +82,9 @@ public final class JavaFxWindow {
             { "report-daily-score-sheet", "/reports/daily-score-sheet" }, { "report-grand-total-points", "/reports/top-dogs-overall" },
             { "report-options", "/reports/options" }, { "report-builder", "/reports/builder?from=daily-speed-and-drive" },
             { "report-one-dog", "/reports/scores-for-one-dog" }, { "report-custom", "/reports/club-daily-sheet" }, { "hunt-edit", "/hunt/edit" },
-            { "backups", "/data" }, { "docs", "/docs" } };
+            { "backups", "/data" }, { "docs", "/docs" },
+            // Home once more: by now the look for a new version has been answered, so its notice is on the picture.
+            { "home-after-start", "/" } };
 
     private static final List<Stage> STAGES = new CopyOnWriteArrayList<>();
     private static final List<Bridge> BRIDGES = new CopyOnWriteArrayList<>(); // JS members are held weakly

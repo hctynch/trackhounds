@@ -1,0 +1,34 @@
+# What is new
+
+What changed for the people who use TrackHounds, release by release, the newest first.
+
+When a release is built, the list under its version here goes into the release's notes on GitHub,
+under the heading "What is new". TrackHounds shows that list in its notice about a new version. So
+before a tag is pushed, add `## <version>` and a short list in plain words: what somebody at the
+score table can now do, not how it was built.
+
+## 3.9.0
+
+- **Updates from inside TrackHounds.** When a newer version is out, Home says so. One click downloads it and another installs it: TrackHounds saves a backup, closes, installs the new version and starts again.
+- TrackHounds now asks GitHub once, when it starts, whether there is a newer version. Nothing about the hunt or the computer is sent, and without internet nothing happens. It can be switched off under Docs and help.
+
+## 3.8.0
+
+- **Blocks or intervals.** A hunt can score its times by blocks, as before, or by intervals, where a dog keeps one score in any stretch of the interval's minutes. It is a setting of the hunt called Time scoring.
+
+## 3.7.0
+
+- **Stakes by evens and odds**, beside the number ranges.
+- A new hunt starts without the judges of the hunt before.
+- A scratched dog keeps its scores on the Daily score sheet, with the note that it is scratched.
+- **Report options**: the size of the text and the colours of the headings of the printed sheets.
+
+## 3.6.0
+
+- The endurance percentage of days 3 and 4 is a setting of the hunt.
+
+## 3.5.0
+
+- An optional **registration number** for each dog, shown in the dog list and on Grand total points.
+- A cross with a number that is not registered is kept and shown to its judge on the Judges page.
+- A **Judge list** and a **Dog list** without scores, Grand total points in landscape, and the **One Day Option** mark on dogs.

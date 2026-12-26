@@ -14,6 +14,7 @@ import {
 } from 'react-icons/lu';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useHunt } from '../../hooks/useHunt';
+import { useUpdate } from '../../hooks/useUpdate';
 import { huntLocation } from '../../lib/hunt';
 import { STAKE_LABELS } from '../ui/Badge';
 
@@ -48,11 +49,16 @@ const itemBase =
 const itemIdle = 'text-pine-100/90 hover:bg-pine-700 hover:text-white';
 const itemActive = 'bg-pine-900 text-white shadow-[inset_3px_0_0_0_var(--color-brass-500)]';
 
-function NavItem({ item }) {
+/** `mark` puts a small brass dot on the icon and says why in the tooltip: something waits on that page. */
+function NavItem({ item, mark }) {
   return (
-    <NavLink to={item.to} end={item.end} className={({ isActive }) => `${itemBase} ${isActive ? itemActive : itemIdle}`}>
-      <item.icon size={18} className="shrink-0" aria-hidden />
+    <NavLink to={item.to} end={item.end} title={mark || undefined} className={({ isActive }) => `${itemBase} ${isActive ? itemActive : itemIdle}`}>
+      <span className="relative shrink-0">
+        <item.icon size={18} aria-hidden />
+        {mark && <span data-mark className="absolute -right-1 -top-1 size-2 rounded-full bg-brass-300 ring-2 ring-pine-800" aria-hidden />}
+      </span>
       <span className="truncate max-lg:sr-only">{item.label}</span>
+      {mark && <span className="sr-only">: {mark}</span>}
     </NavLink>
   );
 }
@@ -64,7 +70,18 @@ NavItem.propTypes = {
     label: PropTypes.string.isRequired,
     icon: PropTypes.elementType.isRequired,
   }).isRequired,
+  mark: PropTypes.string,
 };
+
+/** What the mark on Docs and help says: a newer version waits there, whether or not the notice on Home was put away. */
+function updateMark(status) {
+  const version = status?.release?.version;
+  if (!version) return null;
+  if (status.state === 'available') return `Version ${version} is available`;
+  if (status.state === 'downloading') return `Version ${version} is downloading`;
+  if (status.state === 'ready') return `Version ${version} is ready to install`;
+  return null;
+}
 
 function NavGroup({ item }) {
   const location = useLocation();
@@ -125,6 +142,7 @@ NavGroup.propTypes = {
 /** The green rail: brand, navigation, and which hunt is loaded. */
 function Sidebar() {
   const { hunt, loading } = useHunt();
+  const { status: update } = useUpdate();
 
   return (
     <aside className="sticky top-0 flex h-screen flex-col bg-pine-800 text-white print:hidden">
@@ -136,7 +154,7 @@ function Sidebar() {
       <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
         {navigation.map((item) => (item.children ? <NavGroup key={item.label} item={item} /> : <NavItem key={item.to} item={item} />))}
         <div className="mt-auto pt-3">
-          <NavItem item={{ label: 'Docs and help', to: '/docs', icon: LuBookOpen }} />
+          <NavItem item={{ label: 'Docs and help', to: '/docs', icon: LuBookOpen }} mark={updateMark(update) || undefined} />
         </div>
       </nav>
 

@@ -70,6 +70,13 @@ jobs:
         shell: bash
         run: ls -la trackhounds/target/dist
 
+      # The notes of the release: what is new, the list under "## <version>" in docs/WHATS_NEW.md, and
+      # how to download. TrackHounds reads the list under "What is new" for its notice about a new
+      # version, and the name of the installer below is the file its updater fetches: keep both.
+      - name: Write the release notes
+        shell: bash
+        run: bash .github/scripts/release-notes.sh "${{ steps.version.outputs.VERSION }}" > "$RUNNER_TEMP/release-notes.md" && cat "$RUNNER_TEMP/release-notes.md"
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -78,20 +85,7 @@ jobs:
           generate_release_notes: true
           # Tags with a qualifier (v3.0.0-rc.1) are published as pre-releases.
           prerelease: ${{ contains(steps.version.outputs.VERSION, '-') }}
-          body: |
-            ## TrackHounds ${{ steps.version.outputs.VERSION }}
-
-            ## [User Guide](https://github.com/hctynch/trackhounds/blob/main/README.md)
-
-            ### Download Instructions (Windows)
-
-            - **Installer**: download `TrackHounds-${{ steps.version.outputs.VERSION }}.exe` and run it.
-              Windows SmartScreen may warn that the publisher is unknown: click *More info* then *Run anyway*.
-              The installer upgrades an existing installation in place and keeps your data.
-            - **Portable**: download `TrackHounds-${{ steps.version.outputs.VERSION }}-win-portable.zip`,
-              extract it anywhere and run `TrackHounds\TrackHounds.exe`.
-
-            No Docker, Java or internet connection is required. Data is stored in `%LOCALAPPDATA%\TrackHounds`.
+          body_path: ${{ runner.temp }}/release-notes.md
           files: |
             trackhounds/target/dist/TrackHounds-${{ steps.version.outputs.VERSION }}.exe
             trackhounds/target/dist/TrackHounds-${{ steps.version.outputs.VERSION }}-win-portable.zip

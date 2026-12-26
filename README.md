@@ -22,7 +22,7 @@ _By: Hunt Tynch_
 
 TrackHounds is a modern scoring application designed to provide an alternative to outdated scoring software currently used in Master's Foxhunts. It allows users to efficiently manage hunts, track scores, and generate reports.
 
-**TrackHounds 3 is a self-contained Windows desktop application.** Everything (the application, its Java runtime and the SQLite database) is inside the installer. It does not need Docker, an internet connection, or any other software.
+**TrackHounds 3 is a self-contained Windows desktop application.** Everything (the application, its Java runtime and the SQLite database) is inside the installer. It does not need Docker, an internet connection, or any other software. With an internet connection it can also [update itself](#update).
 
 > Migrating from TrackHounds 2 (the Docker/Electron version)? See [Upgrading from version 2](#upgrading-from-version-2).
 
@@ -72,7 +72,7 @@ guide is on the `Docs and help` page inside the application.
 
    - Windows may show _"Windows protected your PC"_ because the installer is not code-signed. Click `More info` and then `Run anyway`.
    - TrackHounds installs for the current user (no administrator password needed) and adds shortcuts to the Desktop and Start menu.
-   - Running a newer installer later upgrades TrackHounds in place. Your data is kept.
+   - Later versions arrive from inside TrackHounds: see [Update](#update).
 
 3. **Start TrackHounds**
 
@@ -84,6 +84,33 @@ guide is on the `Docs and help` page inside the application.
    - Close the application window, or right-click the tray icon and choose `Quit TrackHounds`.
    - Data is saved as you work, so nothing is lost when closing.
 
+### Update
+
+From version 3.9.0 on, TrackHounds updates itself. Nothing is downloaded or installed without a click.
+
+![The notice of a new version on Home](docs/screenshots/update-notice.png)
+
+- **The notice.** When TrackHounds starts on a computer that is online, it asks GitHub once whether a newer version is out,
+  and Home says so when one is: what is new, `Download update` and `Later`. `Later` puts the notice away until TrackHounds is
+  started again; a small mark stays on `Docs and help`. The question says nothing about the hunt or the computer (GitHub sees
+  the internet address it comes from, as every website does). Without internet nothing happens and nothing is said.
+- **Switching it off.** `Docs and help` has the box "Look for a new version when TrackHounds starts". Without it TrackHounds
+  asks only when `Check for updates` on that page is clicked.
+- **Download update** fetches the installer into `updates\` in the data folder while you go on working. A download that
+  breaks off goes on from where it stopped. Before the file counts as ready, its size and its SHA-256 are compared with what
+  GitHub lists for the release; a file that differs is deleted.
+- **Install and restart** saves a backup, closes TrackHounds, runs the installer (a small window with a progress bar, no
+  questions) and starts TrackHounds again, which says that it was updated. If the installer fails or is cancelled, the old
+  version comes back and says so.
+- **During a hunt.** A computer that takes the hunt over by flash drive needs the same version, because an older version
+  refuses a hunt file that a newer one has opened. Update both computers, or wait until the hunt is over. The question before
+  the install says so when a hunt is open.
+- **A portable copy** (the zip) was not put there by the installer, so its new version comes from the download page: the
+  notice has `Open the download page` in place of `Download update`.
+- **A copy installed in a folder of your own choosing**: the installer is told the folder. If the folder's path has a space
+  in it, the installer shows its pages instead and you choose the folder there, as at the first install.
+- **By hand**, as before: running a newer installer over the installed copy upgrades it in place and keeps your data.
+
 ### Where your data is
 
 Everything TrackHounds stores lives in one folder:
@@ -94,6 +121,8 @@ Everything TrackHounds stores lives in one folder:
 ├── backups\                      backups saved from the Backups page (and safety copies taken before a restore or a database upgrade)
 ├── hunts\                        past hunts saved from the Backups page
 ├── logs\trackhounds.log          log files, useful when reporting a problem
+├── updates\                      the installer of a new version while it waits to be installed; cleared after the update
+├── settings.json                 whether TrackHounds looks for a new version when it starts (only there once the box was changed)
 ├── javafx-cache\                 native libraries of the application window, unpacked on first start
 └── browser-profile\              private browser profile, only used when the window falls back to Edge or Chrome
 ```
@@ -125,6 +154,16 @@ Version 2 stored its data inside a Docker volume; version 3 stores it in `trackh
 - If TrackHounds is already running, starting it again just opens a new window on the running copy.
 - Look at `logs\trackhounds.log` in the data folder and attach it to a bug report.
 - Re-running the installer repairs the installation without touching your data.
+
+#### An update was not installed
+
+- TrackHounds says why on Home after it has started again, with the code the installer ended with. Nothing is lost: the old
+  version is still there, and a backup named `before update to <version>` was written before the installer ran.
+- Try `Install and restart` again; the installer is still in `updates\` and is not downloaded twice. `updates\install-update.log`
+  says what the helper that runs the installer did.
+- Or download `TrackHounds-<version>.exe` from the [latest release](https://github.com/hctynch/trackhounds/releases/latest) and run it
+  with TrackHounds closed.
+- A download that keeps breaking off: `Check for updates` on `Docs and help`, then `Download again`. It goes on from where it stopped.
 
 ### Application Overview
 
@@ -327,8 +366,15 @@ The `win-installer` profile needs the [WiX Toolset 3.x](https://github.com/wixto
 
 ### Release
 
-Push a tag `vX.Y.Z`. The [release workflow](.github/workflows/release.yml) builds the installer and the portable zip on
-Windows and attaches them to a GitHub release.
+Before the tag, add the release to [docs/WHATS_NEW.md](docs/WHATS_NEW.md): `## X.Y.Z` and a short list in plain words. Then
+push a tag `vX.Y.Z`. The [release workflow](.github/workflows/release.yml) builds the installer and the portable zip on
+Windows and attaches them to a GitHub release, with that list in the release's notes under "What is new".
+
+The updater of installed copies depends on three things of a release: GitHub lists it as the latest release (a tag with a
+qualifier, such as `v3.9.0-rc.1`, is a pre-release and is not offered), the installer is named `TrackHounds-X.Y.Z.exe`, and
+the list of what is new stands under the heading "What is new" in the notes. To try the updater without a release, start a
+copy with `--trackhounds.update.feed=<folder or address>` (GitHub's answer as `latest.json`, the installer beside it),
+`--trackhounds.update.current-version=<version>` and `--trackhounds.update.assume-installed-at=<folder>`.
 
 ### Roadmap
 

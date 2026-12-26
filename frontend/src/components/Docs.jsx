@@ -1,30 +1,14 @@
 import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
-import { LuBug, LuDownload, LuExternalLink, LuFileText, LuFolderOpen, LuLifeBuoy, LuRefreshCw } from 'react-icons/lu';
+import { LuBug, LuDownload, LuFileText, LuFolderOpen, LuLifeBuoy, LuRefreshCw } from 'react-icons/lu';
 import { Link } from 'react-router-dom';
 import { getAppInfo } from '../config';
-import { openExternal } from '../lib/download';
-import { fetchLatestRelease } from '../lib/updates';
-import { compareVersions } from '../lib/version';
 import DataService from '../services/DataService';
-import { Button, PageHeader, Panel, PanelBody, PanelHeader, useToast } from './ui';
+import { UpdatePanel } from './Update';
+import { Button, ExternalLink, PageHeader, Panel, PanelBody, PanelHeader, useToast } from './ui';
 
 const RELEASES_URL = 'https://github.com/hctynch/trackhounds/releases/latest';
 const ISSUES_URL = 'https://github.com/hctynch/trackhounds/issues';
-
-function ExternalLink({ href, children }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={(event) => openExternal(event, href)} className="inline-flex items-center gap-1 font-medium text-pine-700 underline-offset-2 hover:underline">
-      {children}
-      <LuExternalLink size={13} aria-hidden />
-    </a>
-  );
-}
-
-ExternalLink.propTypes = {
-  href: PropTypes.string.isRequired,
-  children: PropTypes.node,
-};
 
 function Code({ children }) {
   return <code className="rounded-sm bg-pine-100 px-1 py-0.5 font-mono text-[13px] text-pine-800">{children}</code>;
@@ -46,25 +30,6 @@ QuickStartPhase.propTypes = { title: PropTypes.string.isRequired, children: Prop
 function Docs() {
   const toast = useToast();
   const [appInfo, setAppInfo] = useState(null);
-  const [update, setUpdate] = useState({ state: 'idle' }); // idle | checking | latest | newer | failed
-
-  // Only on a click: GitHub is asked for the latest release and its tag is compared with this build.
-  const checkForUpdates = async () => {
-    setUpdate({ state: 'checking' });
-    try {
-      const latest = await fetchLatestRelease();
-      const comparison = compareVersions(latest.version, appInfo?.version);
-      if (comparison === null) {
-        setUpdate({ state: 'failed', message: `The latest release is ${latest.version}; this version could not be compared with it.` });
-      } else if (comparison > 0) {
-        setUpdate({ state: 'newer', version: latest.version, url: latest.url });
-      } else {
-        setUpdate({ state: 'latest', version: latest.version });
-      }
-    } catch {
-      setUpdate({ state: 'failed', message: 'GitHub could not be reached. Check the internet connection and try again.' });
-    }
-  };
 
   const openFolder = async (target) => {
     const result = await DataService.openFolder(target);
@@ -299,20 +264,9 @@ function Docs() {
                 <div>
                   <p className="font-medium text-ink">Update</p>
                   <p className="mt-0.5 text-ink-muted">
-                    Run the newer installer over the existing installation. Your data is kept. TrackHounds never checks for updates on its own; the button below asks GitHub only when you click it.
+                    When TrackHounds starts it asks GitHub once whether there is a newer version, and says so on Home when there is. The question names nothing about the hunt or this computer, and without internet nothing happens. Downloading and installing only follow a click: TrackHounds fetches the installer, saves a backup, closes, installs and starts again, and your data is kept. A copy that runs from the portable folder gets its new version from the download page instead. By hand, running a newer installer over the existing installation does the same.
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-3">
-                    <Button size="sm" icon={LuRefreshCw} loading={update.state === 'checking'} disabled={!appInfo} onClick={checkForUpdates}>
-                      Check for updates
-                    </Button>
-                    {update.state === 'latest' && <span className="text-success-700">This is the latest version ({update.version}).</span>}
-                    {update.state === 'newer' && (
-                      <span className="text-ink">
-                        Version {update.version} is available. <ExternalLink href={update.url}>Open the download page</ExternalLink>
-                      </span>
-                    )}
-                    {update.state === 'failed' && <span className="text-warning-700">{update.message}</span>}
-                  </div>
+                  <UpdatePanel />
                 </div>
               </div>
             </PanelBody>

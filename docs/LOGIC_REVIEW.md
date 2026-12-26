@@ -244,7 +244,37 @@ word for the other.
 | Q55 | **Blocks**: "the intervals are predetermined by the cast time and they are the same for each hound. If cast is at 7:00 then the first block is 7:00 to 7:04. Each hound gets to keep his highest score with the latest time during that block." A score in one block has no bearing on the next: 35 at 7:04 and 35 at 7:05 both count. | As the program scored before (`DailyScore`, `Score.timeBucket`). One thing follows the note more closely: of two crosses with the same points in a block, the **later** is now the one marked as counted; it was the one entered first. No total, place or tie-break depends on it (A44). |
 | Q56 | **Intervals**, "the old school National Rules way": "a hound can only keep one score in ANY interval of 5 minutes". The intervals are not set by the cast time: "if you keep a 35 point score at 7:07 then that would mean it would be the only score you could keep from 7:03 thru 7:11". The hound gets **the highest total possible**, "and that means sometimes you have to throw out one higher score to keep two lower scores": 35 at 7:07 with 20 at 7:04 and 20 at 7:10 keeps the two of 20. | `IntervalScoring.keep`, called by `DailyScore` whenever a cross of the dog's day is entered, corrected or deleted. The answer is **exact**, not an estimate and not a search that might stop early: the crosses are taken in order of time, and for each one the best total up to it is the higher of the best without it and its points on top of the best of the crosses at least the minutes before it; working back from the last cross says which were kept. A day of a hundred crosses is a hundred steps. `IntervalScoringTest` checks it against every possible choice, tried one by one, on 3000 made-up days, and checks the note's own sentence that blocks never give less than intervals. A42 to A44, A47, A48. |
 
+### An updater in the program, 2026-12-25
+
+Not a scoring rule, but a decision of the author's that the pages follow. Asked on 2026-12-25 with the
+choice "only when clicked, as now" beside it, after: "I also wonder if we should build an updater into the
+program itself because currently you have to manually go to the github link download the newest release
+and then install it."
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q57 | TrackHounds **looks for a new version when it starts and shows a notice**. Nothing is downloaded or installed without a click. This takes back "no update checks" of version 3.0. | `UpdateService`, `UpdateController` (`/app/update`), `InstalledCopy`; `hooks/useUpdate.jsx`, `Update.jsx` (the notice on Home, the panel on Docs and help), the mark in `Sidebar.jsx`. A51 to A62. |
+
 ## 3. Questions still open
+
+From 2026-12-25, the updater (Q57 above). The decision was the look at start-up and that nothing
+happens without a click; these are the choices of the build, **built on an assumption** and listed to the
+author with the summary of the work. A52 was proposed in the plan and not answered.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A51 | **Two clicks, not one.** Download update fetches the installer in the background while the work goes on; Install and restart is a second click, with a question first. TrackHounds never closes by itself at the end of a download, however long it took. | `Update.jsx`, `UpdateService.startDownload`, `install` |
+| A52 | **During a hunt the install is allowed, with a warning.** The question before it names the hunt that is open and says that a computer taking the hunt over by flash drive needs the same version, since an older one refuses a file a newer one has opened. It is not held back until the hunt is over, and "a hunt is open" is any hunt, scored or not. | `Update.jsx` (`InstallDialog`) |
+| A53 | **Later** puts the notice on Home away until TrackHounds is started again, for every window. A mark stays on Docs and help, and that page goes on offering the version. A download that is running and the note about the last update are shown regardless. | `UpdateService.later`, `UpdateNotice`, `Sidebar.jsx` |
+| A54 | **The look at start-up** is asked for by the page four seconds after it is up, and made once in the life of the program: a reload or a second window does not ask again. Without an answer nothing is shown and nothing is said. The switch is on Docs and help, on unless turned off, kept in `settings.json` in the data folder: it belongs to the computer and stays through a new hunt. | `useUpdate.jsx`, `UpdateService.check`, `setCheckAtStart` |
+| A55 | **What GitHub is told**: nothing about the hunt or the computer. The request is the address of the project's latest release with the program's name as its sender. GitHub sees the internet address it comes from, as every website does. | `UpdateService.fetchLatest` |
+| A56 | **Only a copy the installer put there is updated in place.** It is known by the packaged launcher and by Windows listing its folder as the place a program is installed in. The portable folder and a jar started by hand get the notice with a link to the download page: run over them, the installer would put a second copy on the computer. | `InstalledCopy` |
+| A57 | **The folder.** In the folder the installer picks by itself (`%LOCALAPPDATA%\TrackHounds`) no folder is named, which is the path every update by hand has taken. In a folder of the user's choosing the installer is told the folder. If that path has a space in it, which the installer's command line cannot carry, the installer shows its pages and the folder is chosen there; the question before the install says so. | `InstalledCopy.mode`, `UpdateService.helperCommand` |
+| A58 | **What is taken from GitHub's answer**: the one file named `TrackHounds-<version>.exe`, from the project's own downloads, and only with a size and a SHA-256 listed for it. The download is compared with both before it counts; a file that differs is deleted. A release that lists the installer otherwise is left to the download page. The comparison catches a file that arrived broken or was swapped on the way; it comes from the same place as the file, so it is no signature. | `UpdateService.release`, `verified` |
+| A59 | **A backup named "before update to <version>" is written before every install**, whether or not the new version changes the database. A version that does change it writes its own backup when it starts, as before. | `UpdateService.install` |
+| A60 | **When the installer fails or is cancelled, the version from before starts again and says so**, with a sentence for the installer's code. The download is kept for another try. That the new version is running is what counts as installed: the code alone is not trusted. | `UpdateService.lookForOutcome`, `whyNotInstalled`, the helper script |
+| A61 | **What is new** in the notice is the list under "What is new" in the release's notes, which the release workflow takes from `docs/WHATS_NEW.md`. A release without such a list shows the link to its page only. | `UpdateService.highlights`, `.github/scripts/release-notes.sh` |
+| A62 | **Pre-releases are not offered**: GitHub's "latest release" leaves them out, and a copy that is itself ahead of the latest release is told that it is. | `UpdateService.check` |
 
 From 2026-12-23, blocks and intervals (Q54 to Q56 above). The note said how each is scored; these are
 the choices of the build, **built on an assumption** and listed to the author with the summary of the
