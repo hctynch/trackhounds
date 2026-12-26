@@ -9,7 +9,8 @@ note anything that was learned.
 - Last updated: 2026-12-26 (**the live test of the updater failed, and found that every upgrade with
   the installer has deleted the data folder since 3.0**: the program was installed into the folder its
   data is in, and jpackage's installer removes the folder of the version it replaces with everything
-  in it. 3.9.2 is built and not released: the program in a folder of its own,
+  in it. 3.9.2 is released, and its installer kept the files of a released 3.8.0 on GitHub's runner
+  before it was published: the program in a folder of its own,
   `%LOCALAPPDATA%\TrackHoundsProgram`, an installer that makes older versions leave what is not
   theirs, a helper that keeps nothing open, and a check in the release workflow that installs an old
   release with files in its folder and runs the new installer over it; 272 tests pass, and a trial
@@ -2535,6 +2536,36 @@ Still the author's:
 - **The author's own installation**, which is in between two versions: with 3.9.2 on offer its
   updater should take it; otherwise the 3.9.2 installer run by hand.
 
+Released as `v3.9.2` (2026-12-26):
+
+- The fix is one commit, `2627dee`; Build and Test passed on it before the tag was pushed.
+- **Build and Release tried the installer before it published, and the installer passed.** On
+  GitHub's runner the released 3.8.0 was installed, files were put into its folder as a hunt would,
+  and the installer of 3.9.2 was run over it; the step "Check that the installer keeps the user's
+  files" ended well, in 37 seconds. It is the first run with the program under its real name and
+  with both installers as GitHub builds them. Only the outcome of the step was read: the lines it
+  printed are in the run's log, which needs a sign-in.
+- It then published the installer `TrackHounds-3.9.2.exe`, the portable zip and the jar. GitHub lists
+  it as the latest release, with the three lines of what is new at the head of its notes, the
+  deleted data first, and the warning not to uninstall a version up to 3.9.1.
+- The released jar was downloaded and started: 14 checks, none failed. It reports 3.9.2, opens the
+  sample hunt with every total as the working tree shows it, and is told by GitHub that it is the
+  latest version.
+- **The released 3.9.0 is offered 3.9.2.** Started from its jar on a scratch folder, it showed the
+  three lines read from the real notes and downloaded the installer of 3.9.2, 149,213,696 bytes,
+  which matched the SHA-256 GitHub lists. It was deleted afterwards and not installed. 18 checks,
+  none failed.
+
+Still open after the release:
+
+- **The author's own installation**: Windows has 3.9.1 registered there and the program is 3.9.0.
+  Its notice should offer 3.9.2; after Install and restart TrackHounds has to be started once by
+  hand (A67). It is the first update of a real installation through the updater.
+- **What the hunts are told**, and **the older releases on GitHub**: 3.0.1 to 3.9.1 are still there
+  with installers that delete the data on an upgrade and notes that say the data is kept.
+- Not seen: the installer with its pages, the console window that may flash, a computer with
+  nothing else on it, any computer but the author's and GitHub's runner.
+
 ### ⏳ Iteration 23: dog entries by scan
 
 Planned 2026-12-25. Nothing is built.
@@ -2691,7 +2722,7 @@ cd trackhounds
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server   # server only (UI dev with `npm run dev`)
 ./mvnw package -DskipTests -Papp-image         # target/dist/TrackHounds/TrackHounds.exe
 ./mvnw package -DskipTests -Papp-image,win-installer   # + target/dist/TrackHounds-<version>.exe (WiX)
-git tag v3.9.0 && git push origin v3.9.0       # CI builds and publishes the release (add the version to docs/WHATS_NEW.md first)
+git tag v3.9.2 && git push origin v3.9.2       # CI builds, tries the installer over 3.8.0 and publishes (add the version to docs/WHATS_NEW.md first)
 ```
 
 Runtime switches: `--server`, `--trackhounds.data-dir=<dir>`, `--trackhounds.port=<port>`,
