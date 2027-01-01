@@ -157,5 +157,29 @@ export function ladderPreview(firstDogPoints, pointStep, lowest = 0, length = 8)
  */
 export const AWARD_SUGGESTIONS = ['Best Mouth', 'Classiest Hound', 'Best in Show', 'Best Opposite Sex'];
 
-/** Reasons offered on the scratch sheet; "Other" takes free text. */
-export const SCRATCH_REASONS = ['Injured', 'Withdrawn by owner', 'Not found', 'Disqualified', 'Other'];
+/**
+ * The faults a dog is scratched for, as the hunts' fault list has them: the abbreviation a judge
+ * writes on the card, and the fault in words. The scratch sheet offers them in this order, the
+ * order of the list. A scratch is kept and printed with the fault in words.
+ */
+export const SCRATCH_FAULTS = [
+  { code: 'B', name: 'Babbling' },
+  { code: 'CBO', name: 'Crated by Owner' },
+  { code: 'FA', name: 'Failed to Answer' },
+  { code: 'FTH', name: 'Failed to Hark' },
+  { code: 'H', name: 'Howling' },
+  { code: 'L', name: 'Loafing' },
+  { code: 'RBT', name: 'Running Back Track' },
+  { code: 'RCT', name: 'Running Covered Tracks' },
+  { code: 'RDT', name: 'Running Dog Tracks' },
+  { code: 'RTC', name: 'Return to Cast' },
+  { code: 'WD', name: 'Withdrawn' },
+];
+
+/** The last choice of the scratch sheet: a hunt's own reason, typed in. */
+export const OTHER_SCRATCH_REASON = 'Other';
+
+/** A fault as the scratch sheet offers it, the abbreviation first so it is found as the card has it: "RBT – Running Back Track". */
+export function scratchFaultLabel(fault) {
+  return `${fault.code} – ${fault.name}`;
+}

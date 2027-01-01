@@ -39,9 +39,8 @@ function EditDog() {
     event.preventDefault();
     const found = {};
     const number = values.number.trim();
+    // The number is all a dog needs: a dog entered without a name or an owner can be saved as it is.
     if (!/^[0-9]{1,6}$/.test(number)) found.number = 'Dog numbers are digits only, for example 12 or 007.';
-    if (values.name.trim().length < 1) found.name = 'Give the dog a name.';
-    if (values.owner.trim().length < 1) found.owner = 'Enter the owner.';
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -58,6 +57,8 @@ function EditDog() {
     const data = await DogService.editDog({
       ...values,
       number,
+      name: values.name.trim(),
+      owner: values.owner.trim(),
       registrationNumber: values.registrationNumber.trim(),
       ownerTown: values.ownerTown.trim(),
       ownerState: values.ownerState.trim(),
@@ -78,7 +79,12 @@ function EditDog() {
 
   return (
     <>
-      <PageHeader backTo={backTo} backLabel="All dogs" title={`Dog ${dog.number}`} description="Changing the number moves the dog's scores and scratches with it. Points come from the scores." />
+      <PageHeader
+        backTo={backTo}
+        backLabel="All dogs"
+        title={`Dog ${dog.number}`}
+        description="Changing the number moves the dog's scores and scratches with it. Points come from the scores. Only the number is needed: anything else may be left empty."
+      />
       <form onSubmit={handleSubmit} noValidate className="max-w-2xl">
         <Panel>
           <PanelHeader title="Details" />
@@ -89,7 +95,7 @@ function EditDog() {
             <Field label="Points" hint={dog.scratched ? 'Earned before the scratch. A scratched dog stands on 0.' : undefined}>
               {({ id }) => <Input id={id} value={dog.points ?? 0} disabled numeric />}
             </Field>
-            <Field label="Name" required error={errors.name} className="sm:col-span-2">
+            <Field label="Name" error={errors.name} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.name} onChange={set('name')} autoFocus />}
             </Field>
             <Field
@@ -121,7 +127,7 @@ function EditDog() {
               </label>
               <p className="text-small text-ink-muted">Printed beside the dog on every sheet it is on. The scores are not changed by it.</p>
             </div>
-            <Field label="Owner" required error={errors.owner} className="sm:col-span-2">
+            <Field label="Owner" error={errors.owner} className="sm:col-span-2">
               {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.owner} onChange={set('owner')} />}
             </Field>
             <Field label="Owner's town" hint="Printed with the state on the Grand total points sheet.">

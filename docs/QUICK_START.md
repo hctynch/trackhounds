@@ -58,13 +58,16 @@ that is not registered, so the judge can be asked about them.
 
 ### 3. Register the dogs
 
-**Dogs → Add dogs**. Two ways:
+**Dogs → Add dogs**. **A dog needs only its number.** The name, sire, dam and owner can be left
+empty and filled in later (**Dogs → All dogs**, the pencil on the dog's row), or not at all: the dog
+is scored and printed by its number either way. Two ways:
 
 - **Type the rows.** Arrow keys move between cells. Sire and dam suggest names already typed on the
   page, so a litter is quick to enter. The owner at the top applies to every row without one.
 - **Import CSV.** Click **Import CSV** and pick a file with the columns
   `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option`
-  (the last four are optional, a header row is optional, extra columns are ignored, stake may
+  (only the number is needed, so a file of numbers, one to a line, is enough; a header row is
+  optional, extra columns are ignored, stake may
   be left blank to use the hunt's number ranges or evens and odds, and the one day option column says `yes` or is left
   empty). **Download template** on the same page saves an example
   file to start from. Rows that cannot be read are listed and skipped; the rest land in the table for
@@ -114,7 +117,9 @@ pack) and can be typed over per dog.
   first, whatever their day or cross time, each with an **Edit** link.
 
 - A dog that is not registered stops the save with a message: **register it on the spot** or **skip
-  it**. The other dogs keep their places. A skipped number gets no points, but it is kept with the
+  it**. Registering asks for nothing: the number is in the cross already, so **Register dog** and
+  Enter is enough, and the name and owner can follow later. The other dogs keep their places. A
+  skipped number gets no points, but it is kept with the
   cross and shown to its judge on the **Judges** page until the cross is corrected (see *A dog number
   nobody knows* under Fixing mistakes).
 - A cross time earlier than that judge's last cross shows a warning, in case the time was mistyped,
@@ -141,8 +146,11 @@ form and the day, then type the time, the judge, the dog and the points.
 
 ### 7. Scratch withdrawn dogs
 
-**Scratch sheet** → fill in the dog number, day, time, judge and reason (pick one from the list or
-**Other** with a note). A scratched dog keeps what it scored each day and stays in that day's ranking,
+**Scratch sheet** → fill in the dog number, day, time, judge and reason. The list has the faults of
+the fault list with their abbreviations (**B** Babbling, **CBO** Crated by Owner, **FA** Failed to
+Answer, **FTH** Failed to Hark, **H** Howling, **L** Loafing, **RBT** Running Back Track, **RCT**
+Running Covered Tracks, **RDT** Running Dog Tracks, **RTC** Return to Cast, **WD** Withdrawn) and
+**Other** with a note for anything else. The sheets print the fault in words. A scratched dog keeps what it scored each day and stays in that day's ranking,
 marked **(scratched)**, but it stands on 0 for the hunt and is not placed in the final standings.
 The Daily score sheet and All dogs, all days still print what the dog earned, with the scratch beside
 it. Removing the scratch gives the dog its totals and its place back.

@@ -22,8 +22,8 @@ Every name in them is made up.
   31 of each on a day. Most dogs have a few; the tied pair below has none.
 - **45 dogs are placed**, so **Grand total points** stops at 40 and can be opened up to all of them.
   Over half of the totals carry a half point.
-- **Three scratches**: dog 54 on day 1 at 08:10 (injured, after a few crosses), dog 115 before the start
-  of day 2 (withdrawn by owner), and dog 180 on day 3 at 09:40 (not found). They keep their daily scores
+- **Three scratches**: dog 54 on day 1 at 08:10 (loafing, after a few crosses), dog 115 before the start
+  of day 2 (withdrawn), and dog 180 on day 3 at 09:40 (running back track). They keep their daily scores
   and stand on 0 for the hunt.
 - **Three special awards**: Best Mouth (27), Classiest Hound (97) and Sportsmanship (154).
 - **A tie to try the tie-break on, dogs 301 and 302.** Both score 390 on every day and finish on 1404.

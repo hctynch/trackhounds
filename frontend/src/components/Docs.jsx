@@ -69,7 +69,7 @@ function Docs() {
                   <span className="font-medium">Add the judges</span> with their numbers. The member PIN is only a reference. The Judge list under Reports prints the judges on their own.
                 </li>
                 <li>
-                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option</Code> (the last four are optional). Leading zeros count: 0 and 00 are different dogs. The registration number is the dog&apos;s number with another organization, letters and digits as that organization writes it; leave it empty when the hunt does not use them. Where dogs have one it is shown in the dog list and printed on the Grand total points sheet. Tick One Day Option, the box at the end of the row, for a dog entered that way: every sheet that prints the dog says so beside it, and the scoring is not changed by it. The Dog list under Reports prints the dogs entered with number, name, sire, dam and owner.
+                  <span className="font-medium">Register the dogs</span> on Add dogs. Type them in rows (arrow keys move between cells, sire and dam suggest names already typed) or use Import CSV with the columns <Code>number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option</Code>. A dog needs only its number: the name, sire, dam and owner can be left empty and added later from All dogs, and a file of numbers alone is a list of dogs. Leading zeros count: 0 and 00 are different dogs. The registration number is the dog&apos;s number with another organization, letters and digits as that organization writes it; leave it empty when the hunt does not use them. Where dogs have one it is shown in the dog list and printed on the Grand total points sheet. Tick One Day Option, the box at the end of the row, for a dog entered that way: every sheet that prints the dog says so beside it, and the scoring is not changed by it. The Dog list under Reports prints the dogs entered with number, name, sire, dam and owner.
                 </li>
               </QuickStartPhase>
               <QuickStartPhase title="Each day">
@@ -91,7 +91,7 @@ function Docs() {
                   : choose Hunting or Trailing and the day, then type the time, the judge, the dog and the points. Each is a single score for one dog; Enter moves from box to box and saves from the points, and the judge is kept for the next one. The scores of the chosen day are listed beside the form, the last one entered on top, where each can be corrected or deleted.
                 </li>
                 <li>
-                  <span className="font-medium">Scratch</span> any dog withdrawn from the hunt on the scratch sheet, with the day, time, judge and reason.
+                  <span className="font-medium">Scratch</span> any dog taken out of the hunt on the scratch sheet, with the day, time, judge and reason. The reasons are the faults of the fault list, each with its abbreviation (B for Babbling, RBT for Running Back Track, WD for Withdrawn and the rest), and Other for a reason of the hunt&apos;s own; the sheets print the fault in words.
                 </li>
                 <li>
                   <span className="font-medium">Print Daily speed and drive</span> from Reports at the end of the day. Home shows the standings as scores come in.

@@ -102,9 +102,9 @@ await call('POST', '/dogs', [...dogs, ...tied].map(registered));
 
 // ---- Three dogs leave the hunt: on the first day, before the second, and during the last.
 const scratches = [
-  { dog: dogs[9], day: 1, minute: 8 * 60 + 10, judge: 2, reason: 'Injured' },
-  { dog: dogs[22], day: 2, minute: START, judge: 5, reason: 'Withdrawn by owner' },
-  { dog: dogs[35], day: days, minute: 9 * 60 + 40, judge: 7, reason: 'Not found' },
+  { dog: dogs[9], day: 1, minute: 8 * 60 + 10, judge: 2, reason: 'Loafing' },
+  { dog: dogs[22], day: 2, minute: START, judge: 5, reason: 'Withdrawn' },
+  { dog: dogs[35], day: days, minute: 9 * 60 + 40, judge: 7, reason: 'Running Back Track' },
 ];
 const running = (dog, day, minute) => {
   const scratch = scratches.find((entry) => entry.dog === dog);

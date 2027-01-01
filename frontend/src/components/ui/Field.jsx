@@ -50,11 +50,15 @@ Field.propTypes = {
   children: PropTypes.oneOfType([PropTypes.node, PropTypes.func]).isRequired,
 };
 
-export const Input = forwardRef(function Input({ invalid = false, className = '', numeric = false, ...props }, ref) {
+export const Input = forwardRef(function Input({ invalid = false, className = '', numeric = false, autoFocus = false, ...props }, ref) {
   return (
     <input
       ref={ref}
       aria-invalid={invalid || undefined}
+      autoFocus={autoFocus}
+      // A field that asks for the focus says so in the page too: a dialog is still closed when
+      // its fields are made, and gives the focus to the one marked here once it is open (Dialog).
+      data-autofocus={autoFocus ? '' : undefined}
       className={`${controlBase} ${controlSize} ${controlState(invalid)} ${numeric ? 'input-number' : ''} ${className}`}
       {...props}
     />
@@ -64,6 +68,7 @@ export const Input = forwardRef(function Input({ invalid = false, className = ''
 Input.propTypes = {
   invalid: PropTypes.bool,
   numeric: PropTypes.bool,
+  autoFocus: PropTypes.bool,
   className: PropTypes.string,
 };
 

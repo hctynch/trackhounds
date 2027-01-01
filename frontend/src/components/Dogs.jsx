@@ -188,7 +188,7 @@ function Dogs() {
         busy={deleting}
         danger
         title={pendingDelete ? `Remove dog ${pendingDelete.number}?` : ''}
-        description={pendingDelete ? `${pendingDelete.name} and every score recorded for this dog are removed from the hunt.` : ''}
+        description={pendingDelete ? `${pendingDelete.name || `Dog ${pendingDelete.number}`} and every score recorded for this dog are removed from the hunt.` : ''}
         confirmLabel="Remove dog"
       />
     </>

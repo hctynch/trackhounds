@@ -138,6 +138,8 @@ public class AwardService {
     row.put("title", award.getTitle());
     row.put("notes", award.getNotes());
     row.put("dogNumber", award.getDogNumber());
+    // Whether the number is a dog of the hunt: its name cannot say so, a dog may have none.
+    row.put("registered", dog != null);
     row.put("dogName", dog == null ? null : dog.getName());
     row.put("registrationNumber", dog == null ? null : dog.getRegistrationNumber());
     row.put("stake", dog == null ? null : dog.getStake());

@@ -74,7 +74,7 @@ public class CategoryScoreService {
     for (CategoryScore score : scores) {
       DogSummary dog = dogs.get(score.getDogNumber());
       JudgeEntity judge = judges.get(score.getJudgeNumber());
-      rows.add(describe(score, dog == null ? null : dog.name(), dog == null ? null : dog.stake(), dog != null && dog.scratched(),
+      rows.add(describe(score, dog != null, dog == null ? null : dog.name(), dog == null ? null : dog.stake(), dog != null && dog.scratched(),
           judge == null ? null : judge.getName()));
     }
     return rows;
@@ -216,11 +216,16 @@ public class CategoryScoreService {
   private Map<String, Object> describe(CategoryScore score) {
     DogEntity dog = dogRepository.findById(score.getDogNumber()).orElse(null);
     JudgeEntity judge = judgeRepository.findById(score.getJudgeNumber()).orElse(null);
-    return describe(score, dog == null ? null : dog.getName(), dog == null ? null : dog.getStake(), dog != null && dog.isScratched(),
+    return describe(score, dog != null, dog == null ? null : dog.getName(), dog == null ? null : dog.getStake(), dog != null && dog.isScratched(),
         judge == null ? null : judge.getName());
   }
 
-  private static Map<String, Object> describe(CategoryScore score, String dogName, Object stake, boolean scratched, String judgeName) {
+  /**
+   * A score as a row. {@code registered} says whether the number is a dog of
+   * the hunt: the name cannot, since a dog may be entered without one.
+   */
+  private static Map<String, Object> describe(CategoryScore score, boolean registered, String dogName, Object stake, boolean scratched,
+      String judgeName) {
     Map<String, Object> row = new LinkedHashMap<>();
     row.put("id", score.getId());
     row.put("category", score.getCategory());
@@ -229,6 +234,7 @@ public class CategoryScoreService {
     row.put("judgeNumber", score.getJudgeNumber());
     row.put("judgeName", judgeName);
     row.put("dogNumber", score.getDogNumber());
+    row.put("registered", registered);
     row.put("dogName", dogName);
     row.put("stake", stake);
     row.put("scratched", scratched);

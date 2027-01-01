@@ -219,7 +219,7 @@ public class ReportDatasetService {
     }
 
     // What the Scratch column prints for a scratched dog: the reason, the day and the time,
-    // "Injured (3) 06:25". With more than one scratch on record, the latest.
+    // "Loafing (3) 06:25". With more than one scratch on record, the latest.
     Map<String, Scratch> scratchOf = new HashMap<>();
     for (Scratch scratch : scratchRepository.findAll()) {
       Scratch known = scratchOf.get(scratch.getDogNumber());
@@ -316,7 +316,7 @@ public class ReportDatasetService {
     return rows;
   }
 
-  /** "Injured (3) 06:25": the reason of a scratch, its day and its time. */
+  /** "Loafing (3) 06:25": the reason of a scratch in words, its day and its time. */
   static String scratchText(Scratch scratch) {
     if (scratch == null) {
       return "Scratched";

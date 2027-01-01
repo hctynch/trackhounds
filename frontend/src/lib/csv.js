@@ -60,7 +60,11 @@ const REGISTRATION_NUMBER_LENGTH = 40;
 
 const normalizeHeader = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
 
-/** Map a header row to field positions; null when the row does not look like a header. */
+/**
+ * Map a header row to field positions; null when the row does not look like a header. A header
+ * names the number column. It names the name column too, or, in a list of numbers with no names,
+ * it has no number in it: a first row "7, Dog" is dog 7, whose name is Dog.
+ */
 function detectHeader(cells) {
   const positions = {};
   cells.forEach((cell, index) => {
@@ -68,7 +72,9 @@ function detectHeader(cells) {
     const field = Object.keys(HEADER_NAMES).find((name) => HEADER_NAMES[name].includes(key));
     if (field && positions[field] === undefined) positions[field] = index;
   });
-  return positions.number !== undefined && positions.name !== undefined ? positions : null;
+  if (positions.number === undefined) return null;
+  const holdsNumber = cells.some((cell) => /^[0-9]+$/.test(String(cell ?? '').trim()));
+  return positions.name !== undefined || !holdsNumber ? positions : null;
 }
 
 /** Accepts the ways people write a stake in a spreadsheet. Returns null when unrecognised. */
@@ -94,11 +100,12 @@ export function normalizeYesNo(value) {
 /**
  * Turn CSV text into dog rows for the Add dogs page.
  *
- * A header row naming at least "number" and "name" decides the columns; without one the columns are
- * number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option
- * in that order (the last four may be missing). Rows without a number or name, with a number that is
- * not digits, with an unrecognised stake, with a registration number that is too long or with a One
- * Day Option cell that is neither yes nor no are skipped and reported.
+ * A header row naming the number column decides the columns; without one the columns are number,
+ * name, stake, sire, dam, owner, owner town, owner state, registration number, one day option in
+ * that order. A dog needs its number and nothing else, so every column but the first may be empty
+ * or missing: a file of numbers, one to a line, is a list of dogs. Rows with a name and no number,
+ * with a number that is not digits, with an unrecognised stake, with a registration number that is
+ * too long or with a One Day Option cell that is neither yes nor no are skipped and reported.
  */
 export function dogsFromCsv(text, hunt) {
   const rows = parseCsv(text);
@@ -121,8 +128,8 @@ export function dogsFromCsv(text, hunt) {
     const number = at(cells, 'number');
     const name = at(cells, 'name');
     if (!number && !name) continue;
-    if (!number || !name) {
-      skipped.push({ line, reason: `Line ${line}: needs both a number and a name.` });
+    if (!number) {
+      skipped.push({ line, reason: `Line ${line}: ${name} has no dog number.` });
       continue;
     }
     if (!/^[0-9]{1,6}$/.test(number)) {

@@ -412,7 +412,7 @@ function ViewScores() {
                         <td className={`${cell} text-right font-serif text-[15px] text-ink-faint tabular`}>{score.position}</td>
                         <td className={`${cell} text-right font-semibold tabular`}>{score.dogNumber}</td>
                         <td className={cell}>
-                          {score.dogName ? (
+                          {score.registered ? (
                             <span className="inline-flex items-center gap-2">
                               <span>{score.dogName}</span>
                               {showsStake(hunt, score.stake) && (stakeView === 'ALL' || score.stake !== stakeView) && <StakeBadge stake={score.stake} />}

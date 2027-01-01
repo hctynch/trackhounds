@@ -119,8 +119,9 @@ function Awards() {
     {
       key: 'dogName',
       header: 'Name',
+      // By the dog, not by its name: a dog may have been entered with its number alone.
       render: (award) =>
-        award.dogName ? (
+        award.registered ? (
           <span className="inline-flex items-center gap-2">
             <span>{award.dogName}</span>
             {showsStake(hunt, award.stake) && <StakeBadge stake={award.stake} />}
@@ -259,7 +260,7 @@ function Awards() {
               hint={
                 typedDog ? (
                   <span className="inline-flex flex-wrap items-center gap-2 text-ink">
-                    {typedDog.name}
+                    {typedDog.name || <span className="text-ink-muted">Registered, no name entered</span>}
                     {showsStake(hunt, typedDog.stake) && <StakeBadge stake={typedDog.stake} />}
                     {typedDog.owner ? <span className="text-ink-muted">owner {typedDog.owner}</span> : null}
                   </span>

@@ -222,9 +222,11 @@ before anything is saved, and writes a backup first.
 - **All dogs**: every registered dog with its stake, owner, sire, dam and points, its registration number once
   one dog has one, and a **One Day Option** tag beside the dogs entered that way. Edit or remove a dog from the row;
   removing asks for confirmation. Editing can change the dog's number; its scores and scratches move with it.
-- **Add dogs**: register several dogs at once. Arrow keys move between cells, and sire and dam suggest names already
+- **Add dogs**: register several dogs at once. **A dog needs only its number**: the name, sire, dam and owner can be
+  left empty and added later from All dogs, or never. Arrow keys move between cells, and sire and dam suggest names already
   typed on the page. Dogs take their stake from their number, by the hunt's number ranges or its evens and odds. `Import CSV` reads an entry list with the
-  columns `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table.
+  columns `number, name, stake, sire, dam, owner, owner town, owner state, registration number, one day option` ([template](frontend/public/dogs-template.csv), also `Download template` on the page) into the table;
+  every column but the number may be empty or missing, so a file of numbers, one to a line, is a list of dogs.
   The registration number is the dog's number with another organization: optional, letters and digits as typed. It
   is printed on Grand total points when dogs have one and is a column the report builder offers.
   The box at the end of a row marks the dog as a **One Day Option**: every sheet that prints the dog says so beside
@@ -269,7 +271,12 @@ and **Judge list** prints the judges on their own, without scores.
 
 #### Scratch sheet
 
-Dogs withdrawn from the hunt, with the time, the judge and the reason, and the form to record a new scratch.
+Dogs taken out of the hunt, with the day, the time, the judge and the reason, and the form to record a new scratch.
+The reasons offered are the faults of the hunts' fault list, each with the abbreviation a judge writes on the card:
+B Babbling, CBO Crated by Owner, FA Failed to Answer, FTH Failed to Hark, H Howling, L Loafing, RBT Running Back
+Track, RCT Running Covered Tracks, RDT Running Dog Tracks, RTC Return to Cast and WD Withdrawn, and **Other** for a
+reason of the hunt's own, typed in. None is chosen to begin with. The scratch is kept, shown and printed with the
+fault in words. The list is `SCRATCH_FAULTS` in `frontend/src/lib/hunt.js`.
 
 #### Awards
 

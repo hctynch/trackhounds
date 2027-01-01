@@ -6,7 +6,13 @@ the next iterations are**. Keep it up to date: when an iteration finishes, move 
 note anything that was learned.
 
 - Status legend: ✅ done · 🔄 in progress · ⏳ planned · 💡 idea / needs a decision
-- Last updated: 2026-12-26 (**the live test of the updater failed, and found that every upgrade with
+- Last updated: 2026-12-31 (**iteration 24 is built and not released: a dog is entered by its number
+  alone, and the scratch sheet offers the faults of the hunts' fault list with Other**; nothing
+  changes in the database; 277 tests pass, 84 checks in a browser against the built jar and 5 of
+  where the dialogs open, none failed, and the application window drew its 26 pages; its assumptions
+  are A70 to A75 in the logic review. Also recorded: the author's installation updated itself from
+  3.9.2 to 3.9.3 through the fixed helper, seven seconds from the click to the new version starting,
+  as its logs show, so iteration 22 is done. Before that, 2026-12-26: **the live test of the updater failed, and found that every upgrade with
   the installer has deleted the data folder since 3.0**: the program was installed into the folder its
   data is in, and jpackage's installer removes the folder of the version it replaces with everything
   in it. 3.9.2 is released, and its installer kept the files of a released 3.8.0 on GitHub's runner
@@ -2125,7 +2131,7 @@ Still open after the release:
   is the one marked as counted in blocks too (A44), other minutes score the whole hunt again
   (A46), and the report builder says Boxes where it said Blocks (A50).
 
-### 🔄 Iteration 22: an updater in the program
+### ✅ Iteration 22: an updater in the program
 
 Built 2026-12-25 and 26.
 
@@ -2603,7 +2609,32 @@ so I can run a test".
   line of what is new from the real notes and downloaded the installer of 3.9.3, 149,213,696 bytes,
   which matched the SHA-256 GitHub lists. It was deleted afterwards and not installed. 18 checks,
   none failed.
-- **Still to come: the author's test**, 3.9.2 to 3.9.3 on the installed copy.
+
+**The author's test, 3.9.2 to 3.9.3 on the installed copy, as its logs show it** (run 2026-12-26 at
+01:55; read on 2026-12-31, the author has not reported on it in words):
+
+- 3.9.2 found 3.9.3, downloaded the installer (149,213,696 bytes, three seconds) and found it to
+  match its SHA-256. On Install and restart it wrote the backup "before update to 3.9.3" and started
+  the helper. The helper's own log: "Waiting for TrackHounds, process 21920, to close. TrackHounds
+  has closed after 2 s. Starting the installer, mode USUAL_FOLDER. The installer ended with code 0."
+  Windows' log has 3.9.3 installed with status 0 at 01:56:05, and at 01:56:06 the program started
+  again by itself as 3.9.3 from `%LOCALAPPDATA%\TrackHoundsProgram`: **seven seconds from the click
+  to the new version starting.** It then said "TrackHounds was updated from 3.9.2 to 3.9.3", removed
+  the downloaded installer and found itself the latest version.
+- The data folder was not touched by it: the database is the file of 00:23, the logs are there.
+  **It is the first update of a real installation from a fixed version through the new helper, and
+  it went as built.** Windows lists 3.9.3, and still the 3.0.0 of 2026-09-12 beside it.
+- **The backups folder is empty, and no update did that.** Found empty on 2026-12-31 and looked
+  into: the log has seven lines "Backup … deleted" between 01:56:25 and 01:56:30, one a second, the
+  newest first, twenty seconds after 3.9.3 had started. That line is written in one place,
+  `DataService.deleteBackup`, which only the Delete button of the Backups page calls; nothing in
+  the program removes a backup by itself. They were the seven "before update" copies of the test
+  night, written between 00:30 and 01:55.
+
+With that the iteration is done. Left open, and the author's to decide: what the hunts are told about
+data lost to earlier installers, and the releases 3.0.1 to 3.9.1 that are still on GitHub. Not seen:
+the installer with its pages, a computer with nothing else on it, any computer but the author's and
+GitHub's runner.
 
 ### ⏳ Iteration 23: dog entries by scan
 
@@ -2689,6 +2720,107 @@ To settle before or while building:
 - **Where owners get the form:** a public page, a file the club sends, or both. Not yet asked.
 - **PDF files** (a list that came by email): reading them needs a library that draws the page first.
   Pictures first.
+
+### 🔄 Iteration 24: a dog by its number alone, and the fault list on the scratch sheet
+
+Context from the author (2026-12-31), with a picture of the hunts' sheet "Fault List Abb.": "We've got
+two new requests. The first one is to make it where the only requirement for a dog entry is the
+number when they are being added. The second is to replace the options in the Scratch drop down list
+with the ones provided in this picture, also leave the other option in case some hunts have other
+scratches."
+
+Built 2026-12-31, and to be released the same day as `v3.10.0`, the number proposed with the summary
+of the work, at the author's word: "Lets commit and release". Nothing changes in the database
+(schema version 10). `docs/WHATS_NEW.md` has its list under 3.10.0.
+
+Done, the dogs:
+
+- **Add dogs.** A row is a dog as soon as it has a number. "Row 3: fill in every field or clear the
+  row." is gone; a row with something in it and no number says "Row 3: enter the dog's number, or
+  clear the row.", and only its number cell is marked. The Number heading carries the mark of a field
+  that must be filled in, and the panel says that a dog needs only its number. The owner typed at the
+  top still goes to every row without one.
+- **The server.** `DogService.createDogs` and `editDog` ask for no name. A name is kept without the
+  spaces around it, and as an empty text when there is none (never as nothing, so every page can tell
+  a dog without a name from a number no dog has). The number and the stake are asked for as before;
+  the page proposes the stake from the number and always sends one.
+- **CSV.** Every column but the number may be empty or missing: a file of numbers, one to a line, is
+  a list of dogs. "Line 4: needs both a number and a name." is gone; a line with a name and no number
+  says "Line 4: Belle has no dog number." A heading that names the number column and not the name
+  column is a heading now, as long as it has no number in it. The template has a line with a number
+  alone.
+- **Registered from a cross.** The dialog on Enter scores asked for a name and an owner. It asks for
+  nothing: Register dog, or Enter, adds the dog with the number it has in the cross.
+- **Edit dog.** Name and owner were required. Neither is: a dog entered by its number can be opened
+  and saved with whatever is known of it, and a name can be taken off again.
+- **A dog without a name on the pages.** Scores, Hunting and trailing and Awards took a row without a
+  name for a number that is not registered. The server now says whether the number is a dog of the
+  hunt (`registered` on a score of a cross, a hunting or trailing score, an award), and the pages go
+  by that. Typed into the forms of Hunting and trailing and Awards, such a number is answered with
+  "Registered, no name entered". The question before a dog is removed names it by its number. On the
+  lists and the sheets the name is empty; nothing is printed in its place.
+- What Add dogs is told by the server (a number that is taken, one that is not digits) is named by
+  the row of the table, "Row 4: Existing dog with matching number.", and marks that row's cell. It
+  went by the dog's place in the list that was sent, which is another row once a row above is empty
+  (F52).
+
+Done, the scratch sheet:
+
+- **The list.** `SCRATCH_FAULTS` in `frontend/src/lib/hunt.js`, in the order of the fault list: B
+  Babbling, CBO Crated by Owner, FA Failed to Answer, FTH Failed to Hark, H Howling, L Loafing, RBT
+  Running Back Track, RCT Running Covered Tracks, RDT Running Dog Tracks, RTC Return to Cast, WD
+  Withdrawn; then Other, which opens the box for a reason of the hunt's own as before. Injured,
+  Withdrawn by owner, Not found and Disqualified are no longer offered.
+- **Shown with the abbreviation, kept in words.** The list reads "RBT – Running Back Track"; the
+  scratch is kept, listed and printed as "Running Back Track", and the Scratch column of the Daily
+  score sheet prints "Running Back Track (1) 08:15" (Q38 had the reasons printed in words).
+- **No fault is chosen to begin with.** The list starts at "Choose the fault", and a scratch without
+  a choice is not recorded: "Choose why the dog was scratched." The first reason of the list used to
+  stand there and was recorded whenever nobody changed it.
+- **Scratches recorded before keep their reasons.** Nothing is rewritten.
+- The sample hunt's three scratches are Loafing, Withdrawn and Running Back Track
+  (`docs/samples/make-sample-hunt.mjs`), and the page speaks of dogs taken out of the hunt, since
+  Withdrawn is now one reason among others.
+
+Found on the way and fixed: **a dialog with a form opened with the focus on its close button**, so
+Enter closed it instead of saving (F53). It showed on the Register dog dialog, which now has nothing
+that must be typed. `Dialog` gives the focus to the field that asks for it; a question without a
+field, such as Remove dog, still opens on its close button.
+
+Guides: README, quick start, the guide in the application, the sample hunt's notes.
+`docs/screenshots/add-dogs.png` is retaken with two dogs entered by number alone, and
+`scratch-sheet.png`, which was from iteration 6 and is shown in no guide, with the list as it is now.
+
+Decisions and assumptions are in [LOGIC_REVIEW.md](LOGIC_REVIEW.md): Q58, Q59, A70 to A75, F52, F53.
+
+Verification (2026-12-31, from the built jar):
+
+- `./mvnw -o package -DskipFrontend=true`, the UI built before it with `npm run build`: **277 tests,
+  0 failures** (272 before). New: `DogNumberOnlyTest` (5: a dog entered with its number and nothing
+  else, as the page sends it and as another program would; the number and the stake still asked for,
+  no name; what was left out added later and taken off again; such a dog scored, given a hunting
+  score and an award and reported as registered without a name; scratched and printed). Changed: the
+  test of F1 in `DogServiceReviewTest`, which had an empty name refused. ESLint: no errors.
+- **In a browser, 84 checks, none failed** (headless Edge against the jar, on the sample hunt built
+  through the API in a scratch folder; nothing asked GitHub). Add dogs with rows typed: a number
+  alone saved, a row without a number held back, the server's refusals named by their row, the owner
+  at the top, an empty table. CSV files: numbers under a heading, no heading, a heading without a
+  name column, a first line "7,Dog", the template. Edit dog: an owner added to a dog without a name,
+  a name taken off, the question before removing. Enter scores: two numbers nobody has registered
+  from the cross, one by the button and one by Enter alone, and the cross saved with their points (33
+  and 27.5). Scores, Hunting and trailing and Awards with such a dog. The scratch sheet: the thirteen
+  choices word for word, nothing chosen at first, no scratch without a choice, a fault, Other with
+  and without its text, a scratch with a reason of the old list. The sheets: Scratches, the Scratch
+  column of the Daily score sheet, the Dog list with a dog that has nothing but its number.
+- **Where the dialogs open, 5 checks, none failed**: Add judge in the number, Edit judge in the
+  name, Add award in the award, Change the start time in the new time, and Remove dog on its close
+  button.
+- **The application window** drew its 26 pages from this jar on the data the checks left
+  (`-Dtrackhounds.desktop.capture`); the dog list and the scratch sheet were looked at.
+- Not tried: the dialogs' focus and Enter in the application window (checked in Edge only); whether
+  a letter typed into the closed list of faults jumps to a fault there; a printer.
+
+To release: commit, push, wait for Build and Test, tag `v3.10.0`.
 
 ### 💡 Ideas / parking lot
 

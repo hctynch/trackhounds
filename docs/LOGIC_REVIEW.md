@@ -69,7 +69,7 @@ Reviewed on 2026-09-10 against `trackhounds/src/main/java/.../Service/DogService
 | Q11 | The **first-dog points** are set per hunt. | `HuntEntity.firstDogPoints` (default 35); the hunt form has the field and score entry prefills it. |
 | Q12 | Scores are **not edited in place**; delete and re-enter. | Replaced on 2026-11-24 by Q18: a cross is corrected as a whole. |
 | Q13 | The judge **member PIN** is a reference number only. | Kept as an optional field. |
-| Q14 | Scratch reasons are a **fixed list plus "Other"** with free text. | `SCRATCH_REASONS` in `frontend/src/lib/hunt.js`: injured, withdrawn by owner, not found, disqualified, other. Adjust the list there. |
+| Q14 | Scratch reasons are a **fixed list plus "Other"** with free text. | The list itself was replaced on 2026-12-31 by Q59: the faults of the hunts' fault list (`SCRATCH_FAULTS` in `frontend/src/lib/hunt.js`). It was: injured, withdrawn by owner, not found, disqualified, other. |
 | Q15 | Dog numbers are **combinations of digits** and leading zeros are significant: "0" and "00" are two different dogs. | The dog number is a text key (digits only, up to six). Numbers order by value, then by length ("0", "00", "1", "01"). Every screen sends and shows numbers as text. Databases from the release candidates are upgraded on first start (see F18). |
 
 Also confirmed: **dual stake** hunts must score all-age and derby dogs separately within one cross. That is
@@ -125,7 +125,7 @@ same day. The figures of the sheets are reproduced by `PrintedSheetTest`.
 | Q35 | **Hunting and trailing are placeholders for now.** The rules are not known yet; the Daily score sheet prints the columns for every hunt, reading 0. | Replaced on 2026-12-01 by Q39 and Q40: they are entered and scored. The columns kept their names. |
 | Q36 | The **Grand total points** sheet (GTP is a dog's total after everything is added up) is the old "Top dogs overall" brought in line with the printed one: top 40 unless changed, the special awards listed under the placings, the judges at the end, President and Master of Hounds in the header. This is where the officials print besides the hunt summary (Q30), and the awards are rows here rather than a column (Q29). | Built-in `top-dogs-overall` with `defaults`, `showOfficials`, `appendAwards` and `appendJudges`; the same four options are in the report builder for custom sheets. Only placed dogs are listed. |
 | Q37 | A dog's **owner has a town and a state**, printed on the Grand total points sheet. The sheet's ID number and the hunt's grade are not wanted. | `DogEntity.ownerTown` and `ownerState` (`V4`); Add dogs (also for the owner typed at the top), Edit dog, the CSV import and its template; `ownerLocation` in the datasets. |
-| Q38 | The **scratch reasons stay as they are** (not the sheet's codes W, WM, FTA, L, B). The Scratch column prints the reason in words with the day and the time: "Injured (3) 06:25". | `ReportDatasetService.scratchText`. |
+| Q38 | The **scratch reasons stay as they are** (not the sheet's codes W, WM, FTA, L, B). The Scratch column prints the reason in words with the day and the time: "Injured (3) 06:25". | `ReportDatasetService.scratchText`. The reasons are the fault list's since 2026-12-31 (Q59); the column still prints them in words: "Loafing (3) 06:25" (A72). |
 
 ### Hunting and trailing, and correcting the stakes, 2026-12-01
 
@@ -255,7 +255,32 @@ and then install it."
 | - | -------- | -------------- |
 | Q57 | TrackHounds **looks for a new version when it starts and shows a notice**. Nothing is downloaded or installed without a click. This takes back "no update checks" of version 3.0. | `UpdateService`, `UpdateController` (`/app/update`), `InstalledCopy`; `hooks/useUpdate.jsx`, `Update.jsx` (the notice on Home, the panel on Docs and help), the mark in `Sidebar.jsx`. A51 to A62. |
 
+### A dog by its number alone, and the fault list on the scratch sheet, 2026-12-31
+
+The author's two requests, with a picture of the hunts' sheet "Fault List Abb.": "The first one is to make
+it where the only requirement for a dog entry is the number when they are being added. The second is to
+replace the options in the Scratch drop down list with the ones provided in this picture, also leave the
+other option in case some hunts have other scratches."
+
+| # | Decision | Implemented as |
+| - | -------- | -------------- |
+| Q58 | **A dog needs its number and nothing else to be entered.** The name, the sire, the dam and the owner may be left empty. | `DogService.createDogs` and `editDog` (no name is asked for; a name left out is kept as an empty text); `AddDogs.jsx`, `lib/csv.js`, the Register dog dialog of `ScoreEntry.jsx`, `EditDog.jsx`. Where else it reaches: A70, A71, A75. |
+| Q59 | **The scratch reasons are the faults of the fault list, and Other**: B Babbling, CBO Crated by Owner, FA Failed to Answer, FTH Failed to Hark, H Howling, L Loafing, RBT Running Back Track, RCT Running Covered Tracks, RDT Running Dog Tracks, RTC Return to Cast, WD Withdrawn. Other takes a reason of the hunt's own, typed in. This replaces the list of Q14. | `SCRATCH_FAULTS` and `OTHER_SCRATCH_REASON` in `frontend/src/lib/hunt.js`, `ScratchSheet.jsx`. How they are shown and kept: A72 to A74. |
+
 ## 3. Questions still open
+
+From 2026-12-31, a dog by its number alone and the fault list (Q58 and Q59 above). Both requests were
+plain; these are the things they did not say, **built on an assumption** and listed to the author with the
+summary of the work.
+
+| # | Assumption | Where |
+| - | ---------- | ----- |
+| A70 | **Nothing but the number is asked for wherever a dog is entered or changed**, not on Add dogs alone: in a CSV file, in the dialog that registers a dog from a cross (name and owner were required there), and on Edit dog (name and owner were required there too, so a dog entered without them could not have been saved again until both were typed). The stake is not something to type: the page proposes it from the number and always sends one. | `AddDogs.jsx`, `lib/csv.js`, `ScoreEntry.jsx`, `EditDog.jsx`, `DogService` |
+| A71 | **A dog without a name is shown with an empty name**, on the pages and on every sheet; nothing is printed in its place. A hunt that enters numbers only would otherwise have "no name" on every line. Scores, Hunting and trailing and Awards said "Not registered" for a row without a name: they are now told by the server whether the number is a dog of the hunt (`registered`). Where a typed number is answered with the dog's name (Hunting and trailing, Awards), a dog without one is answered with "Registered, no name entered". | `DogService.describeCross`, `CategoryScoreService.describe`, `AwardService.describe`; `ViewScores.jsx`, `HuntingTrailing.jsx`, `Awards.jsx`, `ScratchSheet.jsx`, `Dogs.jsx` |
+| A72 | **A scratch is kept and printed with the fault in words** ("Running Back Track"), as Q38 decided for the Scratch column. The abbreviation is shown in the list only, in front of the words ("RBT – Running Back Track"), so a fault is found as the judge's card has it. If the sheets should print the abbreviation instead, or both, it is a small change. | `scratchFaultLabel` in `lib/hunt.js`, `ScratchSheet.jsx` |
+| A73 | **No fault is chosen to begin with.** The list starts at "Choose the fault" and a scratch is not recorded without a choice. Before, the first reason of the list stood there and was recorded whenever nobody changed it; with faults in the list that would put Babbling against a dog by oversight. | `ScratchSheet.jsx` |
+| A74 | **Scratches recorded before keep their reasons**: "Injured" stays "Injured" on the page and on the sheets. The four reasons of before are no longer offered; any of them can be typed under Other. | nothing changes in the database |
+| A75 | **A CSV file of numbers alone is a list of dogs.** Every column but the number may be empty or missing. A first line is taken for a heading when it names the number column and either names the name column too or has no number in it, so a first line "7, Dog" is dog 7, named Dog. A line with a name and no number is skipped and reported; a line with neither is passed over, as before. The template that ships with the program has a line with a number alone. | `lib/csv.js` (`detectHeader`, `dogsFromCsv`), `frontend/public/dogs-template.csv` |
 
 From 2026-12-25, the updater (Q57 above). The decision was the look at start-up and that nothing
 happens without a click; these are the choices of the build, **built on an assumption** and listed to the
@@ -405,7 +430,7 @@ single point. They stand as built.
 
 | # | Defect | Fix |
 | - | ------ | --- |
-| F1 | `editDog` validated the **existing** dog's name instead of the submitted one, so a dog could be renamed to an empty string. | Validates the submitted name; owner is required too, as in the UI. |
+| F1 | `editDog` validated the **existing** dog's name instead of the submitted one, so a dog could be renamed to an empty string. | Validates the submitted name; owner is required too, as in the UI. Since 2026-12-31 neither is asked for (Q58): the submitted values are still the ones checked, and the stake is what is left to check. |
 | F2 | `createDogs` accepted the same number twice in one batch; the second silently overwrote the first. | Duplicate numbers in a batch are rejected with a per-row error. |
 | F3 | `createScore` silently **dropped** dogs that were not registered, so a mistyped number lost a score without anyone noticing. Duplicated numbers in one cross created two scores. | Unknown and duplicated dog numbers are rejected with per-row errors; nothing is saved. |
 | F4 | Overall points summed fractional endurance and truncated once, while the daily sheets truncate per day, so the overall total could differ by one point from the sum of the daily sheets. | Endurance is `speedAndDrive * day / 10` in whole points on both server and UI; the by-day results now carry `endurance` and `dayTotal` so the UI no longer recomputes them. |
@@ -456,6 +481,8 @@ single point. They stand as built.
 | F49 | The pages called the block length the "scoring interval", the hunts' word for the other way of scoring, and the report builder called the boxes of a sheet "blocks". | Time scoring, Block length or Interval length, "No, block 3" on the Scores page, the Block column of the scores dataset, Boxes in the report builder (A49, A50). |
 | F50 | **Installing a newer version over an older one deleted the data folder: the database, the backups, the past hunts and the report options. Since 3.0.0, with every installer.** The program was installed into `%LOCALAPPDATA%\TrackHounds`, the folder it keeps its data in, and jpackage's installer removes the folder of the version it replaces with everything in it. Uninstalling did the same. The guides said the data was kept. Found on 2026-12-26 when the updater's first real run failed; shown on a trial copy. | Built 2026-12-26, to be released as 3.9.2: the program is installed into `%LOCALAPPDATA%\TrackHoundsProgram`; the installer deletes what older versions remember of their folder before it removes them, so they take only their own files, and stops if it cannot; the new version clears the old program's leftovers out of the data folder; the release workflow installs an old release with files in its folder and runs the new installer over it before anything is published (A63 to A65, A68, A69). What was deleted before cannot be brought back. |
 | F51 | The updater of 3.9.0 and 3.9.1 could not install: the installer ended with 1603, because the helper had its log open in a folder the installer was removing. A second click left Windows with the new version registered and the old program running. | The helper is written to the temporary folder, works there and keeps no file open; and with F50 fixed the installer no longer removes the folder (A66, A67). |
+| F52 | On Add dogs, what the server refused was named by the dog's place in the list that was sent. With an empty row above it, that is another row of the table: the wrong cell was marked, and the message ("Existing dog with matching number.") did not say which row it meant. | The page keeps each dog's row, marks that row's cell and says "Row 4: Existing dog with matching number." |
+| F53 | A dialog with a form opened with the focus on its close button, not in the field that asked for it: the fields are made while the dialog is still closed, and the browser then gives the focus to the first thing that takes it. Enter closed the dialog instead of saving the form (Register dog, Add judge, Add award, Change the start time). | `Dialog` gives the focus to the field marked `autoFocus` once it is open. A question without a field (Remove dog?) still opens on its close button, so Enter does not confirm it. |
 
 ## 5. Still to do (defects and rough edges that do not need a rules decision)
 

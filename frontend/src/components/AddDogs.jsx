@@ -13,16 +13,21 @@ import { Alert, Button, CellInput, Field, Input, PageHeader, Panel, PanelBody, P
 const FIELDS = ['number', 'name', 'stake', 'sire', 'dam', 'owner', 'ownerTown', 'ownerState', 'registrationNumber', 'oneDayOption'];
 const emptyRow = () => ({ number: '', name: '', stake: 'ALL_AGE', sire: '', dam: '', owner: '', ownerTown: '', ownerState: '', registrationNumber: '', oneDayOption: false });
 const isBlank = (dog) => !dog.number && !dog.name && !dog.sire && !dog.dam && !dog.owner && !dog.ownerTown && !dog.ownerState && !dog.registrationNumber && !dog.oneDayOption;
+/** A row is a dog as soon as it has a number: nothing else is needed to enter one. */
+const hasNumber = (dog) => String(dog.number ?? '').trim() !== '';
+const trimmed = (value) => String(value ?? '').trim();
 /** The same limit the server keeps (DogEntity.REGISTRATION_NUMBER_LENGTH). */
 const REGISTRATION_NUMBER_LENGTH = 40;
 const CSV_COLUMNS = 'number, name, stake, sire, dam, owner, owner town, owner state, registration number and one day option';
 
 /**
- * Register several dogs at once. Arrow keys move between cells; sire and dam offer the names
- * already typed in other rows so litters can be entered quickly. A CSV file (number, name, stake,
- * sire, dam, owner, owner town, owner state, registration number, one day option) fills the rows
- * in one go. The registration number is the one another organization knows the dog by; it is never
- * required. The last box of a row marks the dog as a One Day Option, which the sheets print beside it.
+ * Register several dogs at once. A dog needs its number and nothing else: the name, the sire, the
+ * dam and the owner can be typed now, or later on the dog's own page, or never. Arrow keys move
+ * between cells; sire and dam offer the names already typed in other rows so litters can be entered
+ * quickly. A CSV file (number, name, stake, sire, dam, owner, owner town, owner state, registration
+ * number, one day option) fills the rows in one go. The registration number is the one another
+ * organization knows the dog by. The last box of a row marks the dog as a One Day Option, which the
+ * sheets print beside it.
  */
 function AddDogs() {
   const navigate = useNavigate();
@@ -164,50 +169,63 @@ function AddDogs() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [suggestions]);
 
-  // A partly filled row is a mistake waiting to happen; say so as soon as it appears.
+  // A row with something in it and no number cannot be a dog; say so as soon as it appears.
   const rowErrors = {};
   dogs.forEach((dog, index) => {
-    const touched = !isBlank(dog);
-    const complete = dog.number && dog.name && dog.stake && dog.sire && dog.dam;
-    if (touched && !complete) rowErrors[`row${index}`] = `Row ${index + 1}: fill in every field or clear the row.`;
+    if (!isBlank(dog) && !hasNumber(dog)) rowErrors[`row${index}`] = `Row ${index + 1}: enter the dog's number, or clear the row.`;
   });
   const allErrors = { ...rowErrors, ...(submitted ? errors : {}) };
   const errorList = Object.values(allErrors);
 
   const handleSubmit = async () => {
-    const complete = dogs.filter((dog) => dog.number && dog.name && dog.stake && dog.sire && dog.dam).map((dog) => {
-      const usesTopOwner = !dog.owner;
+    // The rows that are dogs, each with its place in the table: the server answers by the place in
+    // the list it was sent, which is another number once a row above was left empty.
+    const entered = dogs.map((dog, index) => ({ dog, index })).filter(({ dog }) => hasNumber(dog));
+    const toSave = entered.map(({ dog }) => {
+      const usesTopOwner = !trimmed(dog.owner);
       return {
         ...dog,
-        owner: dog.owner || owner,
-        ownerTown: (dog.ownerTown || (usesTopOwner ? ownerTown : '')).trim(),
-        ownerState: (dog.ownerState || (usesTopOwner ? ownerState : '')).trim(),
-        registrationNumber: (dog.registrationNumber || '').trim(),
+        number: trimmed(dog.number),
+        name: trimmed(dog.name),
+        sire: trimmed(dog.sire),
+        dam: trimmed(dog.dam),
+        owner: trimmed(dog.owner) || trimmed(owner),
+        ownerTown: trimmed(dog.ownerTown || (usesTopOwner ? ownerTown : '')),
+        ownerState: trimmed(dog.ownerState || (usesTopOwner ? ownerState : '')),
+        registrationNumber: trimmed(dog.registrationNumber),
         oneDayOption: Boolean(dog.oneDayOption),
       };
     });
     setSubmitted(true);
     if (Object.keys(rowErrors).length > 0) return;
-    if (complete.length === 0) {
-      setErrors({ general: 'Enter at least one complete dog.' });
+    if (toSave.length === 0) {
+      setErrors({ general: 'Enter at least one dog. Its number is all a dog needs.' });
       return;
     }
     setSaving(true);
-    const result = await DogService.createDogs(complete);
+    const result = await DogService.createDogs(toSave);
     setSaving(false);
     if (result && result.fields) {
-      setErrors(result.fields);
+      const found = {};
+      Object.entries(result.fields).forEach(([key, message]) => {
+        const place = /^([A-Za-z]+)(\d+)$/.exec(key);
+        const row = place ? entered[Number(place[2]) - 1]?.index : undefined;
+        if (row === undefined) found[key] = message;
+        else found[`${place[1]}${row + 1}`] = `Row ${row + 1}: ${message}`;
+      });
+      setErrors(found);
       return;
     }
     if (result && result.message) {
       setErrors({ general: result.message });
       return;
     }
-    toast.success(`${complete.length} ${complete.length === 1 ? 'dog' : 'dogs'} registered.`);
+    toast.success(`${toSave.length} ${toSave.length === 1 ? 'dog' : 'dogs'} registered.`);
     navigate('/dogs/all');
   };
 
-  const rowInvalid = (index, field) => Boolean(allErrors[`row${index}`] || allErrors[`${field}${index + 1}`]);
+  /** A cell is marked when the server refused it; the number also when the row has none. */
+  const cellInvalid = (index, field) => Boolean(allErrors[`${field}${index + 1}`] || (field === 'number' && allErrors[`row${index}`]));
 
   const renderSuggestions = (index, field) =>
     suggestions.length > 0 &&
@@ -260,7 +278,7 @@ function AddDogs() {
         <Panel>
           <PanelHeader
             title="Dogs"
-            description="Numbers are digits and leading zeros count: 0 and 00 are different dogs. Numbers outside the hunt's ranges keep the stake you choose. The registration number is the dog's number with another organization: leave it empty when the hunt does not use them. Tick One Day Option for a dog entered that way: the sheets say so beside the dog."
+            description="A dog needs only its number: the name, sire, dam and owner can be left empty and added later from All dogs. Numbers are digits and leading zeros count: 0 and 00 are different dogs. Numbers outside the hunt's ranges keep the stake you choose. The registration number is the dog's number with another organization: leave it empty when the hunt does not use them. Tick One Day Option for a dog entered that way: the sheets say so beside the dog."
             actions={
               <>
                 <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" className="sr-only" tabIndex={-1} aria-hidden onChange={importCsv} />
@@ -282,7 +300,13 @@ function AddDogs() {
               <thead>
                 <tr className="border-b border-line-strong text-small font-medium text-ink-muted">
                   <th className="w-10 px-3 py-2 text-right font-medium"></th>
-                  <th className="w-20 px-2 py-2 text-left font-medium">Number</th>
+                  <th className="w-20 px-2 py-2 text-left font-medium">
+                    Number
+                    {/* The one cell a row needs, marked as the forms mark a field that must be filled in. */}
+                    <span className="ml-0.5 text-brass-500" aria-hidden>
+                      *
+                    </span>
+                  </th>
                   <th className="px-2 py-2 text-left font-medium">Name</th>
                   <th className="w-28 px-2 py-2 text-left font-medium">Stake</th>
                   <th className="px-2 py-2 text-left font-medium">Sire</th>
@@ -290,9 +314,7 @@ function AddDogs() {
                   <th className="px-2 py-2 text-left font-medium">Owner</th>
                   <th className="w-28 px-2 py-2 text-left font-medium">Town</th>
                   <th className="w-16 px-2 py-2 text-left font-medium">State</th>
-                  <th className="w-36 px-2 py-2 text-left font-medium">
-                    Registration no. <span className="font-normal text-ink-faint">optional</span>
-                  </th>
+                  <th className="w-36 px-2 py-2 text-left font-medium">Registration no.</th>
                   <th className="w-[4.5rem] px-2 py-2 text-center font-medium leading-tight">One Day Option</th>
                 </tr>
               </thead>
@@ -310,7 +332,7 @@ function AddDogs() {
                         ref={(el) => {
                           inputRefs.current[`number-${index}`] = el;
                         }}
-                        invalid={rowInvalid(index, 'number')}
+                        invalid={cellInvalid(index,'number')}
                         value={dog.number}
                         onChange={(event) => handleChange(index, 'number', event.target.value)}
                         onKeyDown={(event) => handleKeyDown(event, index, 'number')}
@@ -323,7 +345,7 @@ function AddDogs() {
                         ref={(el) => {
                           inputRefs.current[`name-${index}`] = el;
                         }}
-                        invalid={rowInvalid(index, 'name')}
+                        invalid={cellInvalid(index,'name')}
                         value={dog.name}
                         onChange={(event) => handleChange(index, 'name', event.target.value)}
                         onKeyDown={(event) => handleKeyDown(event, index, 'name')}
@@ -339,7 +361,7 @@ function AddDogs() {
                         value={dog.stake}
                         onChange={(event) => handleChange(index, 'stake', event.target.value)}
                         onKeyDown={(event) => handleKeyDown(event, index, 'stake')}
-                        className={`h-8 w-full rounded-sm border bg-surface px-2 text-body ${rowInvalid(index, 'stake') ? 'border-danger-600' : 'border-line hover:border-pine-300 focus-visible:border-pine-500'}`}
+                        className={`h-8 w-full rounded-sm border bg-surface px-2 text-body ${cellInvalid(index,'stake') ? 'border-danger-600' : 'border-line hover:border-pine-300 focus-visible:border-pine-500'}`}
                       >
                         <option value="ALL_AGE">{STAKE_LABELS.ALL_AGE}</option>
                         <option value="DERBY">{STAKE_LABELS.DERBY}</option>
@@ -353,7 +375,7 @@ function AddDogs() {
                         ref={(el) => {
                           inputRefs.current[`sire-${index}`] = el;
                         }}
-                        invalid={rowInvalid(index, 'sire')}
+                        invalid={cellInvalid(index,'sire')}
                         value={dog.sire}
                         onFocus={() => setActiveField({ index, field: 'sire' })}
                         onChange={(event) => handleChange(index, 'sire', event.target.value)}
@@ -369,7 +391,7 @@ function AddDogs() {
                         ref={(el) => {
                           inputRefs.current[`dam-${index}`] = el;
                         }}
-                        invalid={rowInvalid(index, 'dam')}
+                        invalid={cellInvalid(index,'dam')}
                         value={dog.dam}
                         onFocus={() => setActiveField({ index, field: 'dam' })}
                         onChange={(event) => handleChange(index, 'dam', event.target.value)}

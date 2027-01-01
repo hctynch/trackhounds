@@ -263,8 +263,9 @@ function HuntingTrailing() {
     {
       key: 'dogName',
       header: 'Name',
+      // By the dog, not by its name: a dog may have been entered with its number alone.
       render: (score) =>
-        score.dogName ? (
+        score.registered ? (
           <span className="inline-flex flex-wrap items-center gap-2">
             <span>{score.dogName}</span>
             {showsStake(hunt, score.stake) && <StakeBadge stake={score.stake} />}
@@ -307,7 +308,7 @@ function HuntingTrailing() {
 
   const dogHint = dog ? (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-ink">{dog.name}</span>
+      {dog.name ? <span className="text-ink">{dog.name}</span> : <span>Registered, no name entered</span>}
       {showsStake(hunt, dog.stake) && <StakeBadge stake={dog.stake} />}
       {dog.scratched && (
         <span className="inline-flex items-center gap-1 text-warning-700">

@@ -5,7 +5,9 @@ import Button, { IconButton } from './Button';
 
 /**
  * Modal built on the native <dialog> element: the browser handles focus trapping, Escape and the
- * backdrop. `onClose` fires for Escape, the close button and backdrop clicks.
+ * backdrop. `onClose` fires for Escape, the close button and backdrop clicks. A dialog with a form
+ * opens in the field that has `autoFocus`; one without starts on its close button, so Enter never
+ * confirms a question by accident.
  */
 export function Dialog({ open, onClose, title, description, children, footer, size = 'md' }) {
   const ref = useRef(null);
@@ -13,7 +15,13 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // The browser gives the focus to the first thing that takes it, which is the close button:
+      // Enter would then close a form instead of saving it. The field that asked for the focus
+      // (autoFocus) did so while the dialog was still closed, so it gets it now.
+      dialog.querySelector('[data-autofocus]:not([disabled])')?.focus();
+    }
     if (!open && dialog.open) dialog.close();
     return undefined;
   }, [open]);

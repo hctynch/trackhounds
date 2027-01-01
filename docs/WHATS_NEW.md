@@ -7,6 +7,13 @@ under the heading "What is new". TrackHounds shows that list in its notice about
 before a tag is pushed, add `## <version>` and a short list in plain words: what somebody at the
 score table can now do, not how it was built.
 
+## 3.10.0
+
+- **A dog needs only its number to be entered.** The name, sire, dam and owner can be left empty on Add dogs, in a CSV file and when a dog is registered from a cross, and filled in later from All dogs, or never. A file of numbers, one to a line, is a list of dogs.
+- **The scratch sheet offers the faults of the fault list**, each with its abbreviation: B Babbling, CBO Crated by Owner, FA Failed to Answer, FTH Failed to Hark, H Howling, L Loafing, RBT Running Back Track, RCT Running Covered Tracks, RDT Running Dog Tracks, RTC Return to Cast and WD Withdrawn. Other is still there for a reason of the hunt's own. The sheets print the fault in words, and scratches recorded before keep their reasons.
+- No reason is chosen on the scratch sheet to begin with, so none is recorded by oversight.
+- Registering a dog from a cross opens in its first field, so Enter registers the dog.
+
 ## 3.9.3
 
 - Nothing changes at the score table. This version is here to try the updater on an installed 3.9.2: the notice, the download, the install, and TrackHounds coming back by itself.

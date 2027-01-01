@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuFlag } from 'react-icons/lu';
 import { useHunt } from '../hooks/useHunt';
-import { huntDays, SCRATCH_REASONS } from '../lib/hunt';
+import { huntDays, OTHER_SCRATCH_REASON, SCRATCH_FAULTS, scratchFaultLabel } from '../lib/hunt';
 import { TIME_HELP, formatTime, parseTime } from '../lib/time';
 import DogService from '../services/DogService';
 import { Alert, Button, DataTable, EmptyState, Field, Input, PageHeader, Panel, PanelBody, PanelFooter, PanelHeader, SearchInput, Select, TimeInput, useToast } from './ui';
 
-const emptyScratch = { dogNumber: '', day: 1, time: '', judgeNumber: '', reason: SCRATCH_REASONS[0], otherReason: '' };
+// No fault is chosen to begin with: one that stood there already would be recorded against a dog
+// by anybody who forgot the list.
+const emptyScratch = { dogNumber: '', day: 1, time: '', judgeNumber: '', reason: '', otherReason: '' };
 
 function ScratchSheet() {
   const toast = useToast();
@@ -44,9 +46,11 @@ function ScratchSheet() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    const reason = values.reason === 'Other' ? values.otherReason.trim() : values.reason;
-    if (values.reason === 'Other' && !reason) {
-      setErrors({ reason: 'Say why the dog was scratched.' });
+    // The fault is kept in words, as the sheets print it; "Other" keeps what was typed.
+    const other = values.reason === OTHER_SCRATCH_REASON;
+    const reason = other ? values.otherReason.trim() : values.reason;
+    if (!reason) {
+      setErrors({ reason: other ? 'Say why the dog was scratched.' : 'Choose why the dog was scratched.' });
       return;
     }
     // The time may be typed without the colon; it is sent as HH:MM.
@@ -81,7 +85,8 @@ function ScratchSheet() {
   const columns = [
     { key: 'day', header: 'Day', numeric: true, width: '4rem', render: (scratch) => scratch.day ?? 1 },
     { key: 'dogNumber', header: 'Dog', numeric: true, width: '5rem', cellClassName: 'font-semibold' },
-    { key: 'dogName', header: 'Name', render: (scratch) => scratch.dogName || <span className="text-ink-faint">unknown</span> },
+    // A dog may have been entered without a name: then there is nothing to show. "unknown" is for a scratch that never got one.
+    { key: 'dogName', header: 'Name', render: (scratch) => (scratch.dogName == null ? <span className="text-ink-faint">unknown</span> : scratch.dogName) },
     { key: 'time', header: 'Time', width: '6rem', cellClassName: 'tabular', render: (scratch) => formatTime(scratch.time) },
     { key: 'judgeNumber', header: 'Judge', numeric: true, width: '5rem' },
     { key: 'reason', header: 'Reason' },
@@ -91,7 +96,7 @@ function ScratchSheet() {
     <>
       <PageHeader
         title="Scratch sheet"
-        description="Dogs withdrawn from the hunt, with the judge who recorded it and why."
+        description="Dogs taken out of the hunt, with the judge who recorded it and the fault or reason."
         actions={<SearchInput value={search} onChange={setSearch} placeholder="Find by dog number" className="w-56" />}
       />
 
@@ -107,7 +112,7 @@ function ScratchSheet() {
               ) : search ? (
                 <EmptyState compact title={`No scratch for a dog number containing "${search}"`} />
               ) : (
-                <EmptyState icon={LuFlag} title="No scratches" description="Record a scratch with the form when a dog is withdrawn." />
+                <EmptyState icon={LuFlag} title="No scratches" description="Record a scratch with the form when a dog is taken out of the hunt." />
               )
             }
           />
@@ -140,18 +145,20 @@ function ScratchSheet() {
               <Field label="Judge number" required error={errors.judgeNumber}>
                 {({ id, invalid }) => <Input id={id} type="number" numeric min={1} invalid={invalid} value={values.judgeNumber} onChange={set('judgeNumber')} />}
               </Field>
-              <Field label="Reason" required error={values.reason === 'Other' ? undefined : errors.reason}>
+              <Field label="Reason" required error={values.reason === OTHER_SCRATCH_REASON ? undefined : errors.reason}>
                 {({ id, invalid }) => (
                   <Select id={id} invalid={invalid} value={values.reason} onChange={set('reason')}>
-                    {SCRATCH_REASONS.map((reason) => (
-                      <option key={reason} value={reason}>
-                        {reason}
+                    <option value="">Choose the fault</option>
+                    {SCRATCH_FAULTS.map((fault) => (
+                      <option key={fault.code} value={fault.name}>
+                        {scratchFaultLabel(fault)}
                       </option>
                     ))}
+                    <option value={OTHER_SCRATCH_REASON}>{OTHER_SCRATCH_REASON}</option>
                   </Select>
                 )}
               </Field>
-              {values.reason === 'Other' && (
+              {values.reason === OTHER_SCRATCH_REASON && (
                 <Field label="What happened" required error={errors.reason}>
                   {({ id, invalid }) => <Input id={id} invalid={invalid} value={values.otherReason} onChange={set('otherReason')} autoFocus />}
                 </Field>

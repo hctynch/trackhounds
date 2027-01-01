@@ -141,12 +141,14 @@ public class DogService {
   private EntityManager entityManager;
 
   /**
-   * Create a group of dogs
-   * 
+   * Create a group of dogs. A dog needs its number and nothing else: the name,
+   * the sire, the dam and the owner may all be left empty and filled in later
+   * (asked for on 2026-12-31). The stake is always there, because the page
+   * proposes it from the number.
+   *
    * @param dogs List of dogs to create
    * @throws TrackHoundsAPIException if dog number is not specified, dog with
-   *                                 matching number already exists, name is
-   *                                 empty,
+   *                                 matching number already exists,
    *                                 stake is null.
    */
   public void createDogs(List<DogEntity> dogs) {
@@ -170,8 +172,9 @@ public class DogService {
       } else if (!numbersInBatch.add(d.getNumber())) {
         errs.put(String.format("number%d", i + 1), "Dog number is repeated in this list.");
       }
-      if (d.getName() == null || d.getName().isEmpty())
-        errs.put(String.format("name%d", i + 1), "Name cannot be empty.");
+      // The name may be left empty. It is stored as an empty text, never as nothing, so every
+      // page and sheet can tell a dog without a name from a number no dog has.
+      d.setName(tidyName(d.getName()));
       if (d.getStake() == null)
         errs.put(String.format("stake%d", i + 1), "Stake type cannot be null.");
       // Optional: letters and digits as they stand on the dog's papers. Stored as typed.
@@ -186,6 +189,11 @@ public class DogService {
 
   private static final String REGISTRATION_NUMBER_TOO_LONG = String.format("The registration number can have %d characters at most.",
       DogEntity.REGISTRATION_NUMBER_LENGTH);
+
+  /** A dog's name as it is stored: without the spaces around it, and an empty text when none was given. */
+  private static String tidyName(String name) {
+    return name == null ? "" : name.trim();
+  }
 
   /**
    * Delete a dog by number
@@ -216,11 +224,11 @@ public class DogService {
   }
 
   /**
-   * Edit a dog
-   * 
+   * Edit a dog. As when it is entered, nothing but its number is needed: the
+   * name and the owner can be taken off again.
+   *
    * @param dog Edited Dog
-   * @throws TrackHoundsAPIException if dog does not exist, name is empty, stake
-   *                                 is null
+   * @throws TrackHoundsAPIException if dog does not exist, stake is null
    *                                 or dog number is not specified
    */
   public void editDog(DogEntity dog) {
@@ -228,9 +236,7 @@ public class DogService {
         .orElseThrow(() -> new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Dog with this number does not exist.",
             Map.of("number", "Dog with this number does not exist.")));
     Map<String, String> errs = new HashMap<>();
-    // Validate the submitted values, not the stored ones (the old check let a dog be renamed to "").
-    if (dog.getName() == null || dog.getName().isBlank())
-      errs.put("name", "Name cannot be empty.");
+    // Validate the submitted values, not the stored ones.
     if (dog.getStake() == null)
       errs.put("stake", "Stake not specified.");
     String registrationNumber = DogEntity.tidyRegistrationNumber(dog.getRegistrationNumber());
@@ -238,7 +244,7 @@ public class DogService {
       errs.put("registrationNumber", REGISTRATION_NUMBER_TOO_LONG);
     if (errs.size() > 0)
       throw new TrackHoundsAPIException(HttpStatus.BAD_REQUEST, "Invalid fields", errs);
-    d.setName(dog.getName());
+    d.setName(tidyName(dog.getName()));
     d.setRegistrationNumber(registrationNumber);
     // The mark is part of what the page sends: left out, it is taken off.
     d.setOneDayOption(dog.isOneDayOption());
@@ -1037,6 +1043,8 @@ public class DogService {
       entry.put("id", score.id());
       entry.put("position", place + 1);
       entry.put("dogNumber", score.dogNumber());
+      // Whether the number is a dog of the hunt: its name cannot say so, a dog may have none.
+      entry.put("registered", dog != null);
       entry.put("dogName", dog == null ? null : dog.name());
       entry.put("stake", dog == null ? null : dog.stake());
       entry.put("scratched", dog != null && dog.scratched());

@@ -79,13 +79,15 @@ class DogServiceReviewTest {
 
   @Test
   @Transactional
-  void editDogRejectsAnEmptySubmittedName() {
+  void editDogChecksTheSubmittedValuesNotTheStoredOnes() {
+    // F1: the check used to look at the dog as it was stored. The name was what it got wrong;
+    // since a dog needs only its number (2026-12-31, DogNumberOnlyTest) the stake is what is left.
     registerDogs(1);
-    DogEntity edit = new DogEntity(1, "  ", StakeType.ALL_AGE, "Owner", "Sire", "Dam");
+    DogEntity edit = new DogEntity(1, "Renamed", null, "Owner", "Sire", "Dam");
     TrackHoundsAPIException failure = assertThrows(TrackHoundsAPIException.class, () -> dogService.editDog(edit));
     assertAll(
-        () -> assertTrue(failure.getFields().containsKey("name")),
-        () -> assertEquals("Dog 1", dogRepository.findById("1").orElseThrow().getName()));
+        () -> assertTrue(failure.getFields().containsKey("stake")),
+        () -> assertEquals("Dog 1", dogRepository.findById("1").orElseThrow().getName(), "nothing of a refused edit is kept"));
   }
 
   @Test

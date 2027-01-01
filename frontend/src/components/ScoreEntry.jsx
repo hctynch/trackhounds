@@ -573,23 +573,29 @@ function ScoreEntry({ crossId }) {
   const setRegisterValue = (field) => (event) => setRegisterValues((current) => ({ ...current, [field]: event.target.value }));
   const saveRegistration = async (event) => {
     event.preventDefault();
-    const found = {};
-    if (!registerValues.name.trim()) found.name = 'Give the dog a name.';
-    if (!registerValues.owner.trim()) found.owner = 'Enter the owner.';
-    setRegisterErrors(found);
-    if (Object.keys(found).length > 0) return;
+    // The number is in the cross already, and it is all a dog needs: the name, the owner and the
+    // rest can be typed here, or later on the dog's page.
+    setRegisterErrors({});
     const number = dogs[registering].trim();
     setRegisterSaving(true);
     const result = await DogService.createDogs([
-      { number, ...registerValues, name: registerValues.name.trim(), owner: registerValues.owner.trim(), registrationNumber: registerValues.registrationNumber.trim() },
+      {
+        number,
+        ...registerValues,
+        name: registerValues.name.trim(),
+        owner: registerValues.owner.trim(),
+        sire: registerValues.sire.trim(),
+        dam: registerValues.dam.trim(),
+        registrationNumber: registerValues.registrationNumber.trim(),
+      },
     ]);
     setRegisterSaving(false);
     if (result && result.fields) {
-      setRegisterErrors({ name: Object.values(result.fields).join(' ') });
+      setRegisterErrors({ general: Object.values(result.fields).join(' ') });
       return;
     }
     if (result && result.message) {
-      setRegisterErrors({ name: result.message });
+      setRegisterErrors({ general: result.message });
       return;
     }
     toast.success(`Dog ${number} registered.`);
@@ -969,7 +975,7 @@ function ScoreEntry({ crossId }) {
         open={registering !== null}
         onClose={() => setRegistering(null)}
         title={registering !== null ? `Register dog ${dogs[registering]}` : ''}
-        description="The dog is added to this hunt and stays in the cross."
+        description="The dog is added to this hunt and stays in the cross. Its number is all it needs: the rest can be filled in here, or later from All dogs."
         size="sm"
         footer={
           <>
@@ -984,12 +990,9 @@ function ScoreEntry({ crossId }) {
       >
         {registering !== null && (
           <form id="register-dog-form" onSubmit={saveRegistration} noValidate className="flex flex-col gap-4">
-            <Field label="Name" required error={registerErrors.name}>
-              {({ id, invalid }) => <Input id={id} invalid={invalid} value={registerValues.name} onChange={setRegisterValue('name')} autoFocus />}
-            </Field>
-            <Field label="Owner" required error={registerErrors.owner}>
-              {({ id, invalid }) => <Input id={id} invalid={invalid} value={registerValues.owner} onChange={setRegisterValue('owner')} />}
-            </Field>
+            {registerErrors.general && <Alert tone="danger">{registerErrors.general}</Alert>}
+            <Field label="Name">{({ id }) => <Input id={id} value={registerValues.name} onChange={setRegisterValue('name')} autoFocus />}</Field>
+            <Field label="Owner">{({ id }) => <Input id={id} value={registerValues.owner} onChange={setRegisterValue('owner')} />}</Field>
             <Field label="Stake" hint={stakeForNumber(hunt, parseInt(dogs[registering], 10)) ? stakeSourceHint(hunt) : undefined}>
               <SegmentedControl
                 label="Stake"
